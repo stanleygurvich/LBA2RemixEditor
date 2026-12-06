@@ -163,7 +163,7 @@ function showRoom(n) {
   isoView.base = grid; isoView.room = grid; isoView.pick = null; isoView.box = null; isoView.grmScene = null;
   const scs = roomScenesOf(n);
   isoView.sceneNum = scs.length ? scs[0] : undefined;
-  opt('sceneSel').innerHTML = scs.length ? scs.map(s => `<option value="${s}">${s}</option>`).join('') : '<option value="">none</option>';
+  opt('sceneSel').innerHTML = scs.length ? scs.map(s => { const p = scenePlace(s); return `<option value="${s}">${s}${p ? ` · ${esc(p)}` : ''}</option>`; }).join('') : '<option value="">none</option>';
   state.roomShown = n;
   drawRoom(true);
   renderEntries(); updateEditUi();

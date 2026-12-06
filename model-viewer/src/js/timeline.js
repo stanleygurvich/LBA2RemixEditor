@@ -86,7 +86,7 @@ async function tlLoad() {
 function tlCard(b) {
   const sc = (b.scenes || []).map(s => `${s.scene} ${esc(s.name || '')}`).join(', ');
   const vars = Object.entries(b.vars || {}).map(([k, v]) => `${k === '253' ? 'chapter' : (VAR_NAMES && VAR_NAMES[k]) || 'var ' + k} = ${v}`).join(' \u00b7 ');
-  const inv = (b.inventory || []).map(n => typeof n === 'number' ? (ITEM_NAMES[n] || '#' + n) : n).join(', ');
+  const inv = (b.inventory || []).map(n => typeof n === 'number' ? itemName(n) : n).join(', ');
   return `<div style="font-weight:600">${esc(b.title)}</div><div class="hint">Chapter ${b.chapter}${b.optional ? ' \u00b7 optional' : ''} \u00b7 ${esc(b.island || '')}${b.islandFile ? ' (' + esc(b.islandFile) + ')' : ''}${b.interior ? ' \u00b7 inside' : ''}</div>
     <div style="margin:3px 0">${esc(b.summary || '')}</div>
     <div><span class="tl-k">Scenes</span> ${sc}</div>

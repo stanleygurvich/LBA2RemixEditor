@@ -27,7 +27,9 @@ js/room-saving.js
 js/scenes.js
 js/actors-islands.js
 js/actors-rooms.js
+js/anim3ds.js
 js/scripts.js
+js/names.js
 js/scene-editing.js
 js/zones.js
 js/script-editing.js

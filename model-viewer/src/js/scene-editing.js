@@ -228,7 +228,8 @@ function updateActorPanel() {
   opt('apTurnRow').hidden = !o;
   if (!o) { opt('apInfo').textContent = sel.kind === 'hero' ? 'Where Twinsen starts when the scene is entered without a door or zone placing him.' : 'A point the scripts walk actors to or put them at (GOTO_POINT, POS_POINT).'; return; }
   const m = o.flags & SPRITE_3D ? null : actorModel(o);
-  opt('apInfo').innerHTML = `${o.flags & SPRITE_3D ? `sprite ${o.sprite}` : `model type ${o.file3d}${m ? ` · BODY.HQR #${m.bodyNum}` : ''}`} · life ${o.lifeScript.size} bytes, track ${o.trackScript.size} bytes`;
+  const a3 = o.flags & ANIM_3DS ? anim3dsOf(o) : null;
+  opt('apInfo').innerHTML = `${a3 ? `3D-sprite animation ${esc(a3.name)}: frame ${o.sprite} to ${a3.last}${a3.fps ? `, ${a3.fps} a second` : ', still'}` : o.flags & ANIM_3DS ? `3D-sprite frame ${o.sprite} (open ANIM3DS.HQR)` : o.flags & SPRITE_3D ? `sprite ${o.sprite}` : `model type ${o.file3d}${m ? ` · BODY.HQR #${m.bodyNum}` : ''}`} · life ${o.lifeScript.size} bytes, track ${o.trackScript.size} bytes`;
   set('apBeta', o.beta); set('apFile3d', o.file3d); set('apBody', o.body); set('apAnim', o.anim); set('apSprite', o.sprite);
   set('apLife', o.life); set('apArmour', o.armour); set('apHit', o.hit); set('apMove', o.move); set('apSpeed', o.rotSpeed); set('apFlags', '0x' + (o.flags >>> 0).toString(16));
   opt('apSpriteRow').hidden = !(o.flags & SPRITE_3D); opt('apModelRows').hidden = !!(o.flags & SPRITE_3D);

@@ -62,12 +62,13 @@ const LT_NAMES = ['==', '>', '<', '>=', '<=', '!='];
 const MOVE_NAMES = ['NO_MOVE', 'MANUAL', 'FOLLOW', 'TRACK', 'FOLLOW_2', 'TRACK_ATTACK', 'SAME_XZ', 'PINGOUIN', 'WAGON', 'CIRCLE', 'CIRCLE2', 'SAME_XZ_BETA', 'BUGGY', 'BUGGY_MANUAL'];
 const MOVE_EXTRA = new Map([[2, 'o'], [6, 'o'], [11, 'o'], [9, 'p'], [10, 'p']]);   // AdjustDirObject reads one more byte: the followed actor, or the circled point
 const HERO_MODES = ['NORMAL', 'SPORTIF', 'AGRESSIF', 'DISCRET', 'PROTOPACK', 'DOUBLE', 'CONQUE', 'SCAPH_INT_NORM', 'JETPACK', 'SCAPH_INT_SPOR', 'SCAPH_EXT_NORM', 'SCAPH_EXT_SPOR', 'BUGGY', 'SKELETON'];
-// game variables 0–40 are the inventory (COMMON.H FLAG_*); a few others have names there too
+// game variables 0–39 are the inventory (COMMON.H FLAG_*; the game's own names come from TEXT.HQR, names.js); a few others
+// have names there too: 40 is the diving suit, a script flag outside the inventory
 const ITEM_NAMES = ['holomap', 'magic ball', 'darts', "Sendell's ball", 'tunic', 'pearl', 'pyramid key', 'car part', 'money', 'laser pistol', 'sword', 'glove',
   'protopack', 'ferry ticket', 'meca-penguin', 'gazogem', 'half medallion', 'gallic acid', 'song', 'lightning ring', 'umbrella', 'gem', 'conch', 'blowgun',
   'route disc / film viewer', "Lucy's tart", 'radio', 'flower', 'slate', 'translator', 'diploma', 'Knarta key', 'Sup key', 'Mosquibee key', 'Blafard key',
   "queen's key", 'pickaxe', "burgomaster's key", "burgomaster's note", 'protection spell', 'diving suit'];
-const VAR_NAMES = { 79: 'celebration', 94: 'dino journey', 235: 'film', 236: 'film 2', 237: 'film 3', 249: 'escape', 251: 'clover leaves', 252: 'vehicle taken', 253: 'chapter', 254: 'on planet Esmer' };
+const VAR_NAMES = { 40: 'diving suit', 160: 'flood (game over plays DELUGE)', 79: 'celebration', 94: 'dino journey', 235: 'film', 236: 'film 2', 237: 'film 3', 249: 'escape', 251: 'clover leaves', 252: 'vehicle taken', 253: 'chapter', 254: 'on planet Esmer' };
 // the game's text: code page 850, the font's (Portuguese uses its ã, õ, Ã, Ú, Á, Ô; 437 would show box lines)
 const CP850_HI = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0';
 
@@ -184,14 +185,13 @@ function scriptLines(sc, ai, kind) {
   const textRef = v => { const t = gameText(3 + sc.island, v); return `<a class="ref" data-text="${v}">text ${v}</a>${t !== null ? ` <span class="txt">“${esc(t)}”</span>` : ''}`; };
   const labelRef = (b, at, who) => { const n = b && labelName(b.readTrack, at); return n !== null && n !== undefined && n !== false ? `<a class="ref" data-goto="track:${at}:${who}">label ${n}</a>` : `<span class="cmt">track byte ${at}</span>`; };
   const behRef = (b, at, who) => b && b.behaviours.has(at) ? `<a class="ref" data-goto="life:${at}:${who}">behaviour ${b.behaviours.get(at)}</a>` : `<span class="cmt">life byte ${at}</span>`;
-  const varName = v => v <= 40 ? ITEM_NAMES[v] : VAR_NAMES[v];
   let swFunc = null;
   const value = (f, v) => {   // a compared value, read as what the function returns
     const n = LIFE_FUNCS[f] ? LIFE_FUNCS[f].name : '';
     if (n === 'ZONE' || n === 'ZONE_OBJ') return zoneRef(2, v);
     if (n === 'CHOICE') return textRef(v);
     if (n === 'L_TRACK') return a.labelAt.has(v) ? `<a class="ref" data-goto="track:${a.labelAt.get(v)}:${ai}">label ${v}</a>` : `label ${v}`;
-    if (n === 'COMPORTEMENT_HERO') return HERO_MODES[v] || num(v);
+    if (n === 'COMPORTEMENT_HERO') return `${HERO_MODES[v] || num(v)} <span class="cmt">(${esc(behaviourName(v))})</span>`;
     if (['COL', 'COL_OBJ', 'HIT_BY', 'HIT_OBJ_BY', 'CARRY_BY', 'CARRY_OBJ_BY'].includes(n)) return actorRef(v);
     return num(v);
   };
@@ -199,8 +199,8 @@ function scriptLines(sc, ai, kind) {
     const fd = LIFE_FUNCS[c.f]; let h = `<span class="fn">${fd.name}</span>`;
     if (fd.param === 'o') h += ` ${actorRef(c.param)}`;
     else if (fd.param === 'z') h += ` ${zoneRef(fd.zone, c.param)}`;
-    else if (fd.param === 'g') h += ` ${num(c.param)}${varName(c.param) ? ` <span class="cmt">(${varName(c.param)})</span>` : ''}`;
-    else if (fd.param === 'i') h += ` ${num(c.param)} <span class="cmt">(${ITEM_NAMES[c.param] || 'item'})</span>`;
+    else if (fd.param === 'g') h += ` ${num(c.param)}${varName(c.param) ? ` <span class="cmt">(${esc(varName(c.param))})</span>` : ''}`;
+    else if (fd.param === 'i') h += ` ${num(c.param)} <span class="cmt">(${esc(itemName(c.param))})</span>`;
     else if (fd.param) h += ` ${num(c.param)}`;
     if (c.test !== undefined) h += ` <span class="op">${LT_NAMES[c.test] || '?'}</span> ${value(c.f, c.value)}`;
     return h;
@@ -213,10 +213,10 @@ function scriptLines(sc, ai, kind) {
         case 'z': out.push(zoneRef(zone, g.v)); break;
         case 'p': out.push(`<a class="ref" data-point="${g.v}">point ${g.v}</a>`); break;
         case 'v': out.push(`cube var ${num(g.v)}`); break;
-        case 'g': out.push(`game var ${num(g.v)}${varName(g.v) ? ` <span class="cmt">(${varName(g.v)})</span>` : ''}`); break;
-        case 'i': out.push(`${num(g.v)} <span class="cmt">(${ITEM_NAMES[g.v] || 'item'})</span>`); break;
-        case 'h': out.push(HERO_MODES[g.v] || num(g.v)); break;
-        case 'n': out.push(`<a class="ref" data-scene="${g.v}">scene ${g.v}</a>`); break;
+        case 'g': out.push(`game var ${num(g.v)}${varName(g.v) ? ` <span class="cmt">(${esc(varName(g.v))})</span>` : ''}`); break;
+        case 'i': out.push(`${num(g.v)} <span class="cmt">(${esc(itemName(g.v))})</span>`); break;
+        case 'h': out.push(`${HERO_MODES[g.v] || num(g.v)} <span class="cmt">(${esc(behaviourName(g.v))})</span>`); break;
+        case 'n': out.push(`<a class="ref" data-scene="${g.v}">scene ${g.v}</a>${scenePlaceTag(g.v)}`); break;
         case 'x': out.push(textRef(g.v)); break;
         case 's': out.push(`<span class="txt">"${esc(g.v)}"</span>`); break;
         case 'M': out.push(`${MOVE_NAMES[g.v] || num(g.v)}${g.extra === null ? '' : ' ' + (MOVE_EXTRA.get(g.v) === 'o' ? actorRef(g.extra) : `<a class="ref" data-point="${g.extra}">point ${g.extra}</a>`)}`); break;
@@ -335,7 +335,7 @@ function paintScriptHover() {
 }
 opt('optScripts').addEventListener('change', e => setScriptsOpen(e.target.checked));
 opt('spActor').addEventListener('change', e => { if (scriptEdit.on && !setScriptEdit(false)) { e.target.value = scriptView.actor; return; } scriptView.actor = +e.target.value; focusActor(scriptView.scene, scriptView.actor); renderScripts(); opt('spBody').scrollTop = 0; });
-opt('spLang').addEventListener('change', e => { scriptView.lang = +e.target.value; renderScripts(); });
+opt('spLang').addEventListener('change', e => { scriptView.lang = +e.target.value; state.placeNames = null; renderScripts(); });
 document.querySelectorAll('#spTabs button').forEach(b => b.addEventListener('click', () => { if (scriptEdit.on && !setScriptEdit(false)) return; scriptView.tab = b.dataset.tab; renderScripts(); opt('spBody').scrollTop = 0; }));
 // double-click a line: the script opens to edit, the cursor on that line
 opt('spBody').addEventListener('dblclick', e => {

@@ -289,7 +289,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     const o = list[k];
     const [px, py] = isoProject(o.x, o.y, o.z);
     if (o.flags & SPRITE_3D) {
-      const spr = actorSprite(o.sprite);   // indoors both kinds are drawn 1:1 (DEF_SCALE_FACTOR)
+      const spr = actorPicture(o);   // indoors both kinds are drawn 1:1 (DEF_SCALE_FACTOR)
       if (spr) {
         // doors (SPRITE_CLIP): an open door has slid its width along its track's OPEN direction,
         // and is always clipped to the fixed box in Info..Info3 (screen, from world 0,0,0)

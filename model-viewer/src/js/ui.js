@@ -42,10 +42,12 @@ function addArchive(name, buf) {
     else status(`${name}: ${entries.length} object models. Open ${base}.ILE too to see the island.`);
     return;
   }
+  if (/^HOLOMAP/.test(upper)) { const H = parseHqr(buf); state.holomap = H; state.holomapName = name; state.arrows = H[12] && !H[12].empty ? parseArrows(hqrEntryData(H[12])) : null; state.placeNames = null;
+    renderFileList(); status(`${name}: ${state.arrows ? `${state.arrows.length} holomap places (scenes are named by them)` : 'no place list (entry 12)'}.`); if (scriptView.open) renderScripts(); return; }
   if (/^SAMPLES/.test(upper)) { state.samples = parseHqr(buf); state.samplesName = name; renderFileList(); status(`${name}: ${state.samples.length} sounds (heard in Play).`); return; }
   if (/^TEXT/.test(upper)) {
     if (dialEdit.unsaved && dialEdit.changed.size && !confirm('Opening TEXT.HQR again drops your unsaved dialogue changes. Open it anyway?')) return;
-    state.text = parseHqr(buf); state.textName = name; state.textCache = new Map(); state.textFiles = new Map();
+    state.text = parseHqr(buf); state.textName = name; state.textCache = new Map(); state.textFiles = new Map(); state.placeNames = null;
     dialEdit.undo.length = 0; dialEdit.redo.length = 0; dialEdit.changed.clear(); dialEdit.unsaved = false; opt('dialBtn').hidden = false; renderDialogue();
     renderFileList(); status(`${name}: dialogue in ${Math.floor(state.text.length / 30)} languages.`);
     if (scriptView.open) renderScripts();
@@ -57,7 +59,7 @@ function addArchive(name, buf) {
     if (/^SPRIRAW/.test(upper)) { state.spriraw = entries; state.sprirawName = name; status(`${entries.length} raw sprites read from ${name}.`); }
     else if (/^SCENE/.test(upper)) {
       if (sceneEdit.unsaved && sceneEdit.changed.size && !confirm('Opening SCENE.HQR again drops your unsaved scene changes. Open it anyway?')) return;
-      state.scenes = loadScenes(entries); state.sceneName = name; state.sceneHqr = entries; scriptView.scene = null; opt('findSec').hidden = false;
+      state.scenes = loadScenes(entries); state.placeNames = null; state.sceneName = name; state.sceneHqr = entries; scriptView.scene = null; opt('findSec').hidden = false;
       sceneEdit.sel = null; sceneEdit.undo.length = 0; sceneEdit.redo.length = 0; sceneEdit.changed.clear(); sceneEdit.unsaved = false; zoneEdit.sel = null;
       const ok = state.scenes.filter(Boolean).length;
       status(`${ok} scenes read from ${name}.`);
@@ -91,7 +93,7 @@ function addArchive(name, buf) {
       const page = entries[6] && hqrEntryData(entries[6]);
       if (page && page.length >= 65536) { state.page = page; state.pageSource = `${name} entry 6`; initTexAnim(); uploadPage(); uniforms.uHasPage.value = 1; }
       try { state.file3d = entries[44] ? parseFile3d(hqrEntryData(entries[44])) : null; } catch { state.file3d = null; }
-      state.ress = entries; state.actorBodies.clear(); state.spriteCache.clear();
+      state.ress = entries; state.actorBodies.clear(); state.spriteCache.clear(); state.anim3dsCache.clear();
       if (state.mode === 'room') drawRoom(false);   // the interior palette lives in RESS
       if (state.isleShown) {   // island colours live in RESS too
         if (state.batch) state.pendingIsle = state.pendingIsle || state.isleShown.name; else showIsland(state.isleShown);
@@ -117,6 +119,11 @@ function addArchive(name, buf) {
     renderFileList(); renderAnimList();
     if (state.body && opt('animSel').options.length > 1) setAnim(+opt('animSel').options[1].value);   // start playing the first match
     status(`${state.anims.length} animations loaded from ${name}${bad ? ` (${bad} entries skipped)` : ''}. Pick one under Animation.`);
+    return;
+  }
+  if (upper.startsWith('ANIM3DS')) {
+    state.anim3ds = entries; state.anim3dsName = name; state.anim3dsList = readAnim3dsList(entries); state.anim3dsCache.clear();
+    renderFileList(); refreshPlace(); status(`${name}: ${entries.length - 1} frames, ${state.anim3dsList.length} 3D-sprite animations.`);
     return;
   }
   state.archives = state.archives.filter(a => a.name !== name);
@@ -151,7 +158,9 @@ function renderFileList() {
   if (state.scenes) lines.push(`<div>🎬 ${esc(state.sceneName)} <span class="muted">· ${state.scenes.filter(Boolean).length} scenes</span></div>`);
   if (state.sprites) lines.push(`<div>✨ ${esc(state.spriteName)} <span class="muted">· ${state.sprites.length} sprites</span></div>`);
   if (state.text) lines.push(`<div>💬 ${esc(state.textName)} <span class="muted">· dialogue</span></div>`);
+  if (state.arrows) lines.push(`<div>🗺 ${esc(state.holomapName)} <span class="muted">· ${state.arrows.length} places</span></div>`);
   if (state.spriraw) lines.push(`<div>✨ ${esc(state.sprirawName)} <span class="muted">· ${state.spriraw.length} raw sprites</span></div>`);
+  if (state.anim3ds) lines.push(`<div>✨ ${esc(state.anim3dsName)} <span class="muted">· ${state.anim3dsList.length} 3D-sprite animations</span></div>`);
   if (state.bkg) lines.push(`<div>🏠 ${esc(state.bkgName)} <span class="muted">· ${state.bkg.rooms} rooms · ${state.bkg.H.maxBrk.toLocaleString()} bricks</span></div>`);
   for (const isle of state.isles.values())
     lines.push(`<div>🏝 ${esc(isle.name)} <span class="muted">· ${isle.ile ? `${isle.parsed.sections.length} sections` : 'no .ILE (level)'}${isle.obl ? ` · ${isle.obl.length} models` : ' · no .OBL (models)'}</span></div>`);
@@ -342,4 +351,4 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 document.getElementById('fileInput').addEventListener('change', e => { openFiles([...e.target.files]); e.target.value = ''; });
 // Open game folder: every file the editor reads, from the game's folder (Common in the GOG release), in an order
 // that works: the palettes (RESS) first, the islands last, then Citadel on screen
-const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /\.OBL$/, /\.ILE$/];
+const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /\.OBL$/, /\.ILE$/];

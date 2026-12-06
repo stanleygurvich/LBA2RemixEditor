@@ -58,7 +58,7 @@ function addIslandActors(isle) {
     for (const o of [{ hero: true, ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, beta: 0, flags: 0 }, ...sc.actors]) {
       const grp = new THREE.Group();
       const m = o.flags & SPRITE_3D ? null : actorModel(o);
-      const spr = o.flags & SPRITE_3D ? actorSprite(o.sprite) : null;
+      const spr = actorPicture(o);
       if (m) { for (let k = 0; k < 2; k++) if (m.g[k]) grp.add(new THREE.Mesh(m.g[k], actorMat[k])); for (const x of isleExtras(m, isle.colours.pal)) grp.add(x); models++; }
       else if (spr) { grp.add(spriteBillboard(spr, isle.colours.pal)); spriteCount++; }
       else {

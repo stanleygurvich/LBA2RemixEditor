@@ -29,7 +29,7 @@ function findInGame(kind, q) {
   const opName = String(q).toUpperCase().replace(/^(LM_|TM_|LF_)/, '');
   for (const sc of state.scenes || []) {
     if (!sc) continue;
-    const A = sceneScripts(sc), room = roomOfScene(sc.num), place = room >= 0 ? `room ${room}` : sc.mode === 0 ? 'indoors' : `${ISLE_NAMES[sc.island] || `island ${sc.island}`} ${sc.cubeX},${sc.cubeY}`;
+    const A = sceneScripts(sc), room = roomOfScene(sc.num), place = scenePlace(sc.num) || (room >= 0 ? `room ${room}` : sc.mode === 0 ? 'indoors' : `${ISLE_NAMES[sc.island] || `island ${sc.island}`} ${sc.cubeX},${sc.cubeY}`);
     const hit = (a, k, i, what) => out.push({ sc, actor: a.index, kind: k, at: i ? i.at : null, where: `scene ${sc.num} (${place}) · ${a.index ? `actor ${a.index}` : 'Twinsen'}${i ? ` · ${k} byte ${i.at}` : ''}`, what });
     if (kind === 'model' || kind === 'sprite') { for (const o of sc.actors) { const sp = !!(o.flags & SPRITE_3D); if (kind === 'model' ? !sp && o.file3d === n : sp && o.sprite === n) hit(A[o.index], 'life', null, `${kind === 'model' ? `model type ${n}` : `sprite ${n}`} · at ${o.x}, ${o.y}, ${o.z}`); } continue; }
     if (kind === 'scene') for (const z of sc.zones) if (z.type === 0 && z.num === n) out.push({ sc, zone: z.index, where: `scene ${sc.num} (${place}) · zone ${z.index}`, what: `scene change zone to scene ${n}` });

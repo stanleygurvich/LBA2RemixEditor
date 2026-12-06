@@ -33,7 +33,6 @@ function scriptToText(sc, ai, kind, structured = true) {
   const A = sceneScripts(sc), a = A[ai], S = kind === 'life' ? a.readLife : a.readTrack, out = [];
   const anchors = new Map(); let na = 0;
   const anchor = at => { if (!anchors.has(at)) anchors.set(at, `@a${++na}`); return anchors.get(at); };
-  const varName = v => v <= 40 ? ITEM_NAMES[v] : VAR_NAMES[v];
   const cond = (c, withTest) => { const fd = LIFE_FUNCS[c.f]; return `${fd.name}${fd.param ? ` ${c.param}` : ''}${withTest ? ` ${LT_NAMES[c.test]} ${c.value}` : ''}`; };
   const ops = (i, skipJump) => {
     const p = [], notes = []; let obj = null;
@@ -58,7 +57,7 @@ function scriptToText(sc, ai, kind, structured = true) {
         case 'L': { const b = A[obj]; p.push(b && b.behaviours.has(g.v) ? String(b.behaviours.get(g.v)) : `#${g.v}`); break; }
         case 'x': p.push(String(g.v)); { const t = gameText(3 + sc.island, g.v); if (t) notes.push(`"${t.length > 70 ? t.slice(0, 67) + '…' : t}"`); } break;
         case 'g': p.push(String(g.v)); if (varName(g.v)) notes.push(varName(g.v)); break;
-        case 'i': p.push(String(g.v)); if (ITEM_NAMES[g.v]) notes.push(ITEM_NAMES[g.v]); break;
+        case 'i': p.push(String(g.v)); notes.push(itemName(g.v)); break;
         default: p.push(String(g.v));
       }
     }

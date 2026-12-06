@@ -5979,7 +5979,7 @@ function showRoom(n) {
   isoView.base = grid; isoView.room = grid; isoView.pick = null; isoView.box = null; isoView.grmScene = null;
   const scs = roomScenesOf(n);
   isoView.sceneNum = scs.length ? scs[0] : undefined;
-  opt('sceneSel').innerHTML = scs.length ? scs.map(s => `<option value="${s}">${s}</option>`).join('') : '<option value="">none</option>';
+  opt('sceneSel').innerHTML = scs.length ? scs.map(s => { const p = scenePlace(s); return `<option value="${s}">${s}${p ? ` · ${esc(p)}` : ''}</option>`; }).join('') : '<option value="">none</option>';
   state.roomShown = n;
   drawRoom(true);
   renderEntries(); updateEditUi();
@@ -6802,7 +6802,7 @@ function addIslandActors(isle) {
     for (const o of [{ hero: true, ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, beta: 0, flags: 0 }, ...sc.actors]) {
       const grp = new THREE.Group();
       const m = o.flags & SPRITE_3D ? null : actorModel(o);
-      const spr = o.flags & SPRITE_3D ? actorSprite(o.sprite) : null;
+      const spr = actorPicture(o);
       if (m) { for (let k = 0; k < 2; k++) if (m.g[k]) grp.add(new THREE.Mesh(m.g[k], actorMat[k])); for (const x of isleExtras(m, isle.colours.pal)) grp.add(x); models++; }
       else if (spr) { grp.add(spriteBillboard(spr, isle.colours.pal)); spriteCount++; }
       else {
@@ -7123,7 +7123,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     const o = list[k];
     const [px, py] = isoProject(o.x, o.y, o.z);
     if (o.flags & SPRITE_3D) {
-      const spr = actorSprite(o.sprite);   // indoors both kinds are drawn 1:1 (DEF_SCALE_FACTOR)
+      const spr = actorPicture(o);   // indoors both kinds are drawn 1:1 (DEF_SCALE_FACTOR)
       if (spr) {
         // doors (SPRITE_CLIP): an open door has slid its width along its track's OPEN direction,
         // and is always clipped to the fixed box in Info..Info3 (screen, from world 0,0,0)
@@ -7187,6 +7187,43 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   return { list, drawn, markers: placed, flk, amask };
 }
 
+/* --- 3D-sprite animations (ANIM3DS.HQR), for actors flagged ANIM_3DS (1 << 18, always with SPRITE_3D) ---
+   Entries 0–126 are frames, each a one-sprite graph bank drawn like SPRITES.HQR (AffGraph, 1:1); the last entry lists
+   the 13 animations: { char name[4]; s16 first, last } (COMMON.H T_ANIM_3DS, PERSO.CPP). Such an actor's sprite field is
+   its start frame; the U32 after its colour picks the animation it runs to the end of, at the S16 after it in frames a
+   second (0: a still frame; DISKFUNC.CPP, OBJECT.CPP StartInitObj). RESS.HQR entry 43 (RESS_ANIM3DS_GPC) holds a row of
+   8 S16 per frame, read by frame number (OBJECT.CPP): the screen offset dx, dy, then the box XMin XMax YMin YMax ZMin
+   ZMax. It has 125 rows for 127 frames, so the last two frames (DESI 125–126) take the last row here (the game reads
+   past the table). Before this, these 42 actors (all indoors) were drawn with the unrelated SPRIRAW/SPRITES picture of
+   the same number. */
+state.anim3ds = null; state.anim3dsList = null; state.anim3dsCache = new Map();
+function readAnim3dsList(entries) {
+  const e = entries[entries.length - 1]; if (!e || e.empty) return [];
+  const d = hqrEntryData(e), out = [], s16 = o => ((d[o] | (d[o + 1] << 8)) << 16) >> 16;
+  for (let o = 0; o + 8 <= d.length; o += 8) out.push({ name: String.fromCharCode(...d.subarray(o, o + 4)).replace(/\0[\s\S]*$/, ''), first: s16(o + 4), last: s16(o + 6) });
+  return out;
+}
+function anim3dsFrame(num) {
+  if (state.anim3dsCache.has(num)) return state.anim3dsCache.get(num);
+  let v = null;
+  try {
+    const E = state.anim3ds, e = E && num >= 0 && num < E.length - 1 ? E[num] : null;
+    if (e && !e.empty) {
+      const img = decodeGraph(hqrEntryData(e), 0);
+      const zv = state.ress && state.ress[43] && hqrEntryData(state.ress[43]), rows = zv ? zv.length >> 4 : 0;
+      const zd = rows ? new DataView(zv.buffer, zv.byteOffset, zv.byteLength) : null, row = Math.min(num, rows - 1);
+      const Z = k => (zd ? zd.getInt16(row * 16 + k * 2, true) : 0);
+      v = { ...img, raw: false, dx: Z(0), dy: Z(1), box: [Z(2), Z(3), Z(4), Z(5), Z(6), Z(7)] };
+    }
+  } catch { v = null; }
+  state.anim3dsCache.set(num, v); return v;
+}
+// an actor's picture: its 3D-sprite animation's frame, or its sprite (null for a model, or what is not open)
+const actorPicture = o => !(o.flags & SPRITE_3D) ? null : o.flags & ANIM_3DS ? anim3dsFrame(o.sprite) : actorSprite(o.sprite);
+function anim3dsOf(o) {   // what an ANIM_3DS actor runs: { name, first, last } of its animation, from its start frame
+  const a = state.anim3dsList && state.anim3dsList[o.anim3ds];
+  return a ? { ...a, from: o.sprite, fps: o.fps || 0 } : null;
+}
 /* ==========================================================================
    Scripts. Every actor has a Life script (its brain: conditions and commands, in behaviours that
    end with END_COMPORTEMENT) and a Track script (its legs: animations, walks, waits, labels).
@@ -7251,12 +7288,13 @@ const LT_NAMES = ['==', '>', '<', '>=', '<=', '!='];
 const MOVE_NAMES = ['NO_MOVE', 'MANUAL', 'FOLLOW', 'TRACK', 'FOLLOW_2', 'TRACK_ATTACK', 'SAME_XZ', 'PINGOUIN', 'WAGON', 'CIRCLE', 'CIRCLE2', 'SAME_XZ_BETA', 'BUGGY', 'BUGGY_MANUAL'];
 const MOVE_EXTRA = new Map([[2, 'o'], [6, 'o'], [11, 'o'], [9, 'p'], [10, 'p']]);   // AdjustDirObject reads one more byte: the followed actor, or the circled point
 const HERO_MODES = ['NORMAL', 'SPORTIF', 'AGRESSIF', 'DISCRET', 'PROTOPACK', 'DOUBLE', 'CONQUE', 'SCAPH_INT_NORM', 'JETPACK', 'SCAPH_INT_SPOR', 'SCAPH_EXT_NORM', 'SCAPH_EXT_SPOR', 'BUGGY', 'SKELETON'];
-// game variables 0–40 are the inventory (COMMON.H FLAG_*); a few others have names there too
+// game variables 0–39 are the inventory (COMMON.H FLAG_*; the game's own names come from TEXT.HQR, names.js); a few others
+// have names there too: 40 is the diving suit, a script flag outside the inventory
 const ITEM_NAMES = ['holomap', 'magic ball', 'darts', "Sendell's ball", 'tunic', 'pearl', 'pyramid key', 'car part', 'money', 'laser pistol', 'sword', 'glove',
   'protopack', 'ferry ticket', 'meca-penguin', 'gazogem', 'half medallion', 'gallic acid', 'song', 'lightning ring', 'umbrella', 'gem', 'conch', 'blowgun',
   'route disc / film viewer', "Lucy's tart", 'radio', 'flower', 'slate', 'translator', 'diploma', 'Knarta key', 'Sup key', 'Mosquibee key', 'Blafard key',
   "queen's key", 'pickaxe', "burgomaster's key", "burgomaster's note", 'protection spell', 'diving suit'];
-const VAR_NAMES = { 79: 'celebration', 94: 'dino journey', 235: 'film', 236: 'film 2', 237: 'film 3', 249: 'escape', 251: 'clover leaves', 252: 'vehicle taken', 253: 'chapter', 254: 'on planet Esmer' };
+const VAR_NAMES = { 40: 'diving suit', 160: 'flood (game over plays DELUGE)', 79: 'celebration', 94: 'dino journey', 235: 'film', 236: 'film 2', 237: 'film 3', 249: 'escape', 251: 'clover leaves', 252: 'vehicle taken', 253: 'chapter', 254: 'on planet Esmer' };
 // the game's text: code page 850, the font's (Portuguese uses its ã, õ, Ã, Ú, Á, Ô; 437 would show box lines)
 const CP850_HI = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0';
 
@@ -7373,14 +7411,13 @@ function scriptLines(sc, ai, kind) {
   const textRef = v => { const t = gameText(3 + sc.island, v); return `<a class="ref" data-text="${v}">text ${v}</a>${t !== null ? ` <span class="txt">“${esc(t)}”</span>` : ''}`; };
   const labelRef = (b, at, who) => { const n = b && labelName(b.readTrack, at); return n !== null && n !== undefined && n !== false ? `<a class="ref" data-goto="track:${at}:${who}">label ${n}</a>` : `<span class="cmt">track byte ${at}</span>`; };
   const behRef = (b, at, who) => b && b.behaviours.has(at) ? `<a class="ref" data-goto="life:${at}:${who}">behaviour ${b.behaviours.get(at)}</a>` : `<span class="cmt">life byte ${at}</span>`;
-  const varName = v => v <= 40 ? ITEM_NAMES[v] : VAR_NAMES[v];
   let swFunc = null;
   const value = (f, v) => {   // a compared value, read as what the function returns
     const n = LIFE_FUNCS[f] ? LIFE_FUNCS[f].name : '';
     if (n === 'ZONE' || n === 'ZONE_OBJ') return zoneRef(2, v);
     if (n === 'CHOICE') return textRef(v);
     if (n === 'L_TRACK') return a.labelAt.has(v) ? `<a class="ref" data-goto="track:${a.labelAt.get(v)}:${ai}">label ${v}</a>` : `label ${v}`;
-    if (n === 'COMPORTEMENT_HERO') return HERO_MODES[v] || num(v);
+    if (n === 'COMPORTEMENT_HERO') return `${HERO_MODES[v] || num(v)} <span class="cmt">(${esc(behaviourName(v))})</span>`;
     if (['COL', 'COL_OBJ', 'HIT_BY', 'HIT_OBJ_BY', 'CARRY_BY', 'CARRY_OBJ_BY'].includes(n)) return actorRef(v);
     return num(v);
   };
@@ -7388,8 +7425,8 @@ function scriptLines(sc, ai, kind) {
     const fd = LIFE_FUNCS[c.f]; let h = `<span class="fn">${fd.name}</span>`;
     if (fd.param === 'o') h += ` ${actorRef(c.param)}`;
     else if (fd.param === 'z') h += ` ${zoneRef(fd.zone, c.param)}`;
-    else if (fd.param === 'g') h += ` ${num(c.param)}${varName(c.param) ? ` <span class="cmt">(${varName(c.param)})</span>` : ''}`;
-    else if (fd.param === 'i') h += ` ${num(c.param)} <span class="cmt">(${ITEM_NAMES[c.param] || 'item'})</span>`;
+    else if (fd.param === 'g') h += ` ${num(c.param)}${varName(c.param) ? ` <span class="cmt">(${esc(varName(c.param))})</span>` : ''}`;
+    else if (fd.param === 'i') h += ` ${num(c.param)} <span class="cmt">(${esc(itemName(c.param))})</span>`;
     else if (fd.param) h += ` ${num(c.param)}`;
     if (c.test !== undefined) h += ` <span class="op">${LT_NAMES[c.test] || '?'}</span> ${value(c.f, c.value)}`;
     return h;
@@ -7402,10 +7439,10 @@ function scriptLines(sc, ai, kind) {
         case 'z': out.push(zoneRef(zone, g.v)); break;
         case 'p': out.push(`<a class="ref" data-point="${g.v}">point ${g.v}</a>`); break;
         case 'v': out.push(`cube var ${num(g.v)}`); break;
-        case 'g': out.push(`game var ${num(g.v)}${varName(g.v) ? ` <span class="cmt">(${varName(g.v)})</span>` : ''}`); break;
-        case 'i': out.push(`${num(g.v)} <span class="cmt">(${ITEM_NAMES[g.v] || 'item'})</span>`); break;
-        case 'h': out.push(HERO_MODES[g.v] || num(g.v)); break;
-        case 'n': out.push(`<a class="ref" data-scene="${g.v}">scene ${g.v}</a>`); break;
+        case 'g': out.push(`game var ${num(g.v)}${varName(g.v) ? ` <span class="cmt">(${esc(varName(g.v))})</span>` : ''}`); break;
+        case 'i': out.push(`${num(g.v)} <span class="cmt">(${esc(itemName(g.v))})</span>`); break;
+        case 'h': out.push(`${HERO_MODES[g.v] || num(g.v)} <span class="cmt">(${esc(behaviourName(g.v))})</span>`); break;
+        case 'n': out.push(`<a class="ref" data-scene="${g.v}">scene ${g.v}</a>${scenePlaceTag(g.v)}`); break;
         case 'x': out.push(textRef(g.v)); break;
         case 's': out.push(`<span class="txt">"${esc(g.v)}"</span>`); break;
         case 'M': out.push(`${MOVE_NAMES[g.v] || num(g.v)}${g.extra === null ? '' : ' ' + (MOVE_EXTRA.get(g.v) === 'o' ? actorRef(g.extra) : `<a class="ref" data-point="${g.extra}">point ${g.extra}</a>`)}`); break;
@@ -7524,7 +7561,7 @@ function paintScriptHover() {
 }
 opt('optScripts').addEventListener('change', e => setScriptsOpen(e.target.checked));
 opt('spActor').addEventListener('change', e => { if (scriptEdit.on && !setScriptEdit(false)) { e.target.value = scriptView.actor; return; } scriptView.actor = +e.target.value; focusActor(scriptView.scene, scriptView.actor); renderScripts(); opt('spBody').scrollTop = 0; });
-opt('spLang').addEventListener('change', e => { scriptView.lang = +e.target.value; renderScripts(); });
+opt('spLang').addEventListener('change', e => { scriptView.lang = +e.target.value; state.placeNames = null; renderScripts(); });
 document.querySelectorAll('#spTabs button').forEach(b => b.addEventListener('click', () => { if (scriptEdit.on && !setScriptEdit(false)) return; scriptView.tab = b.dataset.tab; renderScripts(); opt('spBody').scrollTop = 0; }));
 // double-click a line: the script opens to edit, the cursor on that line
 opt('spBody').addEventListener('dblclick', e => {
@@ -7564,6 +7601,41 @@ document.addEventListener('click', e => {
 });
 
 
+/* --- Names the game itself shows ---
+   From TEXT.HQR (in the language the scripts panel reads) and HOLOMAP.HQR, with the editor's own names while those are
+   not open.
+   - items: an item's look picks its model, and the model numbers its texts (INVENT.CPP): name 100 + model, description
+     200 + model, the "you found" line = model. Item i is model i but 9 (49, the crystal piece) and 24 (45, the memory
+     viewer); its other looks come from STATE_INVENTORY, the magic level (ball, ring) and the planet (money).
+   - behaviours: system text 80 + n for 0–11 (the buggy and the skeleton have none).
+   - islands: game text 500 + 10 × island.
+   - places: HOLOMAP.HQR entry 12 (ARROW.BIN: 305 records of 32 bytes, HOLO.H T_ARROW: x, y, z, alpha, beta, alt, text,
+     objfix, flags, planet, island) holds record 50 + n for scene n (HOLOPLAN.CPP). Its text, when not -1, names the
+     place; a scene without one takes the name of a record at the same spot on the same island. */
+const ITEM_LOOKS = { 1: [1, 40, 41, 42], 4: [4, 47], 5: [5, 24], 8: [8, 43], 9: [49, 9, 50], 12: [12, 48], 19: [19, 51, 52, 53], 23: [23, 46], 24: [45], 31: [31, 44] };
+const itemModel = (i, look = 0) => { const L = ITEM_LOOKS[i]; return L ? L[Math.max(0, Math.min(look | 0, L.length - 1))] : i; };
+const plainName = t => t ? t.replace(/\.\s*$/, '').trim() || null : null;
+function itemName(i, look) { return (state.text && plainName(gameText(2, 100 + itemModel(i, look)))) || ITEM_NAMES[i] || `item ${i}`; }
+function behaviourName(b) { return (state.text && b >= 0 && b < 12 && gameText(0, 80 + b)) || HERO_MODES[b] || `behaviour ${b}`; }
+function islandName(i) { return (state.text && plainName(gameText(2, 500 + 10 * i))) || ISLE_NAMES[i] || `island ${i}`; }
+const varName = v => v >= 0 && v < 40 ? itemName(v) : VAR_NAMES[v];   // game variables 0–39 are the inventory
+function parseArrows(d) {
+  const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), out = [];
+  for (let o = 0; o + 32 <= d.length; o += 32) out.push({ x: dv.getInt32(o, true), y: dv.getInt32(o + 4, true), z: dv.getInt32(o + 8, true), mess: dv.getInt32(o + 24, true), flags: d[o + 29], planet: d[o + 30], island: d[o + 31] });
+  return out;
+}
+state.placeNames = null;   // scene → its holomap name (made when first asked, again when TEXT or HOLOMAP is opened)
+function scenePlace(n) {
+  const A = state.arrows; if (!A || !state.text || !state.scenes) return null;
+  if (!state.placeNames) {
+    const names = new Map(), named = r => r && r.mess >= 0 ? plainName(gameText(2, r.mess)) : null, spot = new Map();
+    state.scenes.forEach((sc, m) => { const r = A[50 + m], t = named(r); if (sc && t && (r.x || r.z)) spot.set(`${sc.island}:${r.x}:${r.z}`, t); });
+    state.scenes.forEach((sc, m) => { const r = A[50 + m]; if (!sc || !r) return; const t = named(r) || ((r.x || r.z) ? spot.get(`${sc.island}:${r.x}:${r.z}`) : null); if (t) names.set(m, t); });
+    state.placeNames = names;
+  }
+  return state.placeNames.get(n) || null;
+}
+const scenePlaceTag = n => { const p = scenePlace(n); return p ? ` <span class="cmt">(${esc(p)})</span>` : ''; };
 /* --- Editing scenes: actors, Twinsen's start and track points ---
    A scene is written back field for field in LoadScene's order (this reproduces all 222 shipped
    scenes byte for byte). Its patch list (T_PATCH: size, offset) names the script bytes a saved game
@@ -7794,7 +7866,8 @@ function updateActorPanel() {
   opt('apTurnRow').hidden = !o;
   if (!o) { opt('apInfo').textContent = sel.kind === 'hero' ? 'Where Twinsen starts when the scene is entered without a door or zone placing him.' : 'A point the scripts walk actors to or put them at (GOTO_POINT, POS_POINT).'; return; }
   const m = o.flags & SPRITE_3D ? null : actorModel(o);
-  opt('apInfo').innerHTML = `${o.flags & SPRITE_3D ? `sprite ${o.sprite}` : `model type ${o.file3d}${m ? ` · BODY.HQR #${m.bodyNum}` : ''}`} · life ${o.lifeScript.size} bytes, track ${o.trackScript.size} bytes`;
+  const a3 = o.flags & ANIM_3DS ? anim3dsOf(o) : null;
+  opt('apInfo').innerHTML = `${a3 ? `3D-sprite animation ${esc(a3.name)}: frame ${o.sprite} to ${a3.last}${a3.fps ? `, ${a3.fps} a second` : ', still'}` : o.flags & ANIM_3DS ? `3D-sprite frame ${o.sprite} (open ANIM3DS.HQR)` : o.flags & SPRITE_3D ? `sprite ${o.sprite}` : `model type ${o.file3d}${m ? ` · BODY.HQR #${m.bodyNum}` : ''}`} · life ${o.lifeScript.size} bytes, track ${o.trackScript.size} bytes`;
   set('apBeta', o.beta); set('apFile3d', o.file3d); set('apBody', o.body); set('apAnim', o.anim); set('apSprite', o.sprite);
   set('apLife', o.life); set('apArmour', o.armour); set('apHit', o.hit); set('apMove', o.move); set('apSpeed', o.rotSpeed); set('apFlags', '0x' + (o.flags >>> 0).toString(16));
   opt('apSpriteRow').hidden = !(o.flags & SPRITE_3D); opt('apModelRows').hidden = !!(o.flags & SPRITE_3D);
@@ -8146,7 +8219,6 @@ function scriptToText(sc, ai, kind, structured = true) {
   const A = sceneScripts(sc), a = A[ai], S = kind === 'life' ? a.readLife : a.readTrack, out = [];
   const anchors = new Map(); let na = 0;
   const anchor = at => { if (!anchors.has(at)) anchors.set(at, `@a${++na}`); return anchors.get(at); };
-  const varName = v => v <= 40 ? ITEM_NAMES[v] : VAR_NAMES[v];
   const cond = (c, withTest) => { const fd = LIFE_FUNCS[c.f]; return `${fd.name}${fd.param ? ` ${c.param}` : ''}${withTest ? ` ${LT_NAMES[c.test]} ${c.value}` : ''}`; };
   const ops = (i, skipJump) => {
     const p = [], notes = []; let obj = null;
@@ -8171,7 +8243,7 @@ function scriptToText(sc, ai, kind, structured = true) {
         case 'L': { const b = A[obj]; p.push(b && b.behaviours.has(g.v) ? String(b.behaviours.get(g.v)) : `#${g.v}`); break; }
         case 'x': p.push(String(g.v)); { const t = gameText(3 + sc.island, g.v); if (t) notes.push(`"${t.length > 70 ? t.slice(0, 67) + '…' : t}"`); } break;
         case 'g': p.push(String(g.v)); if (varName(g.v)) notes.push(varName(g.v)); break;
-        case 'i': p.push(String(g.v)); if (ITEM_NAMES[g.v]) notes.push(ITEM_NAMES[g.v]); break;
+        case 'i': p.push(String(g.v)); notes.push(itemName(g.v)); break;
         default: p.push(String(g.v));
       }
     }
@@ -8610,7 +8682,7 @@ function findInGame(kind, q) {
   const opName = String(q).toUpperCase().replace(/^(LM_|TM_|LF_)/, '');
   for (const sc of state.scenes || []) {
     if (!sc) continue;
-    const A = sceneScripts(sc), room = roomOfScene(sc.num), place = room >= 0 ? `room ${room}` : sc.mode === 0 ? 'indoors' : `${ISLE_NAMES[sc.island] || `island ${sc.island}`} ${sc.cubeX},${sc.cubeY}`;
+    const A = sceneScripts(sc), room = roomOfScene(sc.num), place = scenePlace(sc.num) || (room >= 0 ? `room ${room}` : sc.mode === 0 ? 'indoors' : `${ISLE_NAMES[sc.island] || `island ${sc.island}`} ${sc.cubeX},${sc.cubeY}`);
     const hit = (a, k, i, what) => out.push({ sc, actor: a.index, kind: k, at: i ? i.at : null, where: `scene ${sc.num} (${place}) · ${a.index ? `actor ${a.index}` : 'Twinsen'}${i ? ` · ${k} byte ${i.at}` : ''}`, what });
     if (kind === 'model' || kind === 'sprite') { for (const o of sc.actors) { const sp = !!(o.flags & SPRITE_3D); if (kind === 'model' ? !sp && o.file3d === n : sp && o.sprite === n) hit(A[o.index], 'life', null, `${kind === 'model' ? `model type ${n}` : `sprite ${n}`} · at ${o.x}, ${o.y}, ${o.z}`); } continue; }
     if (kind === 'scene') for (const z of sc.zones) if (z.type === 0 && z.num === n) out.push({ sc, zone: z.index, where: `scene ${sc.num} (${place}) · zone ${z.index}`, what: `scene change zone to scene ${n}` });
@@ -8797,7 +8869,7 @@ async function tlLoad() {
 function tlCard(b) {
   const sc = (b.scenes || []).map(s => `${s.scene} ${esc(s.name || '')}`).join(', ');
   const vars = Object.entries(b.vars || {}).map(([k, v]) => `${k === '253' ? 'chapter' : (VAR_NAMES && VAR_NAMES[k]) || 'var ' + k} = ${v}`).join(' \u00b7 ');
-  const inv = (b.inventory || []).map(n => typeof n === 'number' ? (ITEM_NAMES[n] || '#' + n) : n).join(', ');
+  const inv = (b.inventory || []).map(n => typeof n === 'number' ? itemName(n) : n).join(', ');
   return `<div style="font-weight:600">${esc(b.title)}</div><div class="hint">Chapter ${b.chapter}${b.optional ? ' \u00b7 optional' : ''} \u00b7 ${esc(b.island || '')}${b.islandFile ? ' (' + esc(b.islandFile) + ')' : ''}${b.interior ? ' \u00b7 inside' : ''}</div>
     <div style="margin:3px 0">${esc(b.summary || '')}</div>
     <div><span class="tl-k">Scenes</span> ${sc}</div>
@@ -10805,7 +10877,7 @@ function roomActorLayer(r, sc) {
   let A = null, n = 0, sig = 17;
   for (const k of order) {
     const o = list[k]; if (!(o.flags & SPRITE_3D)) continue;
-    const spr = actorSprite(o.sprite); if (!spr) continue;
+    const spr = actorPicture(o); if (!spr) continue;
     const clipped = (o.flags & SPRITE_CLIP) !== 0, door = clipped ? trackDoor(o) : null, open = door && isoView.doorsOpen && isoView.doorsOpen.has(o.index);
     const ox = o.x + (open ? door.dx : 0), oz = o.z + (open ? door.dz : 0), [qx, qy] = isoProject(ox, o.y, oz);
     const sx = Math.round(qx) + spr.dx + spr.hx, sy = Math.round(qy) + spr.dy + spr.hy;
@@ -21430,10 +21502,12 @@ function addArchive(name, buf) {
     else status(`${name}: ${entries.length} object models. Open ${base}.ILE too to see the island.`);
     return;
   }
+  if (/^HOLOMAP/.test(upper)) { const H = parseHqr(buf); state.holomap = H; state.holomapName = name; state.arrows = H[12] && !H[12].empty ? parseArrows(hqrEntryData(H[12])) : null; state.placeNames = null;
+    renderFileList(); status(`${name}: ${state.arrows ? `${state.arrows.length} holomap places (scenes are named by them)` : 'no place list (entry 12)'}.`); if (scriptView.open) renderScripts(); return; }
   if (/^SAMPLES/.test(upper)) { state.samples = parseHqr(buf); state.samplesName = name; renderFileList(); status(`${name}: ${state.samples.length} sounds (heard in Play).`); return; }
   if (/^TEXT/.test(upper)) {
     if (dialEdit.unsaved && dialEdit.changed.size && !confirm('Opening TEXT.HQR again drops your unsaved dialogue changes. Open it anyway?')) return;
-    state.text = parseHqr(buf); state.textName = name; state.textCache = new Map(); state.textFiles = new Map();
+    state.text = parseHqr(buf); state.textName = name; state.textCache = new Map(); state.textFiles = new Map(); state.placeNames = null;
     dialEdit.undo.length = 0; dialEdit.redo.length = 0; dialEdit.changed.clear(); dialEdit.unsaved = false; opt('dialBtn').hidden = false; renderDialogue();
     renderFileList(); status(`${name}: dialogue in ${Math.floor(state.text.length / 30)} languages.`);
     if (scriptView.open) renderScripts();
@@ -21445,7 +21519,7 @@ function addArchive(name, buf) {
     if (/^SPRIRAW/.test(upper)) { state.spriraw = entries; state.sprirawName = name; status(`${entries.length} raw sprites read from ${name}.`); }
     else if (/^SCENE/.test(upper)) {
       if (sceneEdit.unsaved && sceneEdit.changed.size && !confirm('Opening SCENE.HQR again drops your unsaved scene changes. Open it anyway?')) return;
-      state.scenes = loadScenes(entries); state.sceneName = name; state.sceneHqr = entries; scriptView.scene = null; opt('findSec').hidden = false;
+      state.scenes = loadScenes(entries); state.placeNames = null; state.sceneName = name; state.sceneHqr = entries; scriptView.scene = null; opt('findSec').hidden = false;
       sceneEdit.sel = null; sceneEdit.undo.length = 0; sceneEdit.redo.length = 0; sceneEdit.changed.clear(); sceneEdit.unsaved = false; zoneEdit.sel = null;
       const ok = state.scenes.filter(Boolean).length;
       status(`${ok} scenes read from ${name}.`);
@@ -21479,7 +21553,7 @@ function addArchive(name, buf) {
       const page = entries[6] && hqrEntryData(entries[6]);
       if (page && page.length >= 65536) { state.page = page; state.pageSource = `${name} entry 6`; initTexAnim(); uploadPage(); uniforms.uHasPage.value = 1; }
       try { state.file3d = entries[44] ? parseFile3d(hqrEntryData(entries[44])) : null; } catch { state.file3d = null; }
-      state.ress = entries; state.actorBodies.clear(); state.spriteCache.clear();
+      state.ress = entries; state.actorBodies.clear(); state.spriteCache.clear(); state.anim3dsCache.clear();
       if (state.mode === 'room') drawRoom(false);   // the interior palette lives in RESS
       if (state.isleShown) {   // island colours live in RESS too
         if (state.batch) state.pendingIsle = state.pendingIsle || state.isleShown.name; else showIsland(state.isleShown);
@@ -21505,6 +21579,11 @@ function addArchive(name, buf) {
     renderFileList(); renderAnimList();
     if (state.body && opt('animSel').options.length > 1) setAnim(+opt('animSel').options[1].value);   // start playing the first match
     status(`${state.anims.length} animations loaded from ${name}${bad ? ` (${bad} entries skipped)` : ''}. Pick one under Animation.`);
+    return;
+  }
+  if (upper.startsWith('ANIM3DS')) {
+    state.anim3ds = entries; state.anim3dsName = name; state.anim3dsList = readAnim3dsList(entries); state.anim3dsCache.clear();
+    renderFileList(); refreshPlace(); status(`${name}: ${entries.length - 1} frames, ${state.anim3dsList.length} 3D-sprite animations.`);
     return;
   }
   state.archives = state.archives.filter(a => a.name !== name);
@@ -21539,7 +21618,9 @@ function renderFileList() {
   if (state.scenes) lines.push(`<div>🎬 ${esc(state.sceneName)} <span class="muted">· ${state.scenes.filter(Boolean).length} scenes</span></div>`);
   if (state.sprites) lines.push(`<div>✨ ${esc(state.spriteName)} <span class="muted">· ${state.sprites.length} sprites</span></div>`);
   if (state.text) lines.push(`<div>💬 ${esc(state.textName)} <span class="muted">· dialogue</span></div>`);
+  if (state.arrows) lines.push(`<div>🗺 ${esc(state.holomapName)} <span class="muted">· ${state.arrows.length} places</span></div>`);
   if (state.spriraw) lines.push(`<div>✨ ${esc(state.sprirawName)} <span class="muted">· ${state.spriraw.length} raw sprites</span></div>`);
+  if (state.anim3ds) lines.push(`<div>✨ ${esc(state.anim3dsName)} <span class="muted">· ${state.anim3dsList.length} 3D-sprite animations</span></div>`);
   if (state.bkg) lines.push(`<div>🏠 ${esc(state.bkgName)} <span class="muted">· ${state.bkg.rooms} rooms · ${state.bkg.H.maxBrk.toLocaleString()} bricks</span></div>`);
   for (const isle of state.isles.values())
     lines.push(`<div>🏝 ${esc(isle.name)} <span class="muted">· ${isle.ile ? `${isle.parsed.sections.length} sections` : 'no .ILE (level)'}${isle.obl ? ` · ${isle.obl.length} models` : ' · no .OBL (models)'}</span></div>`);
@@ -21730,7 +21811,7 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 document.getElementById('fileInput').addEventListener('change', e => { openFiles([...e.target.files]); e.target.value = ''; });
 // Open game folder: every file the editor reads, from the game's folder (Common in the GOG release), in an order
 // that works: the palettes (RESS) first, the islands last, then Citadel on screen
-const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /\.OBL$/, /\.ILE$/];
+const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /\.OBL$/, /\.ILE$/];
 /* --- The journal: your game edits written down as you go (every couple of seconds, when something changed) into this
    browser's IndexedDB, and with the project file (projects/<name>.lba2.json, written by serve.py) the home of every
    edit: the game's own files are only ever read, the edits sit on top of them. When the game files open, the newest of
@@ -23355,6 +23436,7 @@ window.lba2 = { animEdit, encodeAnim, animSet, work, markDirty, undoOrder, undoN
   zoneEdit, zoneRefs, removeZoneFrom, selectZone, newZone, nudgeZone, deleteZone, duplicateZone,
   scriptToText, assembleScript, editableText, applyScriptText, scriptPatches, relinkInto, setScriptEdit,
   textFile, encodeTextFile, buildEditedText, openDialogue, setDialText, addDialText, dialEdit, dialUndo, findInGame, openScenePlace,
+  gameLimitList, sceneLimits, isleLimits, itemName, behaviourName, islandName, scenePlace, parseArrows, varName,
   modelEdit, moveBodyPoints, commitModel, modelUndo, setModelEdit, refreshModel, changedModels, saveModels,
   uniqObjs, recKey, makeUnique, shareToAll, shareAgain, decorKey, secOfDecor, scopeObj, selRK,
   lightCfg, lampCfg, lampPow, isleGizmo, gizmoPivot, isleGizmoFrame, lightBase, keepOrbitAhead, setLook, lightIcons, lightIconAt, grabLight, lightSelOf, objEdit, enterObjEdit, exitObjEdit, selectLayer, setPicked, togglePicked, objLayers, objPieces, makeModelUnique, discardObjEdit, revertObjEdit, updateEditPanel, editHit, setHover, oblOriginal, islandModelSrc, startObjEdit, bodyParts, encodeBody, detachParts, flickAt, flickSeed, roomLamps, get roomLampSel() { return roomLampSel; }, roomLampPick, updateRoomLampUi, paintLampGlow, roomView, roomFx, syncRoomFx, roomLightSwap, roomFlickPaint, roomCtxOpen, roomMenuAct, lampFlameSpot, get roomProf() { return roomProf; }, roomObjectCells, roomMoveStart, roomMoveStep, roomMoveEnd, roomLightAt, roomActorLightFn, roomRecolor, recolorLut, recolorOpen, recolorSource, toOklab, roomLooks, roomLook, roomLookEnter, lampDefaults, roomHiBuild, paintRoomHighlights, roomGlowBuild, roomGlowColour, lampSpots, roomFree, lampMove, get roomLightCfg() { return roomLightCfg; }, lightVals, brickIsThing, litSphereGeo, msel, grpCfg, grpLive, isleGroups, groupsResolve, mselSet, mselToggle, mselGroup, mselUngroup, mselCopy, mselPaste, mselDelete, mselNudge, mselApply, mselSnap, pickGroup, mselMulti, mselCenter, freeListOf, mselClick, mselClear, mselBar, keysFollow, keysSnapshot, get keySnapSize() { return keySnap.size; }, get multiClip() { return multiClip; }, skyU, isleShade, bakeGroundShade, scheduleGroundShade, buildHeightMap, copyTextures, pageNow, pageUsed, pageSource, palMap, texFaces, freeRect, trayPartBytes, applyPagePatches, magnetStart, magnetAdjust, magnetEnd, magnetGuide, deletePicked, gz, matCopy, matPaste, matCopyObject, matPasteObject, get matClip() { return matClip; }, kitMatTarget, kitPartMaterial, kitGlow, kitMatSet, kitCarryLooks, placeMatBox, editPreview, objBadges, updateBadges, copyBodyToTray, currentPose, editKey, selOfEdited, editPickLight, updateMeLights, ctxEditOpen, editMenuAct, emitFrame, lookFrame, setPicked, editHit, extractBody, flattenBody, barBody, extraMeshes, partQuat, tilted, trayAdd, copyToTray, renderTray, trayStartPlacing, trayStopPlacing, trayPlaceClick, barStart, barClick, barStop, surfacePoint, addKitPart, kitById, kitPlaced, kitDragStart, kitDragMove, kitDragEnd, kitTarget, modelLookKey, meMatTarget, updateMeMat, glowPolys, ctxOpen, ctxClose, ctxm, play, playStart, playStop, playStep, playKeys, heroAnim, heroBodyNum, groundWord, standable, supportAt, heroTryMove, sfx, sfxPlay, file3dActions, heroAnimRec, sfxBuf, imaWav, playTalk, dialogNext, playActorsFrame, playSceneOf, musicName, gameCamCut, footSound, actorLines, zoneLines, omItems, omRender, omPick, scenePick, lightFocused, pickLightSel, updateInspector, worldApply, worldApplyId, worldSnap, WORLD_PRESETS, worldUi, renderWorldMenu, dirtyFiles, editorHidden, applyHidden, emitFrame, emitView, addGlowFace, addFreeLight, setLightAdding, lightName, selKey, collectLights, lightsAll: () => lightsAll, selRecord, setIsleTool, scaleBodyPoints, scaleStep, setGizmoMode, openModelPick, modelThumbs, mThumbs, startAdding, placeIslePanel, kitAddAt, kitEdit, kitStore, putInKit, openKit, closeKit, writeKit, mergeKitModel, kitStartPlacing, kitClick, kitPaste, kitCopy, kitGround, kitNudge, editKitPart, addKitPart, restoreKitState, kitState, buildKitLayer, renderKitLib, deleteKit, exportKits, importKits, kitTarget, kitPartGroup, kitToWorld, kitKey, updateKitPanel, kitHash, rebuildHqr, packEntry, placeBodyPoints, partNudge, saveObl, objEditClick, refreshIsleModel, partPivot, objLook, lookEdit, lookState, copySelected, pasteAtMouse, moveCfg, wasd, wasdFrame, actorGroups, actorKey, thingLight, thingOf, showLpTab, updateLookBlock, lookFrame, glowNow, removeSelLight, updateLightSel, saveLampDefs, artCfg, applyArt, rimU, contactFrame, openGameFolder, lightEdit, editLightClick, decorLight, atmo, lampGlow, lampShadow, puddle, renderPuddleReflection, rainCfg, rainMesh, rainFrame, paintIso, glowSpot, lampSpot, isleLampFrame, isleEdit, setSkyPreset, atmoFrame, cyclePreset, clockLight, applyCycle, gradeColour, skyDome, enhU, renderShadowMap, updateLightPanel, terrainNormals, sunVector, renderer, scene, roomLight, relightRoom, roomShapeH, drawRoom, isoView, showRoom };
