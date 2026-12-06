@@ -37,7 +37,7 @@ lines.append("""window.__perf = { stats: __perfStats, reset() { __perfStats.clea
 // a user's project in the test page's own storage (never on a page with a project on disk: check __perf.diskBoot.on is
 // false first): await __perf.projectOpenText(await (await fetch(<a copy served elsewhere>)).text(), 'name') reloads it
 window.__perf.journalRestore = typeof journalRestore === 'function' ? journalRestore : null;
-window.__perf.projectOpenText = projectOpenText; window.__perf.diskBoot = diskBoot;
+window.__perf.projectOpenText = projectOpenText; window.__perf.diskBoot = diskBoot; window.__perf.projectGather = projectGather;
 // ---- end of the perf probe ----
 """)
 html = open(MV + 'index.html', encoding='utf-8', newline='').read()

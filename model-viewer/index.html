@@ -6015,9 +6015,11 @@ function interiorPalette() {
   try {
     const x = state.ress && state.ress[42] && hqrEntryData(state.ress[42]);
     if (x && x.length >= 812) {
+      if (interiorPalette.memo && interiorPalette.memo.x === x) return interiorPalette.memo.res;   // (the same one while RESS is: what is drawn with it is kept by it)
       const off = new DataView(x.buffer, x.byteOffset, x.byteLength).getInt32(4, true);
       const fog = new DataView(x.buffer, x.byteOffset, x.byteLength).getInt32(12, true);
-      return { pal: x.slice(off, off + 768), clut: fog + 65536 <= x.length ? x.subarray(fog, fog + 65536) : null, src: 'RESS.HQR entry 42 (interior palette)' };
+      const res = { pal: x.slice(off, off + 768), clut: fog + 65536 <= x.length ? x.subarray(fog, fog + 65536) : null, src: 'RESS.HQR entry 42 (interior palette)' };
+      interiorPalette.memo = { x, res }; return res;
     }
   } catch { }
   return { pal: state.palette, src: 'main palette (open RESS.HQR for the interior palette)' };
@@ -7140,7 +7142,10 @@ function spriteCover(o, spr, clipped) {
     return false;
   };
 }
+const roomActorPics = { sc: null, map: new Map(), ids: new WeakMap(), n: 0 };   // actor → { sig, x0, y0, ww, hh, buf }
+const picId = o => { if (!o) return 0; let v = roomActorPics.ids.get(o); if (!v) roomActorPics.ids.set(o, v = ++roomActorPics.n); return v; };
 function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
+  if (roomActorPics.sc !== sc) { roomActorPics.sc = sc; roomActorPics.map.clear(); }
   const g = isoView.room, lib = roomLibrary(state.bkg, g.style), [bx, by] = r.box;
   // light: SetLightVector(alpha, beta) with the iso camera unturned → the third row of InitMatrixStd
   const L = matStd(sc.alphaLight, sc.betaLight, 0);
@@ -7160,7 +7165,8 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   const AL = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null, rank = new Int32Array(list.length); order.forEach((k, n) => { rank[k] = n; });
   const put = (k, o, sx, sy, getRGBA, cover, lightFn, preLit) => {   // one actor's pixels onto the picture, under bricks in front (lit by the room's light)
     const xm = Math.floor(o.x / 512), ym = Math.floor(o.y / 256), zm = Math.floor(o.z / 512);
-    cover = cover || (cell => bricksCover(g, lib, cell, xm, ym, zm));
+    const cov0 = cover || (cell => bricksCover(g, lib, cell, xm, ym, zm)), seen = new Map();   // (asked once per cell: an actor's pixels share a few cells)
+    cover = cell => { let v = seen.get(cell); if (v === undefined) { v = cov0(cell); seen.set(cell, v); } return v; };
     getRGBA((X, Y, cr, cg, cb, a) => {
       const ix = sx + X - bx, iy = sy + Y - by; if (ix < 0 || iy < 0 || ix >= w || iy >= h) return;
       const gk = (iy + by) * ISO_W + ix + bx, cell = r.who[gk], ii = iy * w + ix;
@@ -7210,6 +7216,22 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     const x0 = Math.floor(Math.min(...corners.map(c => c[0]))) - 2, y0 = Math.floor(Math.min(...corners.map(c => c[1]))) - 2;
     const ww = Math.min(Math.ceil(Math.max(...corners.map(c => c[0]))) + 2 - x0, 1024), hh = Math.min(Math.ceil(Math.max(...corners.map(c => c[1]))) + 2 - y0, 1024);
     if (ww <= 0 || hh <= 0) continue;
+    // the main light and the sun's shadows in the model's own shading; the lamps (their light, walls, colour) on its pixels below
+    let sunScale = 1;
+    if (roomActorUniforms.uEnh.value && lightCfg.shadows) {
+      const H = bb.max.y - bb.min.y; let seen = 0;
+      for (const f of [0.2, 0.5, 0.85]) seen += roomSunSeen(roomLight.vox.image.data, [o.x, o.y + bb.min.y + H * f, o.z], enhU.uSunW.value) ? 1 : 0;
+      sunScale = seen / 3;
+    }
+    if (roomActorUniforms.uEnh.value) sunScale *= lampCfg.main;
+    const lightFn = roomActorLightFn(o, o.y + bb.min.y, bb.max.y - bb.min.y, hh, true);
+    const pkey = o.hero ? 'hero' : 'a' + o.index, psig = `${picId(m)}|${picId(m.g[0])}|${picId(pal)}|${picId(clut)}|${o.beta}|${o.x},${o.y},${o.z}|${sc.alphaLight},${sc.betaLight}|${roomActorUniforms.uEnh.value}|${sunScale}|${x0},${y0},${ww},${hh}`;
+    const kept = roomActorPics.map.get(pkey);
+    if (kept && kept.sig === psig) {   // as last drawn
+      const buf = kept.buf;
+      put(k, o, x0, y0, f => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = ((hh - 1 - j) * ww + i) * 4; if (buf[q + 3]) f(i, j, buf[q], buf[q + 1], buf[q + 2], buf[q + 3]); } }, undefined, lightFn);
+      drawn++; continue;
+    }
     const rtA = roomLight.rtA || (roomLight.rtA = new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
     rtA.viewport.set(0, 0, ww, hh); rtA.scissor.set(0, 0, ww, hh); rtA.scissorTest = true;
     // world → this box's clip space: x by (X − Z), y by (X + Z) and Y, depth along the view (1, 0.8, 1)
@@ -7226,17 +7248,10 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     roomActorUniforms.uRankCount.value = rankActor(m, rot, o);
     grp.position.set(o.x, o.y, o.z); grp.quaternion.setFromRotationMatrix(rot); grp.updateMatrixWorld(true);
     isoScene.add(grp);
-    // the main light and the sun's shadows in the model's own shading; the lamps (their light, walls, colour) on its pixels below
-    if (roomActorUniforms.uEnh.value && lightCfg.shadows) {
-      const H = bb.max.y - bb.min.y; let seen = 0;
-      for (const f of [0.2, 0.5, 0.85]) seen += roomSunSeen(roomLight.vox.image.data, [o.x, o.y + bb.min.y + H * f, o.z], enhU.uSunW.value) ? 1 : 0;
-      roomActorUniforms.uSunScale.value = seen / 3;
-    } else roomActorUniforms.uSunScale.value = 1;
-    if (roomActorUniforms.uEnh.value) roomActorUniforms.uSunScale.value *= lampCfg.main;
-    roomActorUniforms.uLampAdd.value = 0;
-    const lightFn = roomActorLightFn(o, o.y + bb.min.y, bb.max.y - bb.min.y, hh, true);
+    roomActorUniforms.uSunScale.value = sunScale; roomActorUniforms.uLampAdd.value = 0;
     isoGL.setRenderTarget(rtA); isoGL.clear(); isoGL.render(isoScene, isoCam);
     const buf = new Uint8Array(ww * hh * 4); isoGL.readRenderTargetPixels(rtA, 0, 0, ww, hh, buf); isoGL.setRenderTarget(null);
+    roomActorPics.map.set(pkey, { sig: psig, buf });
     put(k, o, x0, y0, f => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = ((hh - 1 - j) * ww + i) * 4; if (buf[q + 3]) f(i, j, buf[q], buf[q + 1], buf[q + 2], buf[q + 3]); } }, undefined, lightFn);
     drawn++;
   }

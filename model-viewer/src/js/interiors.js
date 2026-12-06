@@ -142,9 +142,11 @@ function interiorPalette() {
   try {
     const x = state.ress && state.ress[42] && hqrEntryData(state.ress[42]);
     if (x && x.length >= 812) {
+      if (interiorPalette.memo && interiorPalette.memo.x === x) return interiorPalette.memo.res;   // (the same one while RESS is: what is drawn with it is kept by it)
       const off = new DataView(x.buffer, x.byteOffset, x.byteLength).getInt32(4, true);
       const fog = new DataView(x.buffer, x.byteOffset, x.byteLength).getInt32(12, true);
-      return { pal: x.slice(off, off + 768), clut: fog + 65536 <= x.length ? x.subarray(fog, fog + 65536) : null, src: 'RESS.HQR entry 42 (interior palette)' };
+      const res = { pal: x.slice(off, off + 768), clut: fog + 65536 <= x.length ? x.subarray(fog, fog + 65536) : null, src: 'RESS.HQR entry 42 (interior palette)' };
+      interiorPalette.memo = { x, res }; return res;
     }
   } catch { }
   return { pal: state.palette, src: 'main palette (open RESS.HQR for the interior palette)' };
