@@ -47,10 +47,12 @@ function landRefresh(gx0, gz0, R, touched) {
   for (let gz = Math.floor(gz0 - R) - 2; gz <= Math.ceil(gz0 + R) + 1; gz++) for (let gx = Math.floor(gx0 - R) - 2; gx <= Math.ceil(gx0 + R) + 1; gx++) {
     const s = sectionAt(P, Math.floor(gx / 64), Math.floor(gz / 64)); if (!s || !s.added) continue;
     const x = gx - s.cx * 64, z = gz - s.cz * 64, k = z * 65 + x, mx = Math.max(s.y[k], s.y[k + 1], s.y[k + 65], s.y[k + 66]);
+    snapSection(LAND.touch, s, 'grd'); snapSection(LAND.touch, s, 'lum');
     if (mx <= -12) { s.grd[(z * 64 + x) * 2] = 0; s.grd[(z * 64 + x) * 2 + 1] = 0; } else paintKindSquare(s, x, z, 'auto', LAND.touch);
     touched.add(s);
   }
   grassEdgesAround(P, Math.floor(gx0 - R) - 2, Math.floor(gz0 - R) - 2, Math.ceil(gx0 + R) + 1, Math.ceil(gz0 + R) + 1, LAND.touch, touched, true);   // (the edges and blends)
+  for (const s of touched) snapSection(LAND.touch, s, 'lum');
   for (const s of touched) for (let gz = Math.floor(gz0 - R) - 2; gz <= Math.ceil(gz0 + R) + 2; gz++) for (let gx = Math.floor(gx0 - R) - 2; gx <= Math.ceil(gx0 + R) + 2; gx++) {
     const x = gx - s.cx * 64, z = gz - s.cz * 64; if (x < 0 || x > 64 || z < 0 || z > 64) continue; const i = z * 65 + x;
     s.lum[i] = (s.lum[i] & 0xf0) | slopeLight(P, s, gx, gz);
@@ -85,7 +87,8 @@ function landLift(p, dir) {
   }
   if (!touched.size) return;
   landRefresh(gx0, gz0, R, touched);
-  clearTimeout(LAND.liftT); LAND.liftT = setTimeout(() => { if (LAND.touch && LAND.touch.size && !LAND.down) { commitIsleEdit(LAND.touch, dir > 0 ? 'raised ground (land brush)' : 'lowered ground (land brush)'); LAND.touch = null; } }, 500);
+  const fl = () => { pendingCommits.delete('land'); clearTimeout(LAND.liftT); if (LAND.touch && LAND.touch.size && !LAND.down) { commitIsleEdit(LAND.touch, dir > 0 ? 'raised ground (land brush)' : 'lowered ground (land brush)'); LAND.touch = null; } };
+  clearTimeout(LAND.liftT); LAND.liftT = setTimeout(fl, 500); pendingCommits.set('land', fl);
 }
 // (the wheel: the terrain bar's own handler below — the wheel zooms, Shift+wheel sizes the brush)
 window.addEventListener('keydown', e => {

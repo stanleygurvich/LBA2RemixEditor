@@ -14,12 +14,15 @@ the single work.html the editor used to be, before it was split into src/ (2026-
 import os, re, subprocess, sys
 MV = 'G:/LBA2RT GIT/tools/model-viewer/'
 SRC = MV + 'src/'
+CRLF, LF = '\r\n', '\n'
 
 
 class Patch:
     def __init__(self, name=None):
         order = [l.strip() for l in open(SRC + 'order.txt', encoding='utf-8') if l.strip() and not l.startswith('#')]
-        self.files = {n: open(SRC + n, encoding='utf-8', newline='').read() for n in order}
+        raw = {n: open(SRC + n, encoding='utf-8', newline='').read() for n in order}
+        self.crlf = {n: CRLF in t for n, t in raw.items()}   # (pieces with Windows line ends: matched and kept as they are)
+        self.files = {n: t.replace(CRLF, LF) for n, t in raw.items()}
         self.changed = set(); self.n = 0
 
     def _find(self, a):
@@ -61,7 +64,7 @@ class Patch:
 
     def save(self, build=True):
         for name in self.changed:
-            open(SRC + name, 'w', encoding='utf-8', newline='').write(self.files[name])
+            t = self.files[name]; open(SRC + name, 'w', encoding='utf-8', newline='').write(t.replace(LF, CRLF) if self.crlf[name] else t)
         print(f'patched {len(self.changed)} piece(s), {self.n} edit(s): ' + ', '.join(sorted(self.changed)))
         if build:
             r = subprocess.run([sys.executable, MV + 'make.py'], capture_output=True, text=True); print((r.stdout + r.stderr).strip())

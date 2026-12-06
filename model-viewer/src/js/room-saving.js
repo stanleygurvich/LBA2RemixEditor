@@ -141,8 +141,8 @@ function saveBkg() {
 }
 window.addEventListener('beforeunload', e => { if (projectHolds()) return; if (state.unsaved || [...state.isles.values()].some(i => i.unsaved) || (typeof sceneEdit !== 'undefined' && sceneEdit.unsaved)) { e.preventDefault(); e.returnValue = ''; } });
 document.querySelectorAll('#toolSeg button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
-opt('undoBtn').addEventListener('click', () => undoRedo(false));
-opt('redoBtn').addEventListener('click', () => undoRedo(true));
+opt('undoBtn').addEventListener('click', () => undoOrder(false));
+opt('redoBtn').addEventListener('click', () => undoOrder(true));
 opt('saveBkgBtn').addEventListener('click', saveBkg);
 opt('optInvisible').addEventListener('change', () => { if (state.mode === 'room') { isoView.pick = null; drawRoom(false); } });
 opt('bpFilter').addEventListener('input', buildBlockPanel);

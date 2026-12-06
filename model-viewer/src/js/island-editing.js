@@ -54,7 +54,7 @@ const renumber = sec => sec.decors.forEach((d, k) => { d.index = k; });
 const secOfDecor = (P, d) => P.sections.find(x => x.decors.includes(d)) || null;
 function rebox(isle, d) { const bm = isleBody(isle, d.body); if (bm) d.box = decorBox(d, bm.body.header.bbox); }
 // undo steps hold the touched sections' objects and heights as they were before and after
-function isleHist(isle) { return isle.edit || (isle.edit = { undo: [], redo: [], dirty: new Set() }); }
+function isleHist(isle) { return isle.edit || trackUndo(isle.edit = { undo: [], redo: [], dirty: new Set() }, 'isle', isle); }
 function snapSection(touch, sec, what) {
   let t = touch.get(sec); if (!t) touch.set(sec, t = {});
   if (what === 'decors' && !t.decors) t.decors = sec.decors.map(cloneDecor);
@@ -74,11 +74,12 @@ function commitIsleEdit(touch, label) {
   const gb = groupsState(isle); groupsSync(isle); const ga = groupsState(isle);   // groups follow their objects (other sections, new numbers)
   const lk0 = lookState(), lkMoved = keysFollow(isle);   // and so do their lights and looks
   const entry = ga !== gb ? { label, list, groups: { before: gb, after: ga } } : { label, list }; if (lkMoved) entry.lk = { before: lk0, after: lookState() };
-  h.undo.push(entry); h.redo.length = 0; isle.unsaved = true;
+  h.undo.push(entry); h.redo.length = 0; isle.unsaved = true; markDirty(true);
   updateIsleUi(); status(`${label[0].toUpperCase()}${label.slice(1)}`);
 }
-function isleUndo(redo) {
-  if (setUndoTry(redo)) return;   // (a setting changed after the island's last edit: that first)
+function isleUndo(redo) { return undoOrder(redo); }   // (the toolbar's Undo: the newest step, whichever history holds it)
+function isleUndoStep(redo) {   // this island's own newest step
+  markDirty(true);
   const isle = state.isleShown; if (!isle) return;
   const h = isleHist(isle), e = (redo ? h.redo : h.undo).pop(); if (!e) return;
   if (e.lk) restoreLookState(redo ? e.lk.after : e.lk.before);   // lights moved with objects (several picked, a group)
@@ -342,10 +343,9 @@ function updateIsleUi() {
   const isle = state.mode === 'isle' ? state.isleShown : null;
   document.querySelectorAll('#isleToolSeg button').forEach(b => b.classList.toggle('on', b.dataset.tool === isleEdit.tool));
   const h = isle ? isleHist(isle) : null;
-  const su = typeof setUndo === 'object' ? setUndo : { undo: [], redo: [] }, sTop = su.undo[su.undo.length - 1], sNext = sTop && h && sTop.isleLen === h.undo.length;
-  opt('isleUndo').disabled = (!h || !h.undo.length) && !su.undo.length; opt('isleRedo').disabled = (!h || !h.redo.length) && !su.redo.length;
-  opt('isleUndo').title = sNext ? `Undo: ${sTop.label} (Ctrl+Z)` : h && h.undo.length ? `Undo: ${h.undo[h.undo.length - 1].label} (Ctrl+Z)` : sTop ? `Undo: ${sTop.label} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
-  opt('isleRedo').title = h && h.redo.length ? `Redo: ${h.redo[h.redo.length - 1].label} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
+  const un = undoNext(false), rn = undoNext(true), lab = n => (n && n[1].e && n[1].e.label) || 'the last step';   // (the newest step, whichever history holds it)
+  opt('isleUndo').disabled = !un; opt('isleRedo').disabled = !rn;
+  opt('isleUndo').title = un ? `Undo: ${lab(un)} (Ctrl+Z)` : 'Undo (Ctrl+Z)'; opt('isleRedo').title = rn ? `Redo: ${lab(rn)} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
   const sv = opt('isleSave'); sv.disabled = !h || !h.dirty.size;
   sv.textContent = isle ? `Save ${(isle.ileName || isle.name + '.ILE').split(/[\\/]/).pop()}${h && h.dirty.size ? ` · ${h.dirty.size} section${h.dirty.size > 1 ? 's' : ''} touched` : ''}` : 'Save .ILE';
   const panel = opt('islePanel'); panel.hidden = !isle || isleEdit.tool === 'look' || isleEdit.tool === 'actors' || isleEdit.tool === 'zones';

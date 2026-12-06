@@ -53,7 +53,7 @@ async function kitLoad() {
 }
 let kitSaveTimer = 0;
 function kitSave() {
-  clearTimeout(kitSaveTimer);
+  markDirty(); clearTimeout(kitSaveTimer);
   kitSaveTimer = setTimeout(() => {
     if (!kitStore.db) return;
     const used = {}; for (const k of kitStore.kits) for (const p of k.parts) if (p.own && kitStore.models.has(p.own)) used[p.own] = kitStore.models.get(p.own);

@@ -105,7 +105,7 @@ function setSelPos(sel, [x, y, z]) {
 }
 const selName = sel => !sel ? '' : sel.kind === 'hero' ? "Twinsen's start" : sel.kind === 'point' ? `track point ${sel.index}` : `actor ${sel.index}`;
 function sceneCommit(sc, label, before) {
-  sceneEdit.undo.push({ label, sc, before, after: snapScene(sc) }); sceneEdit.redo.length = 0;
+  sceneEdit.undo.push({ label, sc, before, after: snapScene(sc) }); sceneEdit.redo.length = 0; markDirty(true);
   sceneEdit.changed.add(sc.num); sceneEdit.unsaved = true;
   refreshSceneViews(sc); status(`Scene ${sc.num}: ${label}`);
 }
@@ -115,7 +115,7 @@ function sceneChange(sc, label, fn) {
   sc._scripts = null; sceneCommit(sc, label, before); return true;
 }
 function sceneUndo(redo) {
-  const e = (redo ? sceneEdit.redo : sceneEdit.undo).pop(); if (!e) return;
+  const e = (redo ? sceneEdit.redo : sceneEdit.undo).pop(); if (!e) return; markDirty(true);
   restoreScene(e.sc, redo ? e.after : e.before); (redo ? sceneEdit.undo : sceneEdit.redo).push(e);
   if (sceneEdit.sel && sceneEdit.sel.sc === e.sc && sceneEdit.sel.kind === 'actor' && !selActor(sceneEdit.sel)) sceneEdit.sel = null;
   if (zoneEdit.sel && zoneEdit.sel.sc === e.sc && !selZone()) zoneEdit.sel = null;

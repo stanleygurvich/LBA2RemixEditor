@@ -170,7 +170,8 @@ function areaReapply() {   // the slider moved: the slope again on the same lift
   if (!AREA.dy && !AREA.dyT && !AREA.dyB && !AREA.tx && !AREA.tz && !AREA.ang) return;
   const touch = new Map(); for (const s of areaApply(touch)) rebuildSectionMesh(s);
   clearTimeout(AREA.t); AREA.pend = AREA.pend || new Map(); for (const [s, v] of touch) if (!AREA.pend.has(s)) AREA.pend.set(s, v);
-  AREA.t = setTimeout(() => { if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `area slope ${isleEdit.sculpt.slope}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); }, 500);
+  const fl = () => { pendingCommits.delete('area'); clearTimeout(AREA.t); if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `area slope ${isleEdit.sculpt.slope}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); };
+  AREA.t = setTimeout(fl, 500); pendingCommits.set('area', fl);
 }
 // the terrain under the selection goes: down to the sea floor (its edge eased over the slope), its squares water
 function areaRemove() {

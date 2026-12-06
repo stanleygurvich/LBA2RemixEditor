@@ -25,7 +25,7 @@ def build():
     for d, _, fs in os.walk(SRC):
         for f in fs:
             r = os.path.relpath(os.path.join(d, f), SRC).replace('\\', '/')
-            if r != 'order.txt':
+            if r != 'order.txt' and not r.endswith('.md'):
                 on_disk.add(r)
     stray = sorted(on_disk - set(order))
     if stray:

@@ -29,7 +29,7 @@ function blockInstance(g, lib, cell) {
   const own = blockCells(blk, x - i, y - j, z - k).filter(([c, idx]) => g.cells[c * 2] === b && g.cells[c * 2 + 1] === idx).map(([c]) => c);
   return own.length ? own : [cell];
 }
-function roomHistory(n) { if (!state.roomHistory.has(n)) state.roomHistory.set(n, { undo: [], redo: [] }); return state.roomHistory.get(n); }
+function roomHistory(n) { if (!state.roomHistory.has(n)) state.roomHistory.set(n, trackUndo({ undo: [], redo: [] }, 'room', n)); return state.roomHistory.get(n); }
 function roomChanged(n) {
   const a = state.roomEdits.get(n), b = state.roomOrig.get(n); if (!a || !b) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return true;
@@ -44,12 +44,12 @@ function applyEdit(changes, label) {
   for (const [c, b, p] of changes) { const ob = C[c * 2], op = C[c * 2 + 1]; if (ob === b && op === p) continue; list.push([c, ob, op, b, p]); C[c * 2] = b; C[c * 2 + 1] = p; }
   if (!list.length) return false;
   const h = roomHistory(g.n); h.undo.push({ label, list }); h.redo.length = 0;
-  state.roomEdits.set(g.n, C); state.unsaved = true;
+  state.roomEdits.set(g.n, C); state.unsaved = true; markDirty(true);
   afterEdit(); status(`${label[0].toUpperCase()}${label.slice(1)} · ${list.length} cell${list.length > 1 ? 's' : ''} changed`);
   return true;
 }
 function undoRedo(redo) {
-  const g = isoView.base; if (!g) return;
+  const g = isoView.base; if (!g) return; markDirty(true);
   const h = roomHistory(g.n), e = (redo ? h.redo : h.undo).pop(); if (!e) return;
   for (const [c, ob, op, b, p] of (redo ? e.list : [...e.list].reverse())) { g.cells[c * 2] = redo ? b : ob; g.cells[c * 2 + 1] = redo ? p : op; }
   if (e.rekey && typeof roomLampsRekey === 'function') roomLampsRekey(e.rekey, !redo);   // a moved lamp's settings go with it

@@ -1101,8 +1101,8 @@
         <div class="mi-sep"></div>
         <button class="tog mi" id="dialBtn" hidden title="Read and edit the dialogue (TEXT.HQR)">Dialogue…</button>
         <div class="mi-sep"></div>
-        <button class="mi" id="projSave" title="One file with all your work: game edits (the game's own files are only read), lights and beacons, looks, worlds, room lights, kitbash. Pick it once; it is written again by itself as you work">Save project…</button>
-        <button class="mi" id="projOpen" title="Put a project's work back (the page reloads; open the game folder and its game edits come back)">Open project…</button>
+        <button class="mi" id="projSave" title="A copy of all your work in one file, wherever you want it (your work is already kept in projects/main.lba2.json by itself, a few seconds after each change)">Export project…</button>
+        <button class="mi" id="projOpen" title="Take a project file in as your work (the one you have now is backed up first; the page reloads, open the game folder and its game edits come back)">Import project…</button>
         <button class="mi" id="projKeep" hidden title="This browser asks once after a reload before the page may write the file again">Keep saving</button>
         <div class="mi" id="projInfo" style="color:var(--muted);font-size:11px;cursor:default">No project file yet</div>
       </div></details>
@@ -1812,6 +1812,66 @@
 </div>
 
 <script type="module">
+/* --- Where the editor keeps its settings, and how it knows your work changed.
+   The browser's localStorage holds about 5 MB per site, and a few settings grow big (a lagoon's painted mask, your
+   ground stamps): those live in IndexedDB instead, which has no such limit, behind the same calls — localStorage.getItem,
+   setItem and removeItem find a setting wherever it is kept, so nothing else has to know. A write that still cannot be
+   kept says so (once in a while) instead of being lost quietly.
+   Every change to your work bumps `work.gen` (game edits bump `work.game` too): the project file is written when it moved
+   on since the last write, the journal when `work.game` did. Settings changes are counted here, as they are written;
+   game edits where they are committed or undone (markDirty(true)). --- */
+const work = { gen: 1, game: 1 };
+function markDirty(game) { work.gen++; if (game) work.game++; }
+// edits committed a moment after you let go (a knob, a slider): name → commit now. Undo commits them first
+const pendingCommits = new Map();
+function flushPendingEdits() { for (const [k, f] of [...pendingCommits]) { pendingCommits.delete(k); try { f(); } catch (e) { console.warn('pending edit', k, e); } } }
+const BIG_SETTING = 100000;   // characters: a setting bigger than this is kept in IndexedDB
+const bigStore = await (async () => {
+  const S = { map: new Map(), db: null, failed: !window.indexedDB };
+  if (S.failed) return S;
+  try {
+    S.db = await new Promise((res, rej) => { const q = indexedDB.open('lba2-settings', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    await new Promise(res => { const q = S.db.transaction('kv').objectStore('kv').openCursor(); q.onsuccess = () => { const c = q.result; if (c) { S.map.set(c.key, c.value); c.continue(); } else res(); }; q.onerror = () => res(); });
+  } catch (e) { console.warn('the settings store', e); S.failed = true; }
+  return S;
+})();
+function bigPut(k, v) { bigStore.map.set(k, v); try { bigStore.db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch (e) { console.warn('the settings store', e); } }
+function bigDel(k) { if (!bigStore.map.has(k)) return; bigStore.map.delete(k); try { bigStore.db.transaction('kv', 'readwrite').objectStore('kv').delete(k); } catch { } }
+const lsRaw = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, del: Storage.prototype.removeItem };
+// conveniences (panel layout, folds, tabs, the last generator knobs…): kept, and carried in the project, but changing one
+// alone is not "your work changed"
+const QUIET_KEYS = /^lba2\.(projectAt|projectName|projectOpened|carryBackup|ui|side|sideList|panel|lpTab|infoFold|om|ipSecs|px|wasd|wasdSpeed|tlStep|lightIcons|orbitSel|musicVol|playAim|gen)$/;
+let storeWarned = 0;
+Storage.prototype.getItem = function (k) { if (this === localStorage && bigStore.map.has(k)) return bigStore.map.get(k); return lsRaw.get.call(this, k); };
+Storage.prototype.setItem = function (k, v) {
+  if (this !== localStorage) return lsRaw.set.call(this, k, v);
+  k = String(k); v = String(v);
+  const was = bigStore.map.has(k) ? bigStore.map.get(k) : lsRaw.get.call(this, k);
+  if (v.length > BIG_SETTING && !bigStore.failed) { bigPut(k, v); lsRaw.del.call(this, k); }
+  else {
+    try { lsRaw.set.call(this, k, v); bigDel(k); }
+    catch (e) {
+      if (!bigStore.failed) bigPut(k, v);   // localStorage is full: kept in IndexedDB instead
+      else { if (Date.now() - storeWarned > 15000) { storeWarned = Date.now(); setTimeout(() => status(`Could not keep a setting (${k}): this browser's storage is full.`, true), 0); } throw e; }
+    }
+  }
+  if (was !== v && k.startsWith('lba2.') && !QUIET_KEYS.test(k)) markDirty();
+};
+Storage.prototype.removeItem = function (k) {
+  if (this !== localStorage) return lsRaw.del.call(this, k);
+  const had = bigStore.map.has(k) || lsRaw.get.call(this, k) !== null;
+  bigDel(k); lsRaw.del.call(this, k);
+  if (had && String(k).startsWith('lba2.') && !QUIET_KEYS.test(k)) markDirty();
+};
+// settings that grew big in localStorage before: moved over (localStorage frees up)
+if (!bigStore.failed) try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i), v = lsRaw.get.call(localStorage, k); if (k && v && v.length > BIG_SETTING) { bigPut(k, v); lsRaw.del.call(localStorage, k); } } } catch (e) { console.warn('the settings store', e); }
+// every setting of this editor, wherever it is kept, as [key, value] pairs
+function settingsAll() {
+  const out = new Map();
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('lba2.')) out.set(k, lsRaw.get.call(localStorage, k)); }
+  for (const [k, v] of bigStore.map) if (k.startsWith('lba2.')) out.set(k, v);
+  return out;
+}
 // the project on disk (serve.py keeps projects/<name>.lba2.json): when this browser's storage was wiped, or is older than
 // the file, its settings come back from the file before anything here reads them. The browser pane's own storage does not
 // outlive a restart of the machine; the file does
@@ -4615,7 +4675,7 @@ const renumber = sec => sec.decors.forEach((d, k) => { d.index = k; });
 const secOfDecor = (P, d) => P.sections.find(x => x.decors.includes(d)) || null;
 function rebox(isle, d) { const bm = isleBody(isle, d.body); if (bm) d.box = decorBox(d, bm.body.header.bbox); }
 // undo steps hold the touched sections' objects and heights as they were before and after
-function isleHist(isle) { return isle.edit || (isle.edit = { undo: [], redo: [], dirty: new Set() }); }
+function isleHist(isle) { return isle.edit || trackUndo(isle.edit = { undo: [], redo: [], dirty: new Set() }, 'isle', isle); }
 function snapSection(touch, sec, what) {
   let t = touch.get(sec); if (!t) touch.set(sec, t = {});
   if (what === 'decors' && !t.decors) t.decors = sec.decors.map(cloneDecor);
@@ -4635,11 +4695,12 @@ function commitIsleEdit(touch, label) {
   const gb = groupsState(isle); groupsSync(isle); const ga = groupsState(isle);   // groups follow their objects (other sections, new numbers)
   const lk0 = lookState(), lkMoved = keysFollow(isle);   // and so do their lights and looks
   const entry = ga !== gb ? { label, list, groups: { before: gb, after: ga } } : { label, list }; if (lkMoved) entry.lk = { before: lk0, after: lookState() };
-  h.undo.push(entry); h.redo.length = 0; isle.unsaved = true;
+  h.undo.push(entry); h.redo.length = 0; isle.unsaved = true; markDirty(true);
   updateIsleUi(); status(`${label[0].toUpperCase()}${label.slice(1)}`);
 }
-function isleUndo(redo) {
-  if (setUndoTry(redo)) return;   // (a setting changed after the island's last edit: that first)
+function isleUndo(redo) { return undoOrder(redo); }   // (the toolbar's Undo: the newest step, whichever history holds it)
+function isleUndoStep(redo) {   // this island's own newest step
+  markDirty(true);
   const isle = state.isleShown; if (!isle) return;
   const h = isleHist(isle), e = (redo ? h.redo : h.undo).pop(); if (!e) return;
   if (e.lk) restoreLookState(redo ? e.lk.after : e.lk.before);   // lights moved with objects (several picked, a group)
@@ -4903,10 +4964,9 @@ function updateIsleUi() {
   const isle = state.mode === 'isle' ? state.isleShown : null;
   document.querySelectorAll('#isleToolSeg button').forEach(b => b.classList.toggle('on', b.dataset.tool === isleEdit.tool));
   const h = isle ? isleHist(isle) : null;
-  const su = typeof setUndo === 'object' ? setUndo : { undo: [], redo: [] }, sTop = su.undo[su.undo.length - 1], sNext = sTop && h && sTop.isleLen === h.undo.length;
-  opt('isleUndo').disabled = (!h || !h.undo.length) && !su.undo.length; opt('isleRedo').disabled = (!h || !h.redo.length) && !su.redo.length;
-  opt('isleUndo').title = sNext ? `Undo: ${sTop.label} (Ctrl+Z)` : h && h.undo.length ? `Undo: ${h.undo[h.undo.length - 1].label} (Ctrl+Z)` : sTop ? `Undo: ${sTop.label} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
-  opt('isleRedo').title = h && h.redo.length ? `Redo: ${h.redo[h.redo.length - 1].label} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
+  const un = undoNext(false), rn = undoNext(true), lab = n => (n && n[1].e && n[1].e.label) || 'the last step';   // (the newest step, whichever history holds it)
+  opt('isleUndo').disabled = !un; opt('isleRedo').disabled = !rn;
+  opt('isleUndo').title = un ? `Undo: ${lab(un)} (Ctrl+Z)` : 'Undo (Ctrl+Z)'; opt('isleRedo').title = rn ? `Redo: ${lab(rn)} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
   const sv = opt('isleSave'); sv.disabled = !h || !h.dirty.size;
   sv.textContent = isle ? `Save ${(isle.ileName || isle.name + '.ILE').split(/[\\/]/).pop()}${h && h.dirty.size ? ` · ${h.dirty.size} section${h.dirty.size > 1 ? 's' : ''} touched` : ''}` : 'Save .ILE';
   const panel = opt('islePanel'); panel.hidden = !isle || isleEdit.tool === 'look' || isleEdit.tool === 'actors' || isleEdit.tool === 'zones';
@@ -6122,7 +6182,7 @@ function blockInstance(g, lib, cell) {
   const own = blockCells(blk, x - i, y - j, z - k).filter(([c, idx]) => g.cells[c * 2] === b && g.cells[c * 2 + 1] === idx).map(([c]) => c);
   return own.length ? own : [cell];
 }
-function roomHistory(n) { if (!state.roomHistory.has(n)) state.roomHistory.set(n, { undo: [], redo: [] }); return state.roomHistory.get(n); }
+function roomHistory(n) { if (!state.roomHistory.has(n)) state.roomHistory.set(n, trackUndo({ undo: [], redo: [] }, 'room', n)); return state.roomHistory.get(n); }
 function roomChanged(n) {
   const a = state.roomEdits.get(n), b = state.roomOrig.get(n); if (!a || !b) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return true;
@@ -6137,12 +6197,12 @@ function applyEdit(changes, label) {
   for (const [c, b, p] of changes) { const ob = C[c * 2], op = C[c * 2 + 1]; if (ob === b && op === p) continue; list.push([c, ob, op, b, p]); C[c * 2] = b; C[c * 2 + 1] = p; }
   if (!list.length) return false;
   const h = roomHistory(g.n); h.undo.push({ label, list }); h.redo.length = 0;
-  state.roomEdits.set(g.n, C); state.unsaved = true;
+  state.roomEdits.set(g.n, C); state.unsaved = true; markDirty(true);
   afterEdit(); status(`${label[0].toUpperCase()}${label.slice(1)} · ${list.length} cell${list.length > 1 ? 's' : ''} changed`);
   return true;
 }
 function undoRedo(redo) {
-  const g = isoView.base; if (!g) return;
+  const g = isoView.base; if (!g) return; markDirty(true);
   const h = roomHistory(g.n), e = (redo ? h.redo : h.undo).pop(); if (!e) return;
   for (const [c, ob, op, b, p] of (redo ? e.list : [...e.list].reverse())) { g.cells[c * 2] = redo ? b : ob; g.cells[c * 2 + 1] = redo ? p : op; }
   if (e.rekey && typeof roomLampsRekey === 'function') roomLampsRekey(e.rekey, !redo);   // a moved lamp's settings go with it
@@ -6461,8 +6521,8 @@ function saveBkg() {
 }
 window.addEventListener('beforeunload', e => { if (projectHolds()) return; if (state.unsaved || [...state.isles.values()].some(i => i.unsaved) || (typeof sceneEdit !== 'undefined' && sceneEdit.unsaved)) { e.preventDefault(); e.returnValue = ''; } });
 document.querySelectorAll('#toolSeg button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
-opt('undoBtn').addEventListener('click', () => undoRedo(false));
-opt('redoBtn').addEventListener('click', () => undoRedo(true));
+opt('undoBtn').addEventListener('click', () => undoOrder(false));
+opt('redoBtn').addEventListener('click', () => undoOrder(true));
 opt('saveBkgBtn').addEventListener('click', saveBkg);
 opt('optInvisible').addEventListener('change', () => { if (state.mode === 'room') { isoView.pick = null; drawRoom(false); } });
 opt('bpFilter').addEventListener('input', buildBlockPanel);
@@ -7489,7 +7549,7 @@ function setSelPos(sel, [x, y, z]) {
 }
 const selName = sel => !sel ? '' : sel.kind === 'hero' ? "Twinsen's start" : sel.kind === 'point' ? `track point ${sel.index}` : `actor ${sel.index}`;
 function sceneCommit(sc, label, before) {
-  sceneEdit.undo.push({ label, sc, before, after: snapScene(sc) }); sceneEdit.redo.length = 0;
+  sceneEdit.undo.push({ label, sc, before, after: snapScene(sc) }); sceneEdit.redo.length = 0; markDirty(true);
   sceneEdit.changed.add(sc.num); sceneEdit.unsaved = true;
   refreshSceneViews(sc); status(`Scene ${sc.num}: ${label}`);
 }
@@ -7499,7 +7559,7 @@ function sceneChange(sc, label, fn) {
   sc._scripts = null; sceneCommit(sc, label, before); return true;
 }
 function sceneUndo(redo) {
-  const e = (redo ? sceneEdit.redo : sceneEdit.undo).pop(); if (!e) return;
+  const e = (redo ? sceneEdit.redo : sceneEdit.undo).pop(); if (!e) return; markDirty(true);
   restoreScene(e.sc, redo ? e.after : e.before); (redo ? sceneEdit.undo : sceneEdit.redo).push(e);
   if (sceneEdit.sel && sceneEdit.sel.sc === e.sc && sceneEdit.sel.kind === 'actor' && !selActor(sceneEdit.sel)) sceneEdit.sel = null;
   if (zoneEdit.sel && zoneEdit.sel.sc === e.sc && !selZone()) zoneEdit.sel = null;
@@ -8252,11 +8312,11 @@ function encodeTextFile(tf) {
 const dialEdit = { lang: 0, file: 3, editing: -1, undo: [], redo: [], changed: new Set(), unsaved: false, focus: null };
 function dialChange(label, steps) {   // steps (already made): [{ key, i, before, after }] (before/after: a text, or null for "not there")
   for (const st of steps) { dialEdit.changed.add(st.key); state.textCache.delete(st.key); }
-  dialEdit.undo.push({ label, steps }); dialEdit.redo.length = 0; dialEdit.unsaved = true;
+  dialEdit.undo.push({ label, steps }); dialEdit.redo.length = 0; dialEdit.unsaved = true; markDirty(true);
   renderDialogue(); if (scriptView.open) renderScripts(); status(label);
 }
 function dialUndo(redo) {
-  const e = (redo ? dialEdit.redo : dialEdit.undo).pop(); if (!e) return;
+  const e = (redo ? dialEdit.redo : dialEdit.undo).pop(); if (!e) return; markDirty(true);
   for (const st of (redo ? e.steps : [...e.steps].reverse())) {
     const tf = state.textFiles.get(st.key), v = redo ? st.after : st.before;
     if (v && st.added && redo) { tf.order.splice(st.i, 0, st.num); tf.texts.splice(st.i, 0, { ...v }); }
@@ -8974,7 +9034,7 @@ function bodyFix(n, fn, label, archRe = /^BODY/i) {
   const it = state.list.find(x => x.isBody && x.archive && archRe.test(x.archive.name) && x.entry && x.entry.index === n); if (!it) return null;
   const key = modelKey(it), before = hqrEntryData(it.entry), after = fn(before); if (!after || after === before) return 0;
   if (!modelEdit.orig.has(key)) modelEdit.orig.set(key, before.slice());
-  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true;
+  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true; markDirty(true);
   refreshCharacters();   // (seen at once, no reload)
   return after.length;
 }
@@ -8982,11 +9042,11 @@ function commitModel(label, after) {
   const it = editedItem(); if (!it) return;
   const key = modelKey(it), before = hqrEntryData(it.entry);
   if (!modelEdit.orig.has(key)) modelEdit.orig.set(key, before.slice());
-  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true;
+  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true; markDirty(true);
   refreshModel(); status(`${it.label}: ${label}`);
 }
 function modelUndo(redo) {
-  const e = (redo ? modelEdit.redo : modelEdit.undo).pop(); if (!e) return;
+  const e = (redo ? modelEdit.redo : modelEdit.undo).pop(); if (!e) return; markDirty(true);
   e.it.entry.data = redo ? e.after : e.before; (redo ? modelEdit.undo : modelEdit.redo).push(e); modelEdit.unsaved = true;
   if (state.list[state.selected] === e.it) refreshModel(); else select(state.list.indexOf(e.it));
   status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`);
@@ -14396,7 +14456,7 @@ function refreshIsleModel(isle, n) {
   looksVer++; lookCache = null; updateSelHelper();
 }
 function commitModelEdit(n, before, after, label) {
-  const isle = state.isleShown, h = isleHist(isle);
+  const isle = state.isleShown, h = isleHist(isle); markDirty(true);
   h.undo.push({ label, model: { n, before, after } }); h.redo.length = 0;
   setOblModel(isle, n, after); objEditRefresh(); updateIsleUi(); status(`${label[0].toUpperCase()}${label.slice(1)} (every copy of it; Ctrl+Z takes it back)`);
 }
@@ -14577,7 +14637,7 @@ async function kitLoad() {
 }
 let kitSaveTimer = 0;
 function kitSave() {
-  clearTimeout(kitSaveTimer);
+  markDirty(); clearTimeout(kitSaveTimer);
   kitSaveTimer = setTimeout(() => {
     if (!kitStore.db) return;
     const used = {}; for (const k of kitStore.kits) for (const p of k.parts) if (p.own && kitStore.models.has(p.own)) used[p.own] = kitStore.models.get(p.own);
@@ -16292,9 +16352,8 @@ function settingsCommit(label) {
   setUndo.redo.length = 0; setUndo.pending = { snap: now, at: performance.now() }; updateIsleUi();
 }
 // Ctrl+Z / Undo: the settings' step if it came after the island's last edit (the island's undo is where it was then)
-function setUndoTry(redo) {
+function setUndoStep(redo) {
   const st = redo ? setUndo.redo : setUndo.undo, e = st[st.length - 1]; if (!e || state.mode !== 'isle') return false;
-  if (e.isleLen !== setIsleLen()) return false;
   st.pop(); settingsPut(redo ? e.after : e.before); (redo ? setUndo.undo : setUndo.redo).push(e); setUndo.pending = null;
   updateIsleUi(); status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`); return true;
 }
@@ -16423,6 +16482,48 @@ opt('worldMenu').addEventListener('toggle', () => {   // it opens leftward from 
 for (const ev of ['input', 'change']) opt('lightPanel').addEventListener(ev, e => { if (e.target.closest('#lpTabs, #lpSaveRow, #lpFindRow')) return; if (!worldUi.dirty) { worldUi.dirty = true; renderWorldMenu(); } });
 for (const id of ['optEnh', 'optRain', 'optLights']) opt(id).addEventListener('change', () => renderWorldMenu());
 
+/* --- One undo, in the order you did things. The editor keeps an undo history per kind of work (the island you are on,
+   a room's bricks, scenes and their scripts, dialogue, models, the World look's settings). Each history logs here what
+   is pushed onto it, so Ctrl+Z takes back the newest step you can reach from where you are, whichever history holds it
+   (an island's steps only while that island is shown, a room's only in that room), and Ctrl+Y redoes in the same order.
+   An edit still waiting to be committed (a knob or slider let go a moment ago) is committed first. --- */
+var undoLog = [], redoLog = [];   // (var: other pieces may ask before this one has run)
+function trackUndo(h, kind, ctx) {
+  if (!h || h._tracked) return h; h._tracked = true;
+  const hook = (arr, redo) => { arr.push = function (...xs) { const log = redo ? redoLog : undoLog; if (log) { for (const e of xs) log.push({ kind, h, ctx, e }); if (log.length > 800) log.splice(0, log.length - 600); } return Array.prototype.push.apply(this, xs); }; };
+  hook(h.undo, false); hook(h.redo, true);
+  return h;
+}
+const undoReach = {
+  isle: it => state.mode === 'isle' && state.isleShown === it.ctx,
+  set: () => state.mode === 'isle',
+  room: it => state.mode === 'room' && isoView.base && isoView.base.n === it.ctx,
+  scene: () => true, dial: () => true, model: () => true,
+};
+const undoDo = {
+  isle: (it, redo) => isleUndoStep(redo), set: (it, redo) => setUndoStep(redo), room: (it, redo) => undoRedo(redo),
+  scene: (it, redo) => sceneUndo(redo), dial: (it, redo) => dialUndo(redo), model: (it, redo) => modelUndo(redo),
+};
+// the newest step reachable from here: [log index, entry], or null
+function undoNext(redo) {
+  const log = redo ? redoLog : undoLog; if (!log) return null;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const it = log[i], st = redo ? it.h.redo : it.h.undo;
+    if (st[st.length - 1] !== it.e) { if (!st.includes(it.e)) log.splice(i, 1); continue; }   // (gone: undone, redone or cleared)
+    if (undoReach[it.kind](it)) return [i, it];
+  }
+  return null;
+}
+function undoOrder(redo) {
+  flushPendingEdits();
+  const n = undoNext(redo);
+  if (!n) { status(redo ? 'Nothing to redo here.' : 'Nothing to undo here.'); return false; }
+  (redo ? redoLog : undoLog).splice(n[0], 1);   // (its own undo puts it on the other log)
+  undoDo[n[1].kind](n[1], redo); if (typeof updateIsleUi === 'function' && state.mode === 'isle') updateIsleUi();
+  return true;
+}
+trackUndo(sceneEdit, 'scene'); trackUndo(dialEdit, 'dial'); trackUndo(modelEdit, 'model'); trackUndo(setUndo, 'set');
+for (const isle of state.isles.values()) if (isle.edit) trackUndo(isle.edit, 'isle', isle);
 /* --- The top bar: File, View and World menus close when you click elsewhere (and File after a pick); Save writes every
    file you changed; ☰ folds the side bar away for more room --- */
 for (const id of ['fileMenu', 'worldMenu']) document.addEventListener('pointerdown', e => { const m = opt(id); if (m.open && !m.contains(e.target)) m.open = false; });
@@ -18235,10 +18336,12 @@ function landRefresh(gx0, gz0, R, touched) {
   for (let gz = Math.floor(gz0 - R) - 2; gz <= Math.ceil(gz0 + R) + 1; gz++) for (let gx = Math.floor(gx0 - R) - 2; gx <= Math.ceil(gx0 + R) + 1; gx++) {
     const s = sectionAt(P, Math.floor(gx / 64), Math.floor(gz / 64)); if (!s || !s.added) continue;
     const x = gx - s.cx * 64, z = gz - s.cz * 64, k = z * 65 + x, mx = Math.max(s.y[k], s.y[k + 1], s.y[k + 65], s.y[k + 66]);
+    snapSection(LAND.touch, s, 'grd'); snapSection(LAND.touch, s, 'lum');
     if (mx <= -12) { s.grd[(z * 64 + x) * 2] = 0; s.grd[(z * 64 + x) * 2 + 1] = 0; } else paintKindSquare(s, x, z, 'auto', LAND.touch);
     touched.add(s);
   }
   grassEdgesAround(P, Math.floor(gx0 - R) - 2, Math.floor(gz0 - R) - 2, Math.ceil(gx0 + R) + 1, Math.ceil(gz0 + R) + 1, LAND.touch, touched, true);   // (the edges and blends)
+  for (const s of touched) snapSection(LAND.touch, s, 'lum');
   for (const s of touched) for (let gz = Math.floor(gz0 - R) - 2; gz <= Math.ceil(gz0 + R) + 2; gz++) for (let gx = Math.floor(gx0 - R) - 2; gx <= Math.ceil(gx0 + R) + 2; gx++) {
     const x = gx - s.cx * 64, z = gz - s.cz * 64; if (x < 0 || x > 64 || z < 0 || z > 64) continue; const i = z * 65 + x;
     s.lum[i] = (s.lum[i] & 0xf0) | slopeLight(P, s, gx, gz);
@@ -18273,7 +18376,8 @@ function landLift(p, dir) {
   }
   if (!touched.size) return;
   landRefresh(gx0, gz0, R, touched);
-  clearTimeout(LAND.liftT); LAND.liftT = setTimeout(() => { if (LAND.touch && LAND.touch.size && !LAND.down) { commitIsleEdit(LAND.touch, dir > 0 ? 'raised ground (land brush)' : 'lowered ground (land brush)'); LAND.touch = null; } }, 500);
+  const fl = () => { pendingCommits.delete('land'); clearTimeout(LAND.liftT); if (LAND.touch && LAND.touch.size && !LAND.down) { commitIsleEdit(LAND.touch, dir > 0 ? 'raised ground (land brush)' : 'lowered ground (land brush)'); LAND.touch = null; } };
+  clearTimeout(LAND.liftT); LAND.liftT = setTimeout(fl, 500); pendingCommits.set('land', fl);
 }
 // (the wheel: the terrain bar's own handler below — the wheel zooms, Shift+wheel sizes the brush)
 window.addEventListener('keydown', e => {
@@ -18781,7 +18885,8 @@ function knobSet(k, v) {
   AREA.knob[k] = Math.max(k === 'smooth' ? -100 : 0, Math.min(100, Math.round(v))); knobsSync();
   const touch = new Map(); for (const s of areaApply(touch)) rebuildSectionMesh(s);
   clearTimeout(AREA.t); AREA.pend = AREA.pend || new Map(); for (const [s, v2] of touch) if (!AREA.pend.has(s)) AREA.pend.set(s, v2);
-  AREA.t = setTimeout(() => { if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `selection ${k} ${AREA.knob[k]}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); }, 450);
+  const fl = () => { pendingCommits.delete('area'); clearTimeout(AREA.t); if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `selection ${k} ${AREA.knob[k]}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); };
+  AREA.t = setTimeout(fl, 450); pendingCommits.set('area', fl);
 }
 { let drag = null;
   opt('tbKnobs').addEventListener('pointerdown', e => { const el = e.target.closest('.knob'); if (!el) return; e.preventDefault(); el.setPointerCapture(e.pointerId); const k = el.dataset.knob; drag = { k, y: e.clientY, v0: (AREA.knob || {})[k] || 0, el }; });
@@ -18985,7 +19090,8 @@ function areaReapply() {   // the slider moved: the slope again on the same lift
   if (!AREA.dy && !AREA.dyT && !AREA.dyB && !AREA.tx && !AREA.tz && !AREA.ang) return;
   const touch = new Map(); for (const s of areaApply(touch)) rebuildSectionMesh(s);
   clearTimeout(AREA.t); AREA.pend = AREA.pend || new Map(); for (const [s, v] of touch) if (!AREA.pend.has(s)) AREA.pend.set(s, v);
-  AREA.t = setTimeout(() => { if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `area slope ${isleEdit.sculpt.slope}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); }, 500);
+  const fl = () => { pendingCommits.delete('area'); clearTimeout(AREA.t); if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `area slope ${isleEdit.sculpt.slope}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); };
+  AREA.t = setTimeout(fl, 500); pendingCommits.set('area', fl);
 }
 // the terrain under the selection goes: down to the sea floor (its edge eased over the slope), its squares water
 function areaRemove() {
@@ -21291,7 +21397,7 @@ function journalSnap() {
   return { isles, bodies, rooms, scenes, texts };
 }
 function journalSig() {
-  let s = '';
+  let s = `g${work.game}|`;
   for (const i of state.isles.values()) s += `${i.name}${i.unsaved ? '*' : ''}${i.oblDirty ? i.oblDirty.size : 0}h${i.heldModels ? i.heldModels.size : 0}.${i.edit ? i.edit.undo.length + '/' + i.edit.redo.length + '/' + i.edit.dirty.size : 0};`;
   s += `m${modelEdit.undo.length}/${modelEdit.redo.length}s${sceneEdit.undo.length}/${sceneEdit.redo.length}/${sceneEdit.changed.size}t${dialEdit.undo.length}/${dialEdit.redo.length}/${dialEdit.changed.size}`;
   if (state.roomEdits) for (const [n, C] of state.roomEdits) { let h = 2166136261; for (let i = 0; i < C.length; i += 7) { h ^= C[i]; h = Math.imul(h, 16777619); } s += `r${n}:${h >>> 0}`; }
@@ -21332,7 +21438,7 @@ async function journalOffer() {
     catch (err) { console.warn('putting the edits back', err); try { diskProj.err = `could not put your edits back (${err.message}); nothing is written until the page is reloaded`; } catch { } status(`Could not put all your edits back: ${err.message}. The project file is left as it was.`, true); return; }
     status(`Your edits are back${e.file ? ` from projects/${e.name}` : ''}: ${journalWords(e.snap)}. They live in the project; the game's files are only read.`);
   }
-  if (diskBoot.on && !diskBoot.test) for (const x of all) if (x.id !== journal.id) { try { await journalOp('readwrite', st => st.delete(x.id)); } catch { } }   // done with: the project and this page's entry hold it all now
+  if (diskBoot.on && !diskBoot.test && diskProj.writer !== false) for (const x of all) if (x.id !== journal.id) { try { await journalOp('readwrite', st => st.delete(x.id)); } catch { } }   // done with: the project and this page's entry hold it all now
   try { diskProj.pending = false; } catch { }
 }
 async function journalRestore(snap) {
@@ -21352,7 +21458,7 @@ async function journalRestore(snap) {
     if (!state.isleShown || state.isleShown.name !== data.isle) { selectIsland(data.isle); await wait(1200); }
     let isle = state.isleShown;
     for (let k = 0; k < 60 && data.models.length && !(isle && isle.obl && isle.obl.length); k++) { await wait(250); isle = state.isleShown; }   // its .OBL (models) may still be loading
-    const h = isle.edit || (isle.edit = { undo: [], redo: [], dirty: new Set() });
+    const h = isleHist(isle);
     for (const m of data.models) { if (!isle.obl || !isle.obl[m.n]) { (isle.heldModels = isle.heldModels || new Map()).set(m.n, m.data); console.warn(`model ${m.n} of ${data.isle}: kept for later (its models aren't loaded)`); continue; } const before = hqrEntryData(isle.obl[m.n]).slice(); h.redo.push({ label: `model ${m.n} as you had it (from the project)`, model: { n: m.n, before, after: jUn64(m.data) } }); isleUndo(true); }
     const oblAdds = data.added.sort((a, b) => a.n - b.n).map(a => { const d = jUn64(a.data); return { n: a.n, entry: { index: a.n, added: true, data: d, size: d.length, method: 2 } }; });
     const lst = data.secs.map(s => {
@@ -21366,7 +21472,7 @@ async function journalRestore(snap) {
       }
       return { sec, before, after };
     }).filter(Boolean);
-    if (lst.length || oblAdds.length) { h.redo.push({ label: 'your object edits (from the project)', list: lst, oblAdds }); isleUndo(true); for (const s of lst) h.dirty.add(s.sec); isle.unsaved = true; }
+    if (lst.length || oblAdds.length) { h.redo.push({ label: 'your object edits (from the project)', list: lst, oblAdds }); isleUndoStep(true); for (const s of lst) h.dirty.add(s.sec); isle.unsaved = true; }
     h.undo.length = 0; h.redo.length = 0;   // (the project is where this page starts: Ctrl+Z can't take it away, only what you do here)
   }
   if (back && (!state.isleShown || state.isleShown.name !== back || (backMode === 'isle' && state.mode !== 'isle'))) selectIsland(back);
@@ -21384,7 +21490,7 @@ async function projectKeepHandle(h) { try { const db = await projectDb(); db.tra
 async function projectLoadHandle() { try { const db = await projectDb(); return await new Promise(res => { const q = db.transaction('h').objectStore('h').get('file'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
 function projectGather() {
   const settings = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('lba2.') && k !== 'lba2.carryBackup') settings[k] = localStorage.getItem(k); }
+  for (const [k, v] of settingsAll()) if (k !== 'lba2.carryBackup') settings[k] = v;
   const models = {}; for (const [h, b] of kitStore.models) models[h] = jB64(b);
   const kits = { kits: kitStore.kits, placed: Object.fromEntries(kitStore.placed), models, tray: kitStore.tray || [], pages: kitStore.pages || {} };
   return { app: 'lba2-editor project', v: 1, saved: new Date().toISOString(), name: project.name, game: state.isles.size ? journalSnap() : null, settings, kits };
@@ -21402,6 +21508,12 @@ async function projectWrite(silent) {
   finally { project.busy = false; }
 }
 async function projectSaveAs() {
+  if (diskBoot.on) {   // a copy out: the project on disk stays the one written by itself
+    const name = `${diskBoot.name}-${new Date().toISOString().slice(0, 10)}.lba2.json`, text = JSON.stringify({ ...projectGather(), name: diskBoot.name });
+    if (window.showSaveFilePicker) { try { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'LBA2 editor project', accept: { 'application/json': ['.json'] } }] }); const w = await h.createWritable(); await w.write(text); await w.close(); status(`Exported a copy of your work: ${h.name}.`); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    status(`Exported a copy of your work: ${name}.`); return;
+  }
   if (window.showSaveFilePicker) {
     try {
       const h = await showSaveFilePicker({ suggestedName: (project.name || 'lba2-project') + '.lba2.json', types: [{ description: 'LBA2 editor project', accept: { 'application/json': ['.json'] } }] });
@@ -21415,6 +21527,11 @@ async function projectSaveAs() {
 async function projectOpenText(text, name) {
   let j; try { j = JSON.parse(text); } catch { status('That file is not a project (not JSON).', true); return; }
   if (!j || j.app !== 'lba2-editor project') { status('That file is not an LBA2 editor project.', true); return; }
+  if (diskBoot.on) {   // what you have now is kept first (projects/backups), then the page stops writing until it reloads
+    try { const r = await fetch('/api/backup/' + encodeURIComponent(diskBoot.name), { method: 'POST' }); if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status); }
+    catch (e) { status(`Not imported: could not back up your current project first (${e.message}).`, true); return; }
+    project.off = true;
+  }
   for (const [k, v] of Object.entries(j.settings || {})) if (k.startsWith('lba2.')) { try { localStorage.setItem(k, v); } catch { } }
   if (j.kits && kitStore.db) {
     const models = {}; for (const [h, b] of Object.entries(j.kits.models || {})) models[h] = jUn64(b);
@@ -21436,29 +21553,34 @@ async function projectOpen() {
 }
 // written to disk by itself a few seconds after each change (only once the game is open and anything waiting to come
 // back has: a page that has not opened the game yet would write a project with no game edits in it)
-const diskProj = { busy: false, sig: '', at: 0, pending: false, err: '', behind: false };
+const diskProj = { busy: false, gen: 0, at: 0, pending: false, err: '', behind: false, writer: null, base: diskBoot.file ? diskBoot.file.saved || '' : '' };
 diskProj.pending = diskBoot.on;   // until the game is open and your edits are back on it (journalOffer)
-function diskSig() {
-  let sig = journalSig() + '|' + kitState().length + '|' + (kitStore.tray || []).length;
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('lba2.') && k !== 'lba2.projectAt') { const v = localStorage.getItem(k) || ''; sig += k + v.length + v.slice(-24); } }
-  return sig;
-}
+// one tab writes the project: the first one open on it holds the writer's lock; another tab or window on the same project
+// only reads, and says so (two writers would each put their own older state over the other's)
+if (diskBoot.on && !diskBoot.test && navigator.locks) navigator.locks.request('lba2-project-' + diskBoot.name, { ifAvailable: true }, lock => {
+  if (!lock) { diskProj.writer = false; diskProj.err = 'another tab or window has this project open, so this one does not save'; updateProjectMenu(); setTimeout(() => status('Another tab or window has this project open: this one won\'t save your changes. Close the other one and reload this page.', true), 1500); return; }
+  diskProj.writer = true; return new Promise(() => { });   // (held while this page lives)
+}); else diskProj.writer = true;
+const DISK_STOP = /^could not put|^the project file was written|^another tab/;
 async function diskSave(force) {
-  if (!diskBoot.on || diskProj.busy || project.off) return;
-  if (!state.isles.size || !kitStore.ready || diskProj.pending || /^could not put/.test(diskProj.err)) return;
-  const sig = diskSig(); diskProj.behind = sig !== diskProj.sig; if (!force && !diskProj.behind) return;
+  if (!diskBoot.on || diskProj.busy || project.off || diskProj.writer !== true) return;
+  if (!state.isles.size || !kitStore.ready || diskProj.pending || DISK_STOP.test(diskProj.err)) return;
+  const gen = work.gen; diskProj.behind = gen !== diskProj.gen; if (!force && !diskProj.behind) return;
   diskProj.busy = true;
   try {
     const j = projectGather(); j.name = diskBoot.name;
-    const r = await fetch('/api/project/' + encodeURIComponent(diskBoot.name), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    diskProj.sig = sig; diskProj.at = Date.now(); diskProj.err = ''; diskProj.behind = diskSig() !== sig;
-    try { localStorage.setItem('lba2.projectAt', String(Date.parse(j.saved))); } catch { }
+    const r = await fetch('/api/project/' + encodeURIComponent(diskBoot.name), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Base-Saved': diskProj.base || '' }, body: JSON.stringify(j) });
+    if (r.status === 409) { diskProj.err = 'the project file was written by another tab or window since this page opened it: reload to carry on from it'; status(`Not saving: ${diskProj.err}.`, true); }
+    else if (!r.ok) throw new Error('HTTP ' + r.status);
+    else {
+      diskProj.gen = gen; diskProj.base = j.saved; diskProj.at = Date.now(); diskProj.err = ''; diskProj.behind = work.gen !== gen;
+      try { localStorage.setItem('lba2.projectAt', String(Date.parse(j.saved))); } catch { }
+    }
   } catch (e) { diskProj.err = e.message; }
   diskProj.busy = false; updateProjectMenu();
 }
 setInterval(() => diskSave(false), 3000);
-function projectHolds() { try { return diskBoot.on && !diskProj.pending && !diskProj.behind && !diskProj.err && diskProj.at > 0; } catch { return false; } }   // all of it is in the file
+function projectHolds() { try { return diskBoot.on && !diskProj.pending && work.gen === diskProj.gen && !diskProj.err && diskProj.at > 0; } catch { return false; } }   // all of it is in the file
 function updateProjectMenu() {
   const k = opt('projKeep'), i = opt('projInfo'); if (!k || !i) return;
   k.hidden = !(project.handle && project.need); k.textContent = `Keep saving to ${project.name}`;
@@ -21468,7 +21590,7 @@ function updateProjectMenu() {
 // written again by itself, a few seconds after each change (the journal notices the changes; settings and kits by their own signature)
 let projectSigAt = 0;
 setInterval(async () => {
-  if (!project.handle || project.need || project.busy) return;
+  if (diskBoot.on || !project.handle || project.need || project.busy) return;
   const now = Date.now(); if (now - projectSigAt < 4000) return; projectSigAt = now;
   let sig = journal.sig + '|' + kitState().length;
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('lba2.')) { const v = localStorage.getItem(k) || ''; sig += k + v.length + v.slice(-24); } }
@@ -21476,6 +21598,7 @@ setInterval(async () => {
   if (await projectWrite(true)) project.sig = sig;
 }, 1000);
 (async () => {   // the project you were working on: its file again (writing it may need your say-so once)
+  if (diskBoot.on) return;   // (with the project server, the file on disk is the project)
   const h = await projectLoadHandle(); if (!h) return;
   project.handle = h; project.name = h.name.replace(/\.lba2\.json$|\.json$/i, '');
   try { project.need = (await h.queryPermission({ mode: 'readwrite' })) !== 'granted'; } catch { project.need = true; }
@@ -21505,7 +21628,8 @@ window.addEventListener('dragover', e => { if (dragFiles(e)) e.preventDefault();
 window.addEventListener('drop', e => { if (!dragFiles(e)) return; e.preventDefault(); dragDepth = 0; drop.classList.remove('on'); openFiles([...e.dataTransfer.files]); });
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
-  if (e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) { e.preventDefault(); undoOrder(e.key.toLowerCase() === 'y' || e.shiftKey); return; }
   if (wasd.on && state.mode !== 'room' && !e.ctrlKey && !e.metaKey && !e.altKey) {   // moving the view
     const k = e.key.toLowerCase();
     if (k.length === 1 && 'wasdrfqe'.includes(k)) { wasd.keys.add(k); e.preventDefault(); return; }   // Q/E fly down and up (not turn objects) while WASD is on
@@ -23698,7 +23822,7 @@ function genOutline(gx0, gz0, nx, nz) {   // the area on the sea, a yellow frame
 function genApply(again) {
   if (!gen.g) genPreview();
   const isle = state.isleShown, h = isleHist(isle);
-  if (again) { const top = h.undo[h.undo.length - 1]; if (gen.last && top && top.label === gen.last) isleUndo(false); gen.o.seed = Math.floor(Math.random() * 99999); genSync(); genKeep(); genPreview(); }
+  if (again) { const top = h.undo[h.undo.length - 1]; if (gen.last && top && top.label === gen.last) isleUndoStep(false); gen.o.seed = Math.floor(Math.random() * 99999); genSync(); genKeep(); genPreview(); }
   const { gx0, gz0 } = genCorner(), label = `generated land (seed ${gen.o.seed})`;
   try {
     const nums = s => String(s || '').split(/[\s,]+/).filter(Boolean).map(Number).filter(n => Number.isInteger(n) && isleBody(isle, n));

@@ -6,6 +6,7 @@ css/menus.css
 css/build.css
 css/generate.css
 page/body.html
+js/store.js
 js/core.js
 js/formats.js
 js/anim-format.js
@@ -73,6 +74,7 @@ js/objects-tool.js
 js/multi-pick.js
 js/world-presets.js
 js/settings-undo.js
+js/undo-order.js
 js/top-bar.js
 js/play.js
 js/living-eyes.js

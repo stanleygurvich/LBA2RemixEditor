@@ -26,9 +26,8 @@ function settingsCommit(label) {
   setUndo.redo.length = 0; setUndo.pending = { snap: now, at: performance.now() }; updateIsleUi();
 }
 // Ctrl+Z / Undo: the settings' step if it came after the island's last edit (the island's undo is where it was then)
-function setUndoTry(redo) {
+function setUndoStep(redo) {
   const st = redo ? setUndo.redo : setUndo.undo, e = st[st.length - 1]; if (!e || state.mode !== 'isle') return false;
-  if (e.isleLen !== setIsleLen()) return false;
   st.pop(); settingsPut(redo ? e.after : e.before); (redo ? setUndo.undo : setUndo.redo).push(e); setUndo.pending = null;
   updateIsleUi(); status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`); return true;
 }

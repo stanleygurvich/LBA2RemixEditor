@@ -28,7 +28,7 @@ function journalSnap() {
   return { isles, bodies, rooms, scenes, texts };
 }
 function journalSig() {
-  let s = '';
+  let s = `g${work.game}|`;
   for (const i of state.isles.values()) s += `${i.name}${i.unsaved ? '*' : ''}${i.oblDirty ? i.oblDirty.size : 0}h${i.heldModels ? i.heldModels.size : 0}.${i.edit ? i.edit.undo.length + '/' + i.edit.redo.length + '/' + i.edit.dirty.size : 0};`;
   s += `m${modelEdit.undo.length}/${modelEdit.redo.length}s${sceneEdit.undo.length}/${sceneEdit.redo.length}/${sceneEdit.changed.size}t${dialEdit.undo.length}/${dialEdit.redo.length}/${dialEdit.changed.size}`;
   if (state.roomEdits) for (const [n, C] of state.roomEdits) { let h = 2166136261; for (let i = 0; i < C.length; i += 7) { h ^= C[i]; h = Math.imul(h, 16777619); } s += `r${n}:${h >>> 0}`; }
@@ -69,7 +69,7 @@ async function journalOffer() {
     catch (err) { console.warn('putting the edits back', err); try { diskProj.err = `could not put your edits back (${err.message}); nothing is written until the page is reloaded`; } catch { } status(`Could not put all your edits back: ${err.message}. The project file is left as it was.`, true); return; }
     status(`Your edits are back${e.file ? ` from projects/${e.name}` : ''}: ${journalWords(e.snap)}. They live in the project; the game's files are only read.`);
   }
-  if (diskBoot.on && !diskBoot.test) for (const x of all) if (x.id !== journal.id) { try { await journalOp('readwrite', st => st.delete(x.id)); } catch { } }   // done with: the project and this page's entry hold it all now
+  if (diskBoot.on && !diskBoot.test && diskProj.writer !== false) for (const x of all) if (x.id !== journal.id) { try { await journalOp('readwrite', st => st.delete(x.id)); } catch { } }   // done with: the project and this page's entry hold it all now
   try { diskProj.pending = false; } catch { }
 }
 async function journalRestore(snap) {
@@ -89,7 +89,7 @@ async function journalRestore(snap) {
     if (!state.isleShown || state.isleShown.name !== data.isle) { selectIsland(data.isle); await wait(1200); }
     let isle = state.isleShown;
     for (let k = 0; k < 60 && data.models.length && !(isle && isle.obl && isle.obl.length); k++) { await wait(250); isle = state.isleShown; }   // its .OBL (models) may still be loading
-    const h = isle.edit || (isle.edit = { undo: [], redo: [], dirty: new Set() });
+    const h = isleHist(isle);
     for (const m of data.models) { if (!isle.obl || !isle.obl[m.n]) { (isle.heldModels = isle.heldModels || new Map()).set(m.n, m.data); console.warn(`model ${m.n} of ${data.isle}: kept for later (its models aren't loaded)`); continue; } const before = hqrEntryData(isle.obl[m.n]).slice(); h.redo.push({ label: `model ${m.n} as you had it (from the project)`, model: { n: m.n, before, after: jUn64(m.data) } }); isleUndo(true); }
     const oblAdds = data.added.sort((a, b) => a.n - b.n).map(a => { const d = jUn64(a.data); return { n: a.n, entry: { index: a.n, added: true, data: d, size: d.length, method: 2 } }; });
     const lst = data.secs.map(s => {
@@ -103,7 +103,7 @@ async function journalRestore(snap) {
       }
       return { sec, before, after };
     }).filter(Boolean);
-    if (lst.length || oblAdds.length) { h.redo.push({ label: 'your object edits (from the project)', list: lst, oblAdds }); isleUndo(true); for (const s of lst) h.dirty.add(s.sec); isle.unsaved = true; }
+    if (lst.length || oblAdds.length) { h.redo.push({ label: 'your object edits (from the project)', list: lst, oblAdds }); isleUndoStep(true); for (const s of lst) h.dirty.add(s.sec); isle.unsaved = true; }
     h.undo.length = 0; h.redo.length = 0;   // (the project is where this page starts: Ctrl+Z can't take it away, only what you do here)
   }
   if (back && (!state.isleShown || state.isleShown.name !== back || (backMode === 'isle' && state.mode !== 'isle'))) selectIsland(back);

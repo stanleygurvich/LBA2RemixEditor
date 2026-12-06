@@ -136,7 +136,7 @@ function bodyFix(n, fn, label, archRe = /^BODY/i) {
   const it = state.list.find(x => x.isBody && x.archive && archRe.test(x.archive.name) && x.entry && x.entry.index === n); if (!it) return null;
   const key = modelKey(it), before = hqrEntryData(it.entry), after = fn(before); if (!after || after === before) return 0;
   if (!modelEdit.orig.has(key)) modelEdit.orig.set(key, before.slice());
-  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true;
+  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true; markDirty(true);
   refreshCharacters();   // (seen at once, no reload)
   return after.length;
 }
@@ -144,11 +144,11 @@ function commitModel(label, after) {
   const it = editedItem(); if (!it) return;
   const key = modelKey(it), before = hqrEntryData(it.entry);
   if (!modelEdit.orig.has(key)) modelEdit.orig.set(key, before.slice());
-  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true;
+  it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true; markDirty(true);
   refreshModel(); status(`${it.label}: ${label}`);
 }
 function modelUndo(redo) {
-  const e = (redo ? modelEdit.redo : modelEdit.undo).pop(); if (!e) return;
+  const e = (redo ? modelEdit.redo : modelEdit.undo).pop(); if (!e) return; markDirty(true);
   e.it.entry.data = redo ? e.after : e.before; (redo ? modelEdit.undo : modelEdit.redo).push(e); modelEdit.unsaved = true;
   if (state.list[state.selected] === e.it) refreshModel(); else select(state.list.indexOf(e.it));
   status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`);

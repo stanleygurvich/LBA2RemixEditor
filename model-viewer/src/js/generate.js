@@ -102,7 +102,7 @@ function genOutline(gx0, gz0, nx, nz) {   // the area on the sea, a yellow frame
 function genApply(again) {
   if (!gen.g) genPreview();
   const isle = state.isleShown, h = isleHist(isle);
-  if (again) { const top = h.undo[h.undo.length - 1]; if (gen.last && top && top.label === gen.last) isleUndo(false); gen.o.seed = Math.floor(Math.random() * 99999); genSync(); genKeep(); genPreview(); }
+  if (again) { const top = h.undo[h.undo.length - 1]; if (gen.last && top && top.label === gen.last) isleUndoStep(false); gen.o.seed = Math.floor(Math.random() * 99999); genSync(); genKeep(); genPreview(); }
   const { gx0, gz0 } = genCorner(), label = `generated land (seed ${gen.o.seed})`;
   try {
     const nums = s => String(s || '').split(/[\s,]+/).filter(Boolean).map(Number).filter(n => Number.isInteger(n) && isleBody(isle, n));

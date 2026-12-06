@@ -368,7 +368,8 @@ function knobSet(k, v) {
   AREA.knob[k] = Math.max(k === 'smooth' ? -100 : 0, Math.min(100, Math.round(v))); knobsSync();
   const touch = new Map(); for (const s of areaApply(touch)) rebuildSectionMesh(s);
   clearTimeout(AREA.t); AREA.pend = AREA.pend || new Map(); for (const [s, v2] of touch) if (!AREA.pend.has(s)) AREA.pend.set(s, v2);
-  AREA.t = setTimeout(() => { if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `selection ${k} ${AREA.knob[k]}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); }, 450);
+  const fl = () => { pendingCommits.delete('area'); clearTimeout(AREA.t); if (AREA.pend && AREA.pend.size) commitIsleEdit(AREA.pend, `selection ${k} ${AREA.knob[k]}`); AREA.pend = null; AREA.stamp = isleHist(state.isleShown).undo.length; areaShow(); };
+  AREA.t = setTimeout(fl, 450); pendingCommits.set('area', fl);
 }
 { let drag = null;
   opt('tbKnobs').addEventListener('pointerdown', e => { const el = e.target.closest('.knob'); if (!el) return; e.preventDefault(); el.setPointerCapture(e.pointerId); const k = el.dataset.knob; drag = { k, y: e.clientY, v0: (AREA.knob || {})[k] || 0, el }; });

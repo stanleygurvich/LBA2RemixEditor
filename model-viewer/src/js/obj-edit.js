@@ -433,7 +433,7 @@ function refreshIsleModel(isle, n) {
   looksVer++; lookCache = null; updateSelHelper();
 }
 function commitModelEdit(n, before, after, label) {
-  const isle = state.isleShown, h = isleHist(isle);
+  const isle = state.isleShown, h = isleHist(isle); markDirty(true);
   h.undo.push({ label, model: { n, before, after } }); h.redo.length = 0;
   setOblModel(isle, n, after); objEditRefresh(); updateIsleUi(); status(`${label[0].toUpperCase()}${label.slice(1)} (every copy of it; Ctrl+Z takes it back)`);
 }

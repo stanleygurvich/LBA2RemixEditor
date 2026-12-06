@@ -42,11 +42,11 @@ function encodeTextFile(tf) {
 const dialEdit = { lang: 0, file: 3, editing: -1, undo: [], redo: [], changed: new Set(), unsaved: false, focus: null };
 function dialChange(label, steps) {   // steps (already made): [{ key, i, before, after }] (before/after: a text, or null for "not there")
   for (const st of steps) { dialEdit.changed.add(st.key); state.textCache.delete(st.key); }
-  dialEdit.undo.push({ label, steps }); dialEdit.redo.length = 0; dialEdit.unsaved = true;
+  dialEdit.undo.push({ label, steps }); dialEdit.redo.length = 0; dialEdit.unsaved = true; markDirty(true);
   renderDialogue(); if (scriptView.open) renderScripts(); status(label);
 }
 function dialUndo(redo) {
-  const e = (redo ? dialEdit.redo : dialEdit.undo).pop(); if (!e) return;
+  const e = (redo ? dialEdit.redo : dialEdit.undo).pop(); if (!e) return; markDirty(true);
   for (const st of (redo ? e.steps : [...e.steps].reverse())) {
     const tf = state.textFiles.get(st.key), v = redo ? st.after : st.before;
     if (v && st.added && redo) { tf.order.splice(st.i, 0, st.num); tf.texts.splice(st.i, 0, { ...v }); }
