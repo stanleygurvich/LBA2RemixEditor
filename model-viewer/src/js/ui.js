@@ -110,7 +110,7 @@ function addArchive(name, buf) {
       if (e.empty || e.error) continue;
       try { state.anims.push({ index: e.index, anim: parseAnim(hqrEntryData(e)) }); } catch { bad++; }
     }
-    state.animSource = `${name} · ${state.anims.length} animations`;
+    state.animSource = `${name} · ${state.anims.length} animations`; state.animArch = { name, entries };
     state.actorBodies.clear(); refreshPlace();
     player.index = -1;
     renderFileList(); renderAnimList();

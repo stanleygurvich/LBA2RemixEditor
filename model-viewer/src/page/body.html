@@ -284,6 +284,15 @@
           <label title="List every animation, not only those with this model's bone count"><input type="checkbox" id="animAll"> All animations</label>
           <select id="animSpeed" title="Playback speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
         </div>
+        <details id="animEditBox" class="anim-ed" hidden><summary title="Change this animation: the keyframe the slider is on">Edit this animation</summary>
+          <div class="row"><span class="muted">Key</span> <b id="aeKey"></b> <span class="muted">lasts</span> <input type="number" id="aeTime" min="0" max="65535" step="10" style="width:64px" title="How long the move to this key takes, in milliseconds"> ms <span class="muted">loop from key</span> <input type="number" id="aeLoop" min="1" step="1" style="width:48px" title="After the last key, the animation goes on from this one"></div>
+          <div class="row"><span class="muted">Part</span> <select id="aePart" title="A part of the model (a bone group)"></select> <span id="aeKind" class="muted"></span></div>
+          <div class="ae-ax"><span id="aeL0"></span><input type="range" id="aeR0"><input type="number" id="aeN0"></div>
+          <div class="ae-ax"><span id="aeL1"></span><input type="range" id="aeR1"><input type="number" id="aeN1"></div>
+          <div class="ae-ax"><span id="aeL2"></span><input type="range" id="aeR2"><input type="number" id="aeN2"></div>
+          <div class="row"><button id="aeDup" title="A copy of this key right after it (then change the copy)">Duplicate key</button><button id="aeDel" title="Take this key out">Delete key</button></div>
+          <div class="hint">Step to a key with the slider, pick a part, turn it. Each change is a step of Ctrl+Z; File ▾ → Export changed game files writes ANIM.HQR.</div>
+        </details>
       </div>
     </section>
     </div>

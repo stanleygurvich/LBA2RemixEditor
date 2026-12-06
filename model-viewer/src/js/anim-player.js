@@ -46,7 +46,7 @@ function setAnim(listIndex) {
   opt('animFrame').max = player.anim ? player.anim.nbFrames - 1 : 0;
   playerSeek(0);
   if (state.body) applyPose(currentPose());
-  updateAnimInfo();
+  updateAnimInfo(); try { animEdUi(); } catch { }
 }
 function renderAnimList() {
   const ui = opt('animUi'); ui.hidden = !state.anims.length; opt('animHint').hidden = !!state.anims.length;

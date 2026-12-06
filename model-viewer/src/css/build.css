@@ -87,3 +87,10 @@
   /* the build menu as a picker: what you are picking for, over the kinds */
   #bbPickNote { padding: 6px 12px; font-size: 12px; color: var(--on-fg); background: var(--on-bg); border-bottom: 1px solid var(--line); }
   #bbPickNote[hidden] { display: none; }
+
+  /* the animation editor, under the player */
+  .anim-ed { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+  .anim-ed > summary { cursor: pointer; color: var(--muted); font-size: 11px; }
+  .anim-ed .ae-ax { display: grid; grid-template-columns: 34px minmax(0, 1fr) 56px; gap: 6px; align-items: center; margin: 2px 0; }
+  .anim-ed .ae-ax span { color: var(--muted); font-size: 11px; }
+  .anim-ed .ae-ax input[type=range] { accent-color: var(--accent); min-width: 0; }

@@ -24,8 +24,9 @@ function journalSnap() {
   const rooms = state.roomEdits ? [...state.roomEdits].map(([n, C]) => ({ n, data: jB64(C) })) : [];
   const scenes = [];
   if (sceneEdit.changed.size && state.scenes) for (const n of sceneEdit.changed) { const sc = state.scenes[n]; if (!sc) continue; try { scenes.push({ n, data: jB64(writeScene(sc)) }); } catch { } }
+  const anims = typeof animEdit === 'object' ? [...animEdit.changed].map(([index, b]) => ({ index, data: jB64(b) })) : [];
   const texts = state.textFiles ? [...dialEdit.changed].map(key => { const tf = state.textFiles.get(key); return tf ? { key, order: tf.order.slice(), texts: tf.texts.map(t => ({ flag: t.flag, str: t.str })) } : null; }).filter(Boolean) : [];
-  return { isles, bodies, rooms, scenes, texts };
+  return { isles, bodies, rooms, scenes, texts, anims };
 }
 function journalSig() {
   let s = `g${work.game}|`;
@@ -34,7 +35,7 @@ function journalSig() {
   if (state.roomEdits) for (const [n, C] of state.roomEdits) { let h = 2166136261; for (let i = 0; i < C.length; i += 7) { h ^= C[i]; h = Math.imul(h, 16777619); } s += `r${n}:${h >>> 0}`; }
   return s;
 }
-const journalEmpty = j => !j.isles.length && !j.bodies.length && !j.rooms.length && !(j.scenes && j.scenes.length) && !(j.texts && j.texts.length);
+const journalEmpty = j => !j.isles.length && !j.bodies.length && !j.rooms.length && !(j.scenes && j.scenes.length) && !(j.texts && j.texts.length) && !(j.anims && j.anims.length);
 async function journalTick() {
   if (journal.busy || !state.isles.size || !window.indexedDB) return;
   const sig = journalSig(); if (sig === journal.sig) return;
@@ -55,6 +56,7 @@ function journalWords(snap) {
   if (snap.rooms.length) w.push(`room${snap.rooms.length > 1 ? 's' : ''} ${snap.rooms.map(r => r.n).join(', ')}`);
   if (snap.scenes && snap.scenes.length) w.push(`scene${snap.scenes.length > 1 ? 's' : ''} ${snap.scenes.map(r => r.n).join(', ')}`);
   if (snap.texts && snap.texts.length) w.push(`dialogue (${snap.texts.length} file${snap.texts.length > 1 ? 's' : ''})`);
+  if (snap.anims && snap.anims.length) w.push(`animation${snap.anims.length > 1 ? 's' : ''} ${snap.anims.map(a => a.index).join(', ')}`);
   return w.join(' · ');
 }
 async function journalOffer() {
@@ -83,6 +85,7 @@ async function journalRestore(snap) {
     if (i >= 0) { select(i); await wait(200); commitModel('as you had it (from the project)', jUn64(b.data)); }
   }
   for (const r of snap.rooms) { state.roomEdits.set(r.n, jUn64(r.data)); state.unsaved = true; }
+  for (const a of snap.anims || []) { try { animSet(a.index, jUn64(a.data)); } catch (e) { console.warn('animation from the journal', a.index, e); } }
   for (const r of snap.scenes || []) { if (!state.scenes) break; try { const sc = parseScene(jUn64(r.data), r.n); if (sc) { state.scenes[r.n] = sc; sceneEdit.changed.add(r.n); sceneEdit.unsaved = true; } } catch (e) { console.warn('scene from the journal', r.n, e); } }
   for (const data of snap.isles) {
     if (!state.isles.has(data.isle)) continue;
