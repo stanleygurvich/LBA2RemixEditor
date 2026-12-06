@@ -7257,7 +7257,8 @@ const ITEM_NAMES = ['holomap', 'magic ball', 'darts', "Sendell's ball", 'tunic',
   'route disc / film viewer', "Lucy's tart", 'radio', 'flower', 'slate', 'translator', 'diploma', 'Knarta key', 'Sup key', 'Mosquibee key', 'Blafard key',
   "queen's key", 'pickaxe', "burgomaster's key", "burgomaster's note", 'protection spell', 'diving suit'];
 const VAR_NAMES = { 79: 'celebration', 94: 'dino journey', 235: 'film', 236: 'film 2', 237: 'film 3', 249: 'escape', 251: 'clover leaves', 252: 'vehicle taken', 253: 'chapter', 254: 'on planet Esmer' };
-const CP437_HI = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
+// the game's text: code page 850, the font's (Portuguese uses its ã, õ, Ã, Ú, Á, Ô; 437 would show box lines)
+const CP850_HI = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0';
 
 function readScript(bytes, kind) {
   const T = kind === 'life' ? LIFE_OPS : TRACK_OPS, ins = [];
@@ -7336,7 +7337,7 @@ function checkAllScripts() {
   }
   return r;
 }
-// TEXT.HQR, one file of one language: text number → text (CP437; the first byte of each is a flag)
+// TEXT.HQR, one file of one language: text number → text (code page 850; the first byte of each is a flag)
 function gameText(file, num) {
   const T = state.text; if (!T) return null;
   const ed = state.textFiles && state.textFiles.get(`${scriptView.lang}/${file}`);
@@ -7349,7 +7350,7 @@ function gameText(file, num) {
     const order = oe && !oe.empty ? hqrEntryData(oe) : null, txt = te && !te.empty ? hqrEntryData(te) : null;
     if (order && txt) for (let i = 0; i < order.length >> 1; i++) {
       const o0 = txt[i * 2] | (txt[i * 2 + 1] << 8), o1 = txt[i * 2 + 2] | (txt[i * 2 + 3] << 8);
-      let str = ''; for (let q = o0 + 1; q < o1 && txt[q]; q++) str += txt[q] < 128 ? String.fromCharCode(txt[q]) : CP437_HI[txt[q] - 128];
+      let str = ''; for (let q = o0 + 1; q < o1 && txt[q]; q++) str += txt[q] < 128 ? String.fromCharCode(txt[q]) : CP850_HI[txt[q] - 128];
       m.set(order[i * 2] | (order[i * 2 + 1] << 8), str);
     }
   }
@@ -7567,9 +7568,12 @@ document.addEventListener('click', e => {
    A scene is written back field for field in LoadScene's order (this reproduces all 222 shipped
    scenes byte for byte). Its patch list (T_PATCH: size, offset) names the script bytes a saved game
    stores, such as spent IFs, timers and loop counters; every one lies inside a script, so each moves with
-   its script, and a duplicated actor gets copies for its copied scripts. The checksum is only compared
-   with saved games (a mismatch puts Twinsen back at the scene's start), so it is kept. SCENE.HQR entry
-   0 is the size of the largest scene, which the game sizes its scene buffer by. */
+   its script, and a duplicated actor gets copies for its copied scripts. The checksum is what a saved game
+   is matched against (SAVEGAME.CPP): when they match, the save's actors, zones, timers and spent script bytes
+   are loaded into the scene; when they differ, the scene starts afresh at Twinsen's start. So a scene that
+   differs from the file is written with a checksum of its own (sceneSum), and a save made in it as it was
+   starts it afresh instead of loading old actors into new ones. SCENE.HQR entry 0 is the size of the largest
+   scene, which the game sizes its scene buffer by. */
 const sceneEdit = { sel: null, undo: [], redo: [], changed: new Set(), drag: null, unsaved: false };
 const ACTOR_FLAG_NAMES = [[0, 'collides with actors'], [1, 'collides with walls'], [2, 'uses scenario zones'], [3, 'door (fixed clip)'], [4, 'pushable'],
   [6, 'can drown'], [9, 'invisible'], [10, 'sprite, not 3D'], [11, 'can fall'], [12, 'no shadow'], [13, 'drawn into the background'], [14, 'carries others'], [17, 'no hit animation']];
@@ -7587,7 +7591,7 @@ function writeScene(sc) {
     if (o.flags & ANIM_3DS) { u32(o.anim3ds || 0); s16(o.fps || 0); }
     u8(o.armour); u8(o.life); script(o.trackScript); script(o.lifeScript);
   }
-  u32(sc.checksum);
+  const sumAt = p; u32(sc.checksum);
   s16(sc.zones.length); for (const z of sc.zones) { z.box.forEach(i32); z.info.forEach(i32); s16(z.type); s16(z.num); }
   s16(sc.tracks.length); for (const t of sc.tracks) t.forEach(i32);
   const pl = [];
@@ -7600,7 +7604,13 @@ function writeScene(sc) {
   pl.sort((a, b) => a[1] - b[1]);   // every shipped scene lists them in offset order
   u32(pl.length); for (const [size, off] of pl) { s16(size); s16(off); }
   bytes(sc.tail);
-  return buf.slice(0, p);
+  const out = buf.slice(0, p); out.sumAt = sumAt; return out;
+}
+// a changed scene's checksum: FNV-1a of its bytes without the checksum itself, never the file's own value
+function sceneSum(data, fileSum) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < data.length; i++) if (i < data.sumAt || i >= data.sumAt + 4) h = Math.imul(h ^ data[i], 16777619) >>> 0;
+  return h === fileSum >>> 0 ? (h ^ 1) >>> 0 : h;
 }
 // the scene's scripts become its own copies the first time it is edited (they start as views of the file)
 function ownScene(sc) {
@@ -7835,8 +7845,10 @@ function buildEditedScenes() {
   const replace = new Map(), changed = [], d0 = hqrEntryData(E[0]), max0 = new DataView(d0.buffer, d0.byteOffset, d0.byteLength).getUint32(0, true);
   let max = max0;
   for (const n of [...sceneEdit.changed].sort((a, b) => a - b)) {
-    const sc = state.scenes[n], data = writeScene(sc), orig = hqrEntryData(E[n + 1]);
+    const sc = state.scenes[n], data = writeScene(sc), orig = hqrEntryData(E[n + 1]), fileSum = parseScene(orig, n).checksum;
+    new DataView(data.buffer).setUint32(data.sumAt, fileSum, true);   // (compared with the file as the file has it)
     if (data.length === orig.length && data.every((v, i) => v === orig[i])) continue;
+    new DataView(data.buffer).setUint32(data.sumAt, sceneSum(data, fileSum), true);
     if (data.length > 32767) throw new Error(`scene ${n} would be ${data.length} bytes; its patch offsets are 16-bit, so 32767 is the most`);
     const back = parseScene(data, n);   // read it back as the viewer reads the game's file
     if (!back.exact || String(writeScene({ ...back, raw: data })) !== String(data) || back.actors.length !== sc.actors.length) throw new Error(`scene ${n} did not read back`);
@@ -8401,20 +8413,22 @@ opt('spErr').addEventListener('click', e => {
 /* --- Dialogue (TEXT.HQR) ---
    Per language (6) and file (15: 0 system, 1 credits, 2 game, 3 + island) two entries: the text
    numbers (U16 each; the game's buffer holds 512), then the texts: (count + 1) U16 offsets, and per text
-   a flag byte (DIAL_DEF 1, BIG 2, FUL 4, SAY 8; the voice's echo: INT 16, EXT 32, CAV 64), the text in
-   code page 437 and a 0. The game's text buffer is 40000 bytes. A voice is found by the text's place in
+   a flag byte (MESSAGE.CPP: DIAL_DEF 1 normal, BIG 2 big box, FUL 4 full screen, SAY 8 speech bubble, RAD 32
+   radio, EXP 64 an item's explanation, DEM 128 a demo caption on a picture; bit 4 is unused, and COMMON.H's
+   echo bits INT/EXT/CAV are commented out), the text in code page 850 and a 0. The game's text buffer is 40000 bytes. A voice is found by the text's place in
    the number list (Speak: FindText), and places past the last voice are silent, so new texts go at the
    end, in every language, and texts are never removed. "@" in a text starts a new line. */
-const DIAL_FLAGS = [[0, 'normal'], [1, 'big box'], [2, 'full screen'], [3, 'speech bubble'], [4, 'echo: inside'], [5, 'echo: outside'], [6, 'echo: cave']];
+const DIAL_FLAGS = [[0, 'normal'], [1, 'big box'], [2, 'full screen'], [3, 'speech bubble'], [5, 'radio'], [6, 'item explanation'], [7, 'demo caption']];
+const DIAL_SHOWN = DIAL_FLAGS.reduce((m, [b]) => m | (1 << b), 0);   // (other bits of a text's flag are kept as they are)
 const ISLE_NAMES = Object.entries(ISLE_INDEX).filter(([n]) => !['celebra2'].includes(n)).sort((a, b) => a[1] - b[1]).map(([n]) => n[0].toUpperCase() + n.slice(1));
 const TEXT_FILES = ['system', 'credits', 'game', ...ISLE_NAMES.map(n => `island: ${n}`)];
-const CP437_BACK = new Map([...CP437_HI].map((ch, i) => [ch, 128 + i]));
-function encodeCp437(str) {
+const CP850_BACK = new Map([...CP850_HI].map((ch, i) => [ch, 128 + i]));
+function encodeCp850(str) {
   const out = []; let bad = 0;
-  for (const ch of str) { const c = ch.charCodeAt(0); if (c < 128) out.push(c); else if (CP437_BACK.has(ch)) out.push(CP437_BACK.get(ch)); else { out.push(63); bad++; } }
+  for (const ch of str) { const c = ch.charCodeAt(0); if (c < 128) out.push(c); else if (CP850_BACK.has(ch)) out.push(CP850_BACK.get(ch)); else { out.push(63); bad++; } }
   return { bytes: out, bad };
 }
-const decodeCp437 = bytes => { let s = ''; for (const b of bytes) s += b < 128 ? String.fromCharCode(b) : CP437_HI[b - 128]; return s; };
+const decodeCp850 = bytes => { let s = ''; for (const b of bytes) s += b < 128 ? String.fromCharCode(b) : CP850_HI[b - 128]; return s; };
 state.textFiles = new Map();
 function textFile(lang, file) {
   const key = `${lang}/${file}`; if (state.textFiles.has(key)) return state.textFiles.get(key);
@@ -8426,14 +8440,14 @@ function textFile(lang, file) {
     tf.order.push(order[i * 2] | (order[i * 2 + 1] << 8));
     const o0 = txt[i * 2] | (txt[i * 2 + 1] << 8), o1 = txt[i * 2 + 2] | (txt[i * 2 + 3] << 8);
     let e = o1; if (e > o0 + 1 && txt[e - 1] === 0) e--;
-    tf.texts.push({ flag: txt[o0], str: decodeCp437(txt.subarray(o0 + 1, e)) });
+    tf.texts.push({ flag: txt[o0], str: decodeCp850(txt.subarray(o0 + 1, e)) });
   }
   state.textFiles.set(key, tf); return tf;
 }
 function encodeTextFile(tf) {
   const order = new Uint8Array(tf.order.length * 2); tf.order.forEach((v, i) => { order[i * 2] = v & 255; order[i * 2 + 1] = v >> 8; });
   const parts = [], head = (tf.texts.length + 1) * 2; let size = head, bad = 0;
-  for (const t of tf.texts) { const e = encodeCp437(t.str); bad += e.bad; parts.push([t.flag, ...e.bytes, 0]); size += e.bytes.length + 2; }
+  for (const t of tf.texts) { const e = encodeCp850(t.str); bad += e.bad; parts.push([t.flag, ...e.bytes, 0]); size += e.bytes.length + 2; }
   const texts = new Uint8Array(size); let off = head;
   parts.forEach((q, i) => { texts[i * 2] = off & 255; texts[i * 2 + 1] = off >> 8; texts.set(q, off); off += q.length; });
   texts[tf.texts.length * 2] = off & 255; texts[tf.texts.length * 2 + 1] = off >> 8;
@@ -8519,7 +8533,7 @@ function renderDialogue() {
   if (!tf) { list.innerHTML = '<div class="muted">This file has no texts.</div>'; opt('dlInfo').textContent = ''; return; }
   const q = opt('dlFilter').value.trim().toLowerCase(), size = encodeTextFile(tf).texts.length;
   opt('dlInfo').textContent = `${tf.order.length} texts · ${size.toLocaleString()} of 40,000 bytes · ${tf.order.length} of 512 numbers${n ? ` · ${n} file${n > 1 ? 's' : ''} touched` : ''}`;
-  const flagTag = f => DIAL_FLAGS.filter(([b]) => b <= 3 && (f & (1 << b)) && b).map(([, n]) => n).join(', ');
+  const flagTag = f => DIAL_FLAGS.filter(([b]) => b && (f & (1 << b))).map(([, n]) => n).join(', ');
   list.innerHTML = tf.texts.map((t, i) => {
     const num = tf.order[i];
     if (q && !String(num).startsWith(q) && !t.str.toLowerCase().includes(q)) return '';
@@ -8535,7 +8549,8 @@ function renderDialogue() {
 }
 function applyDialEdit() {
   const i = dialEdit.editing, ed = opt('dlText'); if (i < 0 || !ed) return;
-  let flag = 0; document.querySelectorAll('#dlList .dl-flags input').forEach(c => { if (c.checked) flag |= 1 << +c.dataset.bit; });
+  const tf0 = textFile(dialEdit.lang, dialEdit.file); let flag = tf0 && tf0.texts[i] ? tf0.texts[i].flag & ~DIAL_SHOWN & 255 : 0;
+  document.querySelectorAll('#dlList .dl-flags input').forEach(c => { if (c.checked) flag |= 1 << +c.dataset.bit; });
   dialEdit.editing = -1; setDialText(i, ed.value.replace(/\r?\n/g, ' '), flag); renderDialogue();
 }
 opt('dlFile').innerHTML = TEXT_FILES.map((n, i) => `<option value="${i}">${i} · ${esc(n)}</option>`).join('');
@@ -22301,7 +22316,7 @@ function selfTest() {
   check('script text errors name the line', assembleScript('IF ZONE == 1\nEND\n', 'life', { A: [] }).errors.some(e => /^line 1: IF without/.test(e)) && assembleScript('FOO 3\nEND\n', 'track', {}).errors[0].startsWith('line 1: unknown'));
   // dialogue: a file written back as the game reads it (offsets, flag byte, code page 437, a 0 after each text)
   const tfe = encodeTextFile({ order: [5, 9], texts: [{ flag: 1, str: 'Hi' }, { flag: 9, str: 'é' }] });
-  check('dialogue file: numbers, offset table, flag byte, text in code page 437 and its 0', String(tfe.order) === '5,0,9,0' && String(tfe.texts) === '6,0,10,0,13,0,1,72,105,0,9,130,0' && decodeCp437([130, 64]) === 'é@');
+  check('dialogue file: numbers, offset table, flag byte, text in code page 850 and its 0', String(tfe.order) === '5,0,9,0' && String(tfe.texts) === '6,0,10,0,13,0,1,72,105,0,9,130,0' && decodeCp850([130, 64]) === 'é@' && decodeCp850([110, 0xc6, 111]) === 'não');
   // models: a face's colour sits at its record + 8; moving points keeps every normal at its stored length
   const mb = buildDemoBody(), mp = parseBody(mb), mpi = Math.max(0, mp.polys.findIndex(q => FLAT_TYPES.has(q.rtype) || GOURAUD_TYPES.has(q.rtype)));
   const mc = mb.slice(); mc[mp.polys[mpi].off + 8] = 77;
@@ -22355,7 +22370,7 @@ function selfTest() {
   const ll = scriptLines(lsc, 0, 'life').map(l => l.html.replace(/<[^>]+>/g, '')), tl = scriptLines(lsc, 0, 'track').map(l => l.html.replace(/<[^>]+>/g, ''));
   check('life listing: IF / ELSE / indented MESSAGE / ENDIF, behaviour header first', ll[0].startsWith('COMPORTEMENT 0') && ll.includes('IF ZONE == scenario zone 2') && ll[ll.indexOf('IF ZONE == scenario zone 2') + 1] === 'ELSE' && ll.includes('ENDIF'));
   check('track script: label, walk to point 3, wait 2 s (timer skipped), GOTO back to label 0', sceneScripts(lsc)[0].readTrack.ok && tl.join('|') === 'LABEL 0|GOTO_POINT point 3|WAIT_NB_SECOND 2|GOTO label 0|END');
-  check('text in code page 437 (0x82 é, 0x93 ô)', CP437_HI.length === 128 && CP437_HI[0x82 - 128] === 'é' && CP437_HI[0x93 - 128] === 'ô');
+  check('text in code page 850 (0x82 é, 0x93 ô, 0xC6 ã)', CP850_HI.length === 128 && CP850_HI[0x82 - 128] === 'é' && CP850_HI[0x93 - 128] === 'ô' && CP850_HI[0xc6 - 128] === 'ã' && encodeCp850('ã').bytes[0] === 0xc6);
   // islands: an object's ZV box, the ground under a point on either diagonal, a vertex on a shared edge, object records
   check('object box: turned a quarter, a 200 × 40 model spans 40 in x and 200 in z around its position',
     String(decorBox({ x: 1000, y: 10, z: 2000, beta: 1024 }, [-100, 100, 0, 50, -20, 20])) === '980,10,1900,1020,60,2100');

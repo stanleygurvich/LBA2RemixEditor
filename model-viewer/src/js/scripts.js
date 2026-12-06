@@ -68,7 +68,8 @@ const ITEM_NAMES = ['holomap', 'magic ball', 'darts', "Sendell's ball", 'tunic',
   'route disc / film viewer', "Lucy's tart", 'radio', 'flower', 'slate', 'translator', 'diploma', 'Knarta key', 'Sup key', 'Mosquibee key', 'Blafard key',
   "queen's key", 'pickaxe', "burgomaster's key", "burgomaster's note", 'protection spell', 'diving suit'];
 const VAR_NAMES = { 79: 'celebration', 94: 'dino journey', 235: 'film', 236: 'film 2', 237: 'film 3', 249: 'escape', 251: 'clover leaves', 252: 'vehicle taken', 253: 'chapter', 254: 'on planet Esmer' };
-const CP437_HI = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
+// the game's text: code page 850, the font's (Portuguese uses its ã, õ, Ã, Ú, Á, Ô; 437 would show box lines)
+const CP850_HI = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0';
 
 function readScript(bytes, kind) {
   const T = kind === 'life' ? LIFE_OPS : TRACK_OPS, ins = [];
@@ -147,7 +148,7 @@ function checkAllScripts() {
   }
   return r;
 }
-// TEXT.HQR, one file of one language: text number → text (CP437; the first byte of each is a flag)
+// TEXT.HQR, one file of one language: text number → text (code page 850; the first byte of each is a flag)
 function gameText(file, num) {
   const T = state.text; if (!T) return null;
   const ed = state.textFiles && state.textFiles.get(`${scriptView.lang}/${file}`);
@@ -160,7 +161,7 @@ function gameText(file, num) {
     const order = oe && !oe.empty ? hqrEntryData(oe) : null, txt = te && !te.empty ? hqrEntryData(te) : null;
     if (order && txt) for (let i = 0; i < order.length >> 1; i++) {
       const o0 = txt[i * 2] | (txt[i * 2 + 1] << 8), o1 = txt[i * 2 + 2] | (txt[i * 2 + 3] << 8);
-      let str = ''; for (let q = o0 + 1; q < o1 && txt[q]; q++) str += txt[q] < 128 ? String.fromCharCode(txt[q]) : CP437_HI[txt[q] - 128];
+      let str = ''; for (let q = o0 + 1; q < o1 && txt[q]; q++) str += txt[q] < 128 ? String.fromCharCode(txt[q]) : CP850_HI[txt[q] - 128];
       m.set(order[i * 2] | (order[i * 2 + 1] << 8), str);
     }
   }

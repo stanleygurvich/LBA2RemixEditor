@@ -179,7 +179,7 @@ function selfTest() {
   check('script text errors name the line', assembleScript('IF ZONE == 1\nEND\n', 'life', { A: [] }).errors.some(e => /^line 1: IF without/.test(e)) && assembleScript('FOO 3\nEND\n', 'track', {}).errors[0].startsWith('line 1: unknown'));
   // dialogue: a file written back as the game reads it (offsets, flag byte, code page 437, a 0 after each text)
   const tfe = encodeTextFile({ order: [5, 9], texts: [{ flag: 1, str: 'Hi' }, { flag: 9, str: 'é' }] });
-  check('dialogue file: numbers, offset table, flag byte, text in code page 437 and its 0', String(tfe.order) === '5,0,9,0' && String(tfe.texts) === '6,0,10,0,13,0,1,72,105,0,9,130,0' && decodeCp437([130, 64]) === 'é@');
+  check('dialogue file: numbers, offset table, flag byte, text in code page 850 and its 0', String(tfe.order) === '5,0,9,0' && String(tfe.texts) === '6,0,10,0,13,0,1,72,105,0,9,130,0' && decodeCp850([130, 64]) === 'é@' && decodeCp850([110, 0xc6, 111]) === 'não');
   // models: a face's colour sits at its record + 8; moving points keeps every normal at its stored length
   const mb = buildDemoBody(), mp = parseBody(mb), mpi = Math.max(0, mp.polys.findIndex(q => FLAT_TYPES.has(q.rtype) || GOURAUD_TYPES.has(q.rtype)));
   const mc = mb.slice(); mc[mp.polys[mpi].off + 8] = 77;
@@ -233,7 +233,7 @@ function selfTest() {
   const ll = scriptLines(lsc, 0, 'life').map(l => l.html.replace(/<[^>]+>/g, '')), tl = scriptLines(lsc, 0, 'track').map(l => l.html.replace(/<[^>]+>/g, ''));
   check('life listing: IF / ELSE / indented MESSAGE / ENDIF, behaviour header first', ll[0].startsWith('COMPORTEMENT 0') && ll.includes('IF ZONE == scenario zone 2') && ll[ll.indexOf('IF ZONE == scenario zone 2') + 1] === 'ELSE' && ll.includes('ENDIF'));
   check('track script: label, walk to point 3, wait 2 s (timer skipped), GOTO back to label 0', sceneScripts(lsc)[0].readTrack.ok && tl.join('|') === 'LABEL 0|GOTO_POINT point 3|WAIT_NB_SECOND 2|GOTO label 0|END');
-  check('text in code page 437 (0x82 é, 0x93 ô)', CP437_HI.length === 128 && CP437_HI[0x82 - 128] === 'é' && CP437_HI[0x93 - 128] === 'ô');
+  check('text in code page 850 (0x82 é, 0x93 ô, 0xC6 ã)', CP850_HI.length === 128 && CP850_HI[0x82 - 128] === 'é' && CP850_HI[0x93 - 128] === 'ô' && CP850_HI[0xc6 - 128] === 'ã' && encodeCp850('ã').bytes[0] === 0xc6);
   // islands: an object's ZV box, the ground under a point on either diagonal, a vertex on a shared edge, object records
   check('object box: turned a quarter, a 200 × 40 model spans 40 in x and 200 in z around its position',
     String(decorBox({ x: 1000, y: 10, z: 2000, beta: 1024 }, [-100, 100, 0, 50, -20, 20])) === '980,10,1900,1020,60,2100');

@@ -2,9 +2,12 @@
    A scene is written back field for field in LoadScene's order (this reproduces all 222 shipped
    scenes byte for byte). Its patch list (T_PATCH: size, offset) names the script bytes a saved game
    stores, such as spent IFs, timers and loop counters; every one lies inside a script, so each moves with
-   its script, and a duplicated actor gets copies for its copied scripts. The checksum is only compared
-   with saved games (a mismatch puts Twinsen back at the scene's start), so it is kept. SCENE.HQR entry
-   0 is the size of the largest scene, which the game sizes its scene buffer by. */
+   its script, and a duplicated actor gets copies for its copied scripts. The checksum is what a saved game
+   is matched against (SAVEGAME.CPP): when they match, the save's actors, zones, timers and spent script bytes
+   are loaded into the scene; when they differ, the scene starts afresh at Twinsen's start. So a scene that
+   differs from the file is written with a checksum of its own (sceneSum), and a save made in it as it was
+   starts it afresh instead of loading old actors into new ones. SCENE.HQR entry 0 is the size of the largest
+   scene, which the game sizes its scene buffer by. */
 const sceneEdit = { sel: null, undo: [], redo: [], changed: new Set(), drag: null, unsaved: false };
 const ACTOR_FLAG_NAMES = [[0, 'collides with actors'], [1, 'collides with walls'], [2, 'uses scenario zones'], [3, 'door (fixed clip)'], [4, 'pushable'],
   [6, 'can drown'], [9, 'invisible'], [10, 'sprite, not 3D'], [11, 'can fall'], [12, 'no shadow'], [13, 'drawn into the background'], [14, 'carries others'], [17, 'no hit animation']];
@@ -22,7 +25,7 @@ function writeScene(sc) {
     if (o.flags & ANIM_3DS) { u32(o.anim3ds || 0); s16(o.fps || 0); }
     u8(o.armour); u8(o.life); script(o.trackScript); script(o.lifeScript);
   }
-  u32(sc.checksum);
+  const sumAt = p; u32(sc.checksum);
   s16(sc.zones.length); for (const z of sc.zones) { z.box.forEach(i32); z.info.forEach(i32); s16(z.type); s16(z.num); }
   s16(sc.tracks.length); for (const t of sc.tracks) t.forEach(i32);
   const pl = [];
@@ -35,7 +38,13 @@ function writeScene(sc) {
   pl.sort((a, b) => a[1] - b[1]);   // every shipped scene lists them in offset order
   u32(pl.length); for (const [size, off] of pl) { s16(size); s16(off); }
   bytes(sc.tail);
-  return buf.slice(0, p);
+  const out = buf.slice(0, p); out.sumAt = sumAt; return out;
+}
+// a changed scene's checksum: FNV-1a of its bytes without the checksum itself, never the file's own value
+function sceneSum(data, fileSum) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < data.length; i++) if (i < data.sumAt || i >= data.sumAt + 4) h = Math.imul(h ^ data[i], 16777619) >>> 0;
+  return h === fileSum >>> 0 ? (h ^ 1) >>> 0 : h;
 }
 // the scene's scripts become its own copies the first time it is edited (they start as views of the file)
 function ownScene(sc) {
@@ -270,8 +279,10 @@ function buildEditedScenes() {
   const replace = new Map(), changed = [], d0 = hqrEntryData(E[0]), max0 = new DataView(d0.buffer, d0.byteOffset, d0.byteLength).getUint32(0, true);
   let max = max0;
   for (const n of [...sceneEdit.changed].sort((a, b) => a - b)) {
-    const sc = state.scenes[n], data = writeScene(sc), orig = hqrEntryData(E[n + 1]);
+    const sc = state.scenes[n], data = writeScene(sc), orig = hqrEntryData(E[n + 1]), fileSum = parseScene(orig, n).checksum;
+    new DataView(data.buffer).setUint32(data.sumAt, fileSum, true);   // (compared with the file as the file has it)
     if (data.length === orig.length && data.every((v, i) => v === orig[i])) continue;
+    new DataView(data.buffer).setUint32(data.sumAt, sceneSum(data, fileSum), true);
     if (data.length > 32767) throw new Error(`scene ${n} would be ${data.length} bytes; its patch offsets are 16-bit, so 32767 is the most`);
     const back = parseScene(data, n);   // read it back as the viewer reads the game's file
     if (!back.exact || String(writeScene({ ...back, raw: data })) !== String(data) || back.actors.length !== sc.actors.length) throw new Error(`scene ${n} did not read back`);

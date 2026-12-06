@@ -1,20 +1,22 @@
 /* --- Dialogue (TEXT.HQR) ---
    Per language (6) and file (15: 0 system, 1 credits, 2 game, 3 + island) two entries: the text
    numbers (U16 each; the game's buffer holds 512), then the texts: (count + 1) U16 offsets, and per text
-   a flag byte (DIAL_DEF 1, BIG 2, FUL 4, SAY 8; the voice's echo: INT 16, EXT 32, CAV 64), the text in
-   code page 437 and a 0. The game's text buffer is 40000 bytes. A voice is found by the text's place in
+   a flag byte (MESSAGE.CPP: DIAL_DEF 1 normal, BIG 2 big box, FUL 4 full screen, SAY 8 speech bubble, RAD 32
+   radio, EXP 64 an item's explanation, DEM 128 a demo caption on a picture; bit 4 is unused, and COMMON.H's
+   echo bits INT/EXT/CAV are commented out), the text in code page 850 and a 0. The game's text buffer is 40000 bytes. A voice is found by the text's place in
    the number list (Speak: FindText), and places past the last voice are silent, so new texts go at the
    end, in every language, and texts are never removed. "@" in a text starts a new line. */
-const DIAL_FLAGS = [[0, 'normal'], [1, 'big box'], [2, 'full screen'], [3, 'speech bubble'], [4, 'echo: inside'], [5, 'echo: outside'], [6, 'echo: cave']];
+const DIAL_FLAGS = [[0, 'normal'], [1, 'big box'], [2, 'full screen'], [3, 'speech bubble'], [5, 'radio'], [6, 'item explanation'], [7, 'demo caption']];
+const DIAL_SHOWN = DIAL_FLAGS.reduce((m, [b]) => m | (1 << b), 0);   // (other bits of a text's flag are kept as they are)
 const ISLE_NAMES = Object.entries(ISLE_INDEX).filter(([n]) => !['celebra2'].includes(n)).sort((a, b) => a[1] - b[1]).map(([n]) => n[0].toUpperCase() + n.slice(1));
 const TEXT_FILES = ['system', 'credits', 'game', ...ISLE_NAMES.map(n => `island: ${n}`)];
-const CP437_BACK = new Map([...CP437_HI].map((ch, i) => [ch, 128 + i]));
-function encodeCp437(str) {
+const CP850_BACK = new Map([...CP850_HI].map((ch, i) => [ch, 128 + i]));
+function encodeCp850(str) {
   const out = []; let bad = 0;
-  for (const ch of str) { const c = ch.charCodeAt(0); if (c < 128) out.push(c); else if (CP437_BACK.has(ch)) out.push(CP437_BACK.get(ch)); else { out.push(63); bad++; } }
+  for (const ch of str) { const c = ch.charCodeAt(0); if (c < 128) out.push(c); else if (CP850_BACK.has(ch)) out.push(CP850_BACK.get(ch)); else { out.push(63); bad++; } }
   return { bytes: out, bad };
 }
-const decodeCp437 = bytes => { let s = ''; for (const b of bytes) s += b < 128 ? String.fromCharCode(b) : CP437_HI[b - 128]; return s; };
+const decodeCp850 = bytes => { let s = ''; for (const b of bytes) s += b < 128 ? String.fromCharCode(b) : CP850_HI[b - 128]; return s; };
 state.textFiles = new Map();
 function textFile(lang, file) {
   const key = `${lang}/${file}`; if (state.textFiles.has(key)) return state.textFiles.get(key);
@@ -26,14 +28,14 @@ function textFile(lang, file) {
     tf.order.push(order[i * 2] | (order[i * 2 + 1] << 8));
     const o0 = txt[i * 2] | (txt[i * 2 + 1] << 8), o1 = txt[i * 2 + 2] | (txt[i * 2 + 3] << 8);
     let e = o1; if (e > o0 + 1 && txt[e - 1] === 0) e--;
-    tf.texts.push({ flag: txt[o0], str: decodeCp437(txt.subarray(o0 + 1, e)) });
+    tf.texts.push({ flag: txt[o0], str: decodeCp850(txt.subarray(o0 + 1, e)) });
   }
   state.textFiles.set(key, tf); return tf;
 }
 function encodeTextFile(tf) {
   const order = new Uint8Array(tf.order.length * 2); tf.order.forEach((v, i) => { order[i * 2] = v & 255; order[i * 2 + 1] = v >> 8; });
   const parts = [], head = (tf.texts.length + 1) * 2; let size = head, bad = 0;
-  for (const t of tf.texts) { const e = encodeCp437(t.str); bad += e.bad; parts.push([t.flag, ...e.bytes, 0]); size += e.bytes.length + 2; }
+  for (const t of tf.texts) { const e = encodeCp850(t.str); bad += e.bad; parts.push([t.flag, ...e.bytes, 0]); size += e.bytes.length + 2; }
   const texts = new Uint8Array(size); let off = head;
   parts.forEach((q, i) => { texts[i * 2] = off & 255; texts[i * 2 + 1] = off >> 8; texts.set(q, off); off += q.length; });
   texts[tf.texts.length * 2] = off & 255; texts[tf.texts.length * 2 + 1] = off >> 8;
@@ -119,7 +121,7 @@ function renderDialogue() {
   if (!tf) { list.innerHTML = '<div class="muted">This file has no texts.</div>'; opt('dlInfo').textContent = ''; return; }
   const q = opt('dlFilter').value.trim().toLowerCase(), size = encodeTextFile(tf).texts.length;
   opt('dlInfo').textContent = `${tf.order.length} texts · ${size.toLocaleString()} of 40,000 bytes · ${tf.order.length} of 512 numbers${n ? ` · ${n} file${n > 1 ? 's' : ''} touched` : ''}`;
-  const flagTag = f => DIAL_FLAGS.filter(([b]) => b <= 3 && (f & (1 << b)) && b).map(([, n]) => n).join(', ');
+  const flagTag = f => DIAL_FLAGS.filter(([b]) => b && (f & (1 << b))).map(([, n]) => n).join(', ');
   list.innerHTML = tf.texts.map((t, i) => {
     const num = tf.order[i];
     if (q && !String(num).startsWith(q) && !t.str.toLowerCase().includes(q)) return '';
@@ -135,7 +137,8 @@ function renderDialogue() {
 }
 function applyDialEdit() {
   const i = dialEdit.editing, ed = opt('dlText'); if (i < 0 || !ed) return;
-  let flag = 0; document.querySelectorAll('#dlList .dl-flags input').forEach(c => { if (c.checked) flag |= 1 << +c.dataset.bit; });
+  const tf0 = textFile(dialEdit.lang, dialEdit.file); let flag = tf0 && tf0.texts[i] ? tf0.texts[i].flag & ~DIAL_SHOWN & 255 : 0;
+  document.querySelectorAll('#dlList .dl-flags input').forEach(c => { if (c.checked) flag |= 1 << +c.dataset.bit; });
   dialEdit.editing = -1; setDialText(i, ed.value.replace(/\r?\n/g, ' '), flag); renderDialogue();
 }
 opt('dlFile').innerHTML = TEXT_FILES.map((n, i) => `<option value="${i}">${i} · ${esc(n)}</option>`).join('');
