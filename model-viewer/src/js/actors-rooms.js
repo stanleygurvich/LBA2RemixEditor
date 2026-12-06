@@ -249,8 +249,32 @@ function spriteCover(o, spr, clipped) {
     return false;
   };
 }
-const roomActorPics = { sc: null, map: new Map(), ids: new WeakMap(), n: 0 };   // actor → { sig, x0, y0, ww, hh, buf }
+const roomActorPics = { sc: null, map: new Map(), ids: new WeakMap(), n: 0 };
+const roomCoverMemo = { g: new Int32Array(CUBE_X * CUBE_Y * CUBE_Z), v: new Uint8Array(CUBE_X * CUBE_Y * CUBE_Z), gen: 0 };   // a brick's cover over the actor being drawn, by cell   // actor → { sig, x0, y0, ww, hh, buf }
 const picId = o => { if (!o) return 0; let v = roomActorPics.ids.get(o); if (!v) roomActorPics.ids.set(o, v = ++roomActorPics.n); return v; };
+// the shared uniforms' values, as a number: the same number while they are the same (those set here per actor or per room,
+// and the ones ticking every frame, left out)
+const ROOM_ACTOR_OWN = new Set(['uLight', 'uPal', 'uClut', 'uHasClut', 'uEnh', 'uSunScale', 'uLampAdd', 'uRankCount', 'uRainTime', 'uReflMat']);
+const roomLookIds = new Map(); let roomLookN = 0;
+function roomActorLook() {
+  let s = '';
+  for (const k in roomActorUniforms) {
+    if (ROOM_ACTOR_OWN.has(k)) continue;
+    const v = roomActorUniforms[k].value;
+    if (typeof v === 'number' || typeof v === 'boolean') s += v + ',';
+    else if (!v) s += '-,';
+    else if (v.isColor) s += v.r + ' ' + v.g + ' ' + v.b + ',';
+    else if (v.isVector4) s += v.x + ' ' + v.y + ' ' + v.z + ' ' + v.w + ',';
+    else if (v.isVector3) s += v.x + ' ' + v.y + ' ' + v.z + ',';
+    else if (v.isVector2) s += v.x + ' ' + v.y + ',';
+    else if (v.isTexture) s += 't' + picId(v) + '.' + v.version + ',';   // (which one, and how often its pixels were changed)
+    else if (Array.isArray(v)) s += 'a' + v.length + ',';
+    else s += '?,';
+  }
+  let id = roomLookIds.get(s);
+  if (id === undefined) { if (roomLookIds.size > 64) roomLookIds.clear(); roomLookIds.set(s, id = ++roomLookN); }
+  return id;
+}
 function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   if (roomActorPics.sc !== sc) { roomActorPics.sc = sc; roomActorPics.map.clear(); }
   const g = isoView.room, lib = roomLibrary(state.bkg, g.style), [bx, by] = r.box;
@@ -270,12 +294,15 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   const placed = [];
   const flk = new Map(), amask = new Uint8Array(w * h);   // actor pixels lit by lamps: [lamp, its share]; every pixel an actor covers
   const AL = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null, rank = new Int32Array(list.length); order.forEach((k, n) => { rank[k] = n; });
+  const CM = roomCoverMemo;
   const put = (k, o, sx, sy, getRGBA, cover, lightFn, preLit) => {   // one actor's pixels onto the picture, under bricks in front (lit by the room's light)
     const xm = Math.floor(o.x / 512), ym = Math.floor(o.y / 256), zm = Math.floor(o.z / 512);
-    const cov0 = cover || (cell => bricksCover(g, lib, cell, xm, ym, zm)), seen = new Map();   // (asked once per cell: an actor's pixels share a few cells)
-    cover = cell => { let v = seen.get(cell); if (v === undefined) { v = cov0(cell); seen.set(cell, v); } return v; };
+    const cov0 = cover || (cell => bricksCover(g, lib, cell, xm, ym, zm)), gen = CM.gen = (CM.gen + 1) | 0 || 1, CG = CM.g, CV = CM.v;   // (asked once per cell: an actor's pixels share a few cells)
+    cover = cell => { if (CG[cell] !== gen) { CG[cell] = gen; CV[cell] = cov0(cell) ? 1 : 0; } return CV[cell] === 1; };
+    let ax0 = w, ay0 = h, ax1 = -1, ay1 = -1;
     getRGBA((X, Y, cr, cg, cb, a) => {
       const ix = sx + X - bx, iy = sy + Y - by; if (ix < 0 || iy < 0 || ix >= w || iy >= h) return;
+      if (ix < ax0) ax0 = ix; if (ix > ax1) ax1 = ix; if (iy < ay0) ay0 = iy; if (iy > ay1) ay1 = iy;
       const gk = (iy + by) * ISO_W + ix + bx, cell = r.who[gk], ii = iy * w + ix;
       if (preLit) { if (AL.k[ii] === k) { amask[ii] = 1; r.who[gk] = -2 - k; } return; }   // a sprite object: drawn and lit with the room already
       if (AL && AL.m[ii] && AL.k[ii] !== k && rank[AL.k[ii]] > rank[k]) return;   // a sprite object stands in front
@@ -287,8 +314,38 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
       rgba[q] = cr + rgba[q] * inv; rgba[q + 1] = cg + rgba[q + 1] * inv; rgba[q + 2] = cb + rgba[q + 2] * inv; rgba[q + 3] = 255;
       if (a > 128) r.who[gk] = -2 - k;
     });
+    if (ax1 >= 0) roomTouched.push([ax0, ay0, ax1 + 1, ay1 + 1]);
+  };
+  // a 3D actor's picture (as read back: rows bottom up), the same as put with its pixels one by one
+  const putPic = (k, o, sx, sy, buf, ww, hh, lightFn) => {
+    const xm = Math.floor(o.x / 512), ym = Math.floor(o.y / 256), zm = Math.floor(o.z / 512), gen = CM.gen = (CM.gen + 1) | 0 || 1, CG = CM.g, CV = CM.v, W = r.who, GH = r.ghost;
+    const lm = lightFn ? new Float32Array(hh * 3) : null, fr = lightFn && lightFn.lamp >= 0 ? new Array(hh) : null;   // its light by row (it changes only up the body)
+    if (lm) for (let j = 0; j < hh; j++) { const m = lightFn(0, j); lm[j * 3] = m[0]; lm[j * 3 + 1] = m[1]; lm[j * 3 + 2] = m[2]; if (fr) fr[j] = [lightFn.lamp, lightFn.frac(j)]; }
+    const i0 = Math.max(0, bx - sx), i1 = Math.min(ww, bx + w - sx), j0 = Math.max(0, by - sy), j1 = Math.min(hh, by + h - sy);
+    let ax0 = w, ay0 = h, ax1 = -1, ay1 = -1;
+    for (let j = j0; j < j1; j++) {
+      const iy = sy + j - by, row = (hh - 1 - j) * ww;
+      for (let i = i0; i < i1; i++) {
+        const s = (row + i) * 4, a = buf[s + 3]; if (!a) continue;
+        const ix = sx + i - bx;
+        if (ix < ax0) ax0 = ix; if (ix > ax1) ax1 = ix; if (iy < ay0) ay0 = iy; if (iy > ay1) ay1 = iy;
+        const gk = (iy + by) * ISO_W + ix + bx, cell = W[gk], ii = iy * w + ix;
+        if (AL && AL.m[ii] && AL.k[ii] !== k && rank[AL.k[ii]] > rank[k]) continue;   // a sprite object stands in front
+        if (cell >= 0 && !(GH && GH[gk])) { if (CG[cell] !== gen) { CG[cell] = gen; CV[cell] = bricksCover(g, lib, cell, xm, ym, zm) ? 1 : 0; } if (CV[cell] === 1) continue; }
+        let cr = buf[s], cg = buf[s + 1], cb = buf[s + 2];
+        const q = ii * 4, inv = 1 - a / 255;
+        if (lm) { const t = j * 3; cr = Math.min(a, cr * lm[t]); cg = Math.min(a, cg * lm[t + 1]); cb = Math.min(a, cb * lm[t + 2]); }
+        amask[ii] = 1;
+        if (fr && a >= 250) flk.set(q, fr[j]); else if (flk.size) flk.delete(q);
+        rgba[q] = cr + rgba[q] * inv; rgba[q + 1] = cg + rgba[q + 1] * inv; rgba[q + 2] = cb + rgba[q + 2] * inv; rgba[q + 3] = 255;
+        if (a > 128) W[gk] = -2 - k;
+      }
+    }
+    if (ax1 >= 0) roomTouched.push([ax0, ay0, ax1 + 1, ay1 + 1]);
   };
   let drawn = 0, markers = 0;
+  const dragged = sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved ? sceneEdit.drag.sel : null;   // (an actor being dragged)
+  const look = roomActorLook();
   for (const k of order) {
     const o = list[k];
     const [px, py] = isoProject(o.x, o.y, o.z);
@@ -332,11 +389,14 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     }
     if (roomActorUniforms.uEnh.value) sunScale *= lampCfg.main;
     const lightFn = roomActorLightFn(o, o.y + bb.min.y, bb.max.y - bb.min.y, hh, true);
-    const pkey = o.hero ? 'hero' : 'a' + o.index, psig = `${picId(m)}|${picId(m.g[0])}|${picId(pal)}|${picId(clut)}|${o.beta}|${o.x},${o.y},${o.z}|${sc.alphaLight},${sc.betaLight}|${roomActorUniforms.uEnh.value}|${sunScale}|${x0},${y0},${ww},${hh}`;
+    const pkey = o.hero ? 'hero' : 'a' + o.index, psig0 = `${picId(m)}|${picId(m.g[0])}|${picId(pal)}|${picId(clut)}|${o.beta}|${sc.alphaLight},${sc.betaLight}|${roomActorUniforms.uEnh.value}|${look}`, psig = `${psig0}|${o.x},${o.y},${o.z}|${sunScale}|${x0},${y0},${ww},${hh}`;
     const kept = roomActorPics.map.get(pkey);
     if (kept && kept.sig === psig) {   // as last drawn
-      const buf = kept.buf;
-      put(k, o, x0, y0, f => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = ((hh - 1 - j) * ww + i) * 4; if (buf[q + 3]) f(i, j, buf[q], buf[q + 1], buf[q + 2], buf[q + 3]); } }, undefined, lightFn);
+      putPic(k, o, x0, y0, kept.buf, ww, hh, lightFn);
+      drawn++; continue;
+    }
+    if (kept && kept.sig0 === psig0 && dragged && (o.hero ? dragged.kind === 'hero' : dragged.kind === 'actor' && dragged.index === o.index)) {   // being dragged
+      putPic(k, o, kept.x0 + Math.round(px - kept.px), kept.y0 + Math.round(py - kept.py), kept.buf, kept.ww, kept.hh, lightFn);
       drawn++; continue;
     }
     const rtA = roomLight.rtA || (roomLight.rtA = new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
@@ -358,8 +418,8 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     roomActorUniforms.uSunScale.value = sunScale; roomActorUniforms.uLampAdd.value = 0;
     isoGL.setRenderTarget(rtA); isoGL.clear(); isoGL.render(isoScene, isoCam);
     const buf = new Uint8Array(ww * hh * 4); isoGL.readRenderTargetPixels(rtA, 0, 0, ww, hh, buf); isoGL.setRenderTarget(null);
-    roomActorPics.map.set(pkey, { sig: psig, buf });
-    put(k, o, x0, y0, f => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = ((hh - 1 - j) * ww + i) * 4; if (buf[q + 3]) f(i, j, buf[q], buf[q + 1], buf[q + 2], buf[q + 3]); } }, undefined, lightFn);
+    roomActorPics.map.set(pkey, { sig: psig, sig0: psig0, buf, ww, hh, x0, y0, px, py });
+    putPic(k, o, x0, y0, buf, ww, hh, lightFn);
     drawn++;
   }
   isoScene.clear(); roomActorUniforms.uRankCount.value = 0;

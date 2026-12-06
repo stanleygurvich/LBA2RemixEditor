@@ -180,6 +180,8 @@ function roomGeoKey(grid) {
   return `${grid.n}|${grid.style}|${hsh >>> 0}|${C.length}|${isoView.maxY}|${opt('optInvisible').checked ? 1 : 0}`;
 }
 const profMark = k => { const t = performance.now(); roomProf[k] = Math.round((roomProf[k] || 0) + t - roomProfT); roomProfT = t; };
+// where the actors were drawn at the last redraw (boxes in the picture: x0, y0, x1, y1): their pixels and their marks in who
+let roomTouched = [];
 function drawRoom(refit) {
   const bkg = state.bkg, base = isoView.base; if (!base) return;
   const t0 = performance.now(); roomProf = {}; roomProfT = t0;
@@ -192,15 +194,15 @@ function drawRoom(refit) {
   }
   const grid = isoView.room = scene0 ? { ...base, cells: roomCells(bkg, base, scene0) } : base;
   // the bricks' picture: drawn again only when the room's shape changed (a change of light reuses it, as it was drawn)
-  const geoKey = roomGeoKey(grid); let r;
-  if (roomGeo && roomGeo.key === geoKey) {
-    r = roomGeo.r; const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0;
-    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; r.idx.set(roomGeo.idx0.subarray(b, b + bw), a); r.who.set(roomGeo.who0.subarray(b, b + bw), a); }
+  const geoKey = roomGeoKey(grid), prev = roomTouched; let r; roomTouched = [];
+  if (roomGeo && roomGeo.key === geoKey) {   // (the actors drawn last time marked their pixels in who: the bricks' cells back there)
+    r = roomGeo.r; const [bx0, by0, bx1] = r.box, bw = bx1 - bx0, W0 = roomGeo.who0;
+    for (const q of prev) for (let y = q[1]; y < q[3]; y++) { const b = y * bw; r.who.set(W0.subarray(b + q[0], b + q[2]), (y + by0) * ISO_W + bx0 + q[0]); }
   } else {
     r = renderRoom(bkg, grid, isoView.maxY, { invisible: opt('optInvisible').checked });
-    const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0, bh = by1 - by0, idx0 = new Uint8Array(bw * bh), who0 = new Int32Array(bw * bh);
-    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; idx0.set(r.idx.subarray(a, a + bw), b); who0.set(r.who.subarray(a, a + bw), b); }
-    roomGeo = { key: geoKey, r, idx0, who0 };
+    const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0, bh = by1 - by0, who0 = new Int32Array(bw * bh);
+    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; who0.set(r.who.subarray(a, a + bw), b); }
+    roomGeo = { key: geoKey, r, who0 };
   }
   roomLight.geoKey = geoKey; profMark('bricks');
   const { pal, src, clut } = interiorPalette();
@@ -208,16 +210,23 @@ function drawRoom(refit) {
   roomLight.act = null;
   if (lightCfg.on && clut) { enhU.uSunW.value.copy(sunVector(scene0)); roomActorLayer(r, scene0 && opt('optActors').checked ? scene0 : null); relightRoom(r, grid, scene0, clut, pal); }
   const [x0, y0, x1, y1] = r.box, w = x1 - x0, h = y1 - y0;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  // the picture's canvas and pixels: kept from the last redraw when it is the same size (dragging redraws it many times a second)
+  let keep = isoView.keep;
+  if (!keep || keep.cv.width !== w || keep.cv.height !== h) { const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x2 = c0.getContext('2d'); isoView.keep = keep = { cv: c0, ctx: x2, img: x2.createImageData(w, h), key: null, rp: null }; }
+  const { cv, ctx, img } = keep;
   const lit = roomLight.active && roomLight.lit && roomLight.lit.w === w ? roomLight.lit : null;   // lamps: their colour, and their light past the drawn colour
-  const rc = roomRecolorFor(grid, pal), RP = rc ? new Uint8Array(w * h) : null;   // recoloured blocks: their colours
-  roomLight.recolPid = RP; roomLight.recolLuts = rc ? rc.luts : null;
+  const rc = roomRecolorFor(grid, pal);   // recoloured blocks: their colours
   const Dd = img.data, HI = lit && roomLight.hiRGB, IN = lit ? roomLight.inTex.image.data : null, TN = roomLight.tone.image.data, OUT = roomLight.active && roomLight.outW === w ? roomLight.out : null;
+  // the room's own colours, without a light of its own (as the game draws it), are what they were while nothing they come
+  // from changed: then only where actors were drawn last time are they coloured again (an actor dragged across a big room:
+  // a few small patches, not millions of pixels)
+  const baseKey = OUT ? null : `${geoKey}|${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`, rects = baseKey && keep.key === baseKey ? prev : null;
+  const RP = rc ? (rects && keep.rp && keep.rp.length === w * h ? keep.rp : new Uint8Array(w * h)) : null;
+  roomLight.recolPid = RP; roomLight.recolLuts = rc ? rc.luts : null;
   const cap = lit ? lit.cap : 12, K = lit ? lit.k : 0, tintK = lit ? lit.tint : 0, cols = lit ? lit.cols : null, ACT = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null;
   const swing = lit ? roomLight.lamps.map(q => 0.125 * Math.min(4, lampFlick(q) * 8)) : [];   // how far each lamp's light wavers (its share × this)
   let FP = swing.some(v => v > 0) ? new Int32Array(65536) : null, fn = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  const colour = (xa, ya, xb, yb) => { for (let y = ya; y < yb; y++) { Dd.fill(0, (y * w + xa) * 4, (y * w + xb) * 4); if (RP) RP.fill(0, y * w + xa, y * w + xb); for (let x = xa; x < xb; x++) {
     const k = (y + y0) * ISO_W + x + x0, i = y * w + x, o = i * 4;
     if (r.ghost && r.ghost[k]) {   // an invisible brick: tinted over whatever is behind it
       const c = r.idx[k] * 3, t = r.ghost[k] === 2 ? [255, 130, 235] : [190, 70, 175], under = r.solid[k] ? [pal[c], pal[c + 1], pal[c + 2]] : [20, 22, 26];
@@ -237,10 +246,12 @@ function drawRoom(refit) {
         R *= (1 - t + t * col[0]) * (1 + over * col[0]); G *= (1 - t + t * col[1]) * (1 + over * col[1]); B *= (1 - t + t * col[2]) * (1 + over * col[2]);
         if (FP && dL * swing[li] > 0.12) { if (fn === FP.length) { const g = new Int32Array(fn * 2); g.set(FP); FP = g; } FP[fn++] = i; }
       } else if (over > 0) { R *= 1 + over; G *= 1 + over; B *= 1 + over; }
-      if (HI) { R += HI[i * 3]; G += HI[i * 3 + 1]; B += HI[i * 3 + 2]; }
+      if (HI) { R += HI[i * 4]; G += HI[i * 4 + 1]; B += HI[i * 4 + 2]; }
     }
     Dd[o] = R > 255 ? 255 : R; Dd[o + 1] = G > 255 ? 255 : G; Dd[o + 2] = B > 255 ? 255 : B; Dd[o + 3] = 255;
-  }
+  } } };
+  if (rects) for (const q of rects) colour(q[0], q[1], q[2], q[3]); else colour(0, 0, w, h);
+  keep.key = baseKey; keep.rp = RP;
   profMark('colours');
   const sc = state.scenes && isoView.sceneNum !== undefined ? state.scenes[isoView.sceneNum] : null;
   isoView.scene = sc; isoView.actors = null;
@@ -273,7 +284,8 @@ function drawRoom(refit) {
     }
   }
   roomGlowBuild(r, img.data); profMark('overlays');
-  ctx.putImageData(img, 0, 0);
+  if (rects) { for (const q of rects.concat(roomTouched)) if (q[2] > q[0] && q[3] > q[1]) ctx.putImageData(img, 0, 0, q[0], q[1], q[2] - q[0], q[3] - q[1]); }   // (where actors were and are)
+  else ctx.putImageData(img, 0, 0);
   // keep the room still on screen when the crop changes (height cut)
   if (!refit && isoView.box) { isoView.tx += (r.box[0] - isoView.box[0]) * isoView.scale; isoView.ty += (r.box[1] - isoView.box[1]) * isoView.scale; }
   isoView.img = cv; isoView.render = r; isoView.palSrc = src;

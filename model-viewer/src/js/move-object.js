@@ -130,7 +130,7 @@ function roomFlickPaint(t) {
     let line = Math.floor(Lc + thr); if (line > 15) line = 15;
     const c3 = CL[line * 256 + C0[n]] * 3, P = F.luts && PID[n] ? F.luts[PID[n]] : F.pal, col = cols[li], tt = TR[n] * s, t = (tt < 1 ? tt : 1) * tintK, over = Ls > cap ? (Ls - cap) / 12 : 0, o = i * 4;
     let R = P[c3] * (1 - t + t * col[0]) * (1 + over * col[0]), G = P[c3 + 1] * (1 - t + t * col[1]) * (1 + over * col[1]), B = P[c3 + 2] * (1 - t + t * col[2]) * (1 + over * col[2]);
-    if (HI) { R += HI[i * 3]; G += HI[i * 3 + 1]; B += HI[i * 3 + 2]; }
+    if (HI) { R += HI[i * 4]; G += HI[i * 4 + 1]; B += HI[i * 4 + 2]; }
     D[o] = R > 255 ? 255 : R; D[o + 1] = G > 255 ? 255 : G; D[o + 2] = B > 255 ? 255 : B;
   }
   const took = performance.now() - T0; if (took > 6 && step < 4) F.step = step + 1; else if (took < 2 && step > 1) F.step = step - 1;

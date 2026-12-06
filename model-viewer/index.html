@@ -4700,13 +4700,21 @@ function describePick(hit) {
 
 // the shaders an island needs, built in the background (KHR_parallel_shader_compile): the page stays free meanwhile, and the
 // view is drawn once they are ready (at most 10 s later, whatever happens)
-const warm = { busy: false, t0: 0 };
+const warm = { busy: false, t0: 0, n: 0, again: false };
 function warmShaders() {
-  if (warm.busy || typeof renderer.compileAsync !== 'function') return;
-  warm.busy = true; warm.t0 = performance.now();
-  const done = () => { warm.busy = false; };
-  try { renderer.compileAsync(scene, camera).then(done, done); } catch { done(); }
-  setTimeout(done, 10000);
+  if (typeof renderer.compile !== 'function') return;
+  if (warm.busy) { warm.again = true; return; }   // (what was added meanwhile: built next)
+  warm.busy = true; warm.again = false; warm.t0 = performance.now(); const my = ++warm.n;
+  let mats = null; try { mats = renderer.compile(scene, camera); } catch { }
+  if (!(mats instanceof Set)) { warm.busy = false; return; }
+  const props = renderer.properties;
+  const check = () => {
+    if (warm.n !== my || !warm.busy) return;
+    for (const m of mats) { const p = props.get(m).currentProgram; if (!p || typeof p.isReady !== 'function' || p.isReady()) mats.delete(m); }   // (ready, or thrown away)
+    if (!mats.size || performance.now() - warm.t0 > 10000) { warm.busy = false; if (warm.again) warmShaders(); return; }
+    setTimeout(check, 10);
+  };
+  check();
 }
 function selectIsland(name) {
   const isle = state.isles.get(name); if (!isle || !isle.ile) return;
@@ -6053,6 +6061,8 @@ function roomGeoKey(grid) {
   return `${grid.n}|${grid.style}|${hsh >>> 0}|${C.length}|${isoView.maxY}|${opt('optInvisible').checked ? 1 : 0}`;
 }
 const profMark = k => { const t = performance.now(); roomProf[k] = Math.round((roomProf[k] || 0) + t - roomProfT); roomProfT = t; };
+// where the actors were drawn at the last redraw (boxes in the picture: x0, y0, x1, y1): their pixels and their marks in who
+let roomTouched = [];
 function drawRoom(refit) {
   const bkg = state.bkg, base = isoView.base; if (!base) return;
   const t0 = performance.now(); roomProf = {}; roomProfT = t0;
@@ -6065,15 +6075,15 @@ function drawRoom(refit) {
   }
   const grid = isoView.room = scene0 ? { ...base, cells: roomCells(bkg, base, scene0) } : base;
   // the bricks' picture: drawn again only when the room's shape changed (a change of light reuses it, as it was drawn)
-  const geoKey = roomGeoKey(grid); let r;
-  if (roomGeo && roomGeo.key === geoKey) {
-    r = roomGeo.r; const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0;
-    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; r.idx.set(roomGeo.idx0.subarray(b, b + bw), a); r.who.set(roomGeo.who0.subarray(b, b + bw), a); }
+  const geoKey = roomGeoKey(grid), prev = roomTouched; let r; roomTouched = [];
+  if (roomGeo && roomGeo.key === geoKey) {   // (the actors drawn last time marked their pixels in who: the bricks' cells back there)
+    r = roomGeo.r; const [bx0, by0, bx1] = r.box, bw = bx1 - bx0, W0 = roomGeo.who0;
+    for (const q of prev) for (let y = q[1]; y < q[3]; y++) { const b = y * bw; r.who.set(W0.subarray(b + q[0], b + q[2]), (y + by0) * ISO_W + bx0 + q[0]); }
   } else {
     r = renderRoom(bkg, grid, isoView.maxY, { invisible: opt('optInvisible').checked });
-    const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0, bh = by1 - by0, idx0 = new Uint8Array(bw * bh), who0 = new Int32Array(bw * bh);
-    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; idx0.set(r.idx.subarray(a, a + bw), b); who0.set(r.who.subarray(a, a + bw), b); }
-    roomGeo = { key: geoKey, r, idx0, who0 };
+    const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0, bh = by1 - by0, who0 = new Int32Array(bw * bh);
+    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; who0.set(r.who.subarray(a, a + bw), b); }
+    roomGeo = { key: geoKey, r, who0 };
   }
   roomLight.geoKey = geoKey; profMark('bricks');
   const { pal, src, clut } = interiorPalette();
@@ -6081,16 +6091,23 @@ function drawRoom(refit) {
   roomLight.act = null;
   if (lightCfg.on && clut) { enhU.uSunW.value.copy(sunVector(scene0)); roomActorLayer(r, scene0 && opt('optActors').checked ? scene0 : null); relightRoom(r, grid, scene0, clut, pal); }
   const [x0, y0, x1, y1] = r.box, w = x1 - x0, h = y1 - y0;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  // the picture's canvas and pixels: kept from the last redraw when it is the same size (dragging redraws it many times a second)
+  let keep = isoView.keep;
+  if (!keep || keep.cv.width !== w || keep.cv.height !== h) { const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x2 = c0.getContext('2d'); isoView.keep = keep = { cv: c0, ctx: x2, img: x2.createImageData(w, h), key: null, rp: null }; }
+  const { cv, ctx, img } = keep;
   const lit = roomLight.active && roomLight.lit && roomLight.lit.w === w ? roomLight.lit : null;   // lamps: their colour, and their light past the drawn colour
-  const rc = roomRecolorFor(grid, pal), RP = rc ? new Uint8Array(w * h) : null;   // recoloured blocks: their colours
-  roomLight.recolPid = RP; roomLight.recolLuts = rc ? rc.luts : null;
+  const rc = roomRecolorFor(grid, pal);   // recoloured blocks: their colours
   const Dd = img.data, HI = lit && roomLight.hiRGB, IN = lit ? roomLight.inTex.image.data : null, TN = roomLight.tone.image.data, OUT = roomLight.active && roomLight.outW === w ? roomLight.out : null;
+  // the room's own colours, without a light of its own (as the game draws it), are what they were while nothing they come
+  // from changed: then only where actors were drawn last time are they coloured again (an actor dragged across a big room:
+  // a few small patches, not millions of pixels)
+  const baseKey = OUT ? null : `${geoKey}|${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`, rects = baseKey && keep.key === baseKey ? prev : null;
+  const RP = rc ? (rects && keep.rp && keep.rp.length === w * h ? keep.rp : new Uint8Array(w * h)) : null;
+  roomLight.recolPid = RP; roomLight.recolLuts = rc ? rc.luts : null;
   const cap = lit ? lit.cap : 12, K = lit ? lit.k : 0, tintK = lit ? lit.tint : 0, cols = lit ? lit.cols : null, ACT = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null;
   const swing = lit ? roomLight.lamps.map(q => 0.125 * Math.min(4, lampFlick(q) * 8)) : [];   // how far each lamp's light wavers (its share × this)
   let FP = swing.some(v => v > 0) ? new Int32Array(65536) : null, fn = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  const colour = (xa, ya, xb, yb) => { for (let y = ya; y < yb; y++) { Dd.fill(0, (y * w + xa) * 4, (y * w + xb) * 4); if (RP) RP.fill(0, y * w + xa, y * w + xb); for (let x = xa; x < xb; x++) {
     const k = (y + y0) * ISO_W + x + x0, i = y * w + x, o = i * 4;
     if (r.ghost && r.ghost[k]) {   // an invisible brick: tinted over whatever is behind it
       const c = r.idx[k] * 3, t = r.ghost[k] === 2 ? [255, 130, 235] : [190, 70, 175], under = r.solid[k] ? [pal[c], pal[c + 1], pal[c + 2]] : [20, 22, 26];
@@ -6110,10 +6127,12 @@ function drawRoom(refit) {
         R *= (1 - t + t * col[0]) * (1 + over * col[0]); G *= (1 - t + t * col[1]) * (1 + over * col[1]); B *= (1 - t + t * col[2]) * (1 + over * col[2]);
         if (FP && dL * swing[li] > 0.12) { if (fn === FP.length) { const g = new Int32Array(fn * 2); g.set(FP); FP = g; } FP[fn++] = i; }
       } else if (over > 0) { R *= 1 + over; G *= 1 + over; B *= 1 + over; }
-      if (HI) { R += HI[i * 3]; G += HI[i * 3 + 1]; B += HI[i * 3 + 2]; }
+      if (HI) { R += HI[i * 4]; G += HI[i * 4 + 1]; B += HI[i * 4 + 2]; }
     }
     Dd[o] = R > 255 ? 255 : R; Dd[o + 1] = G > 255 ? 255 : G; Dd[o + 2] = B > 255 ? 255 : B; Dd[o + 3] = 255;
-  }
+  } } };
+  if (rects) for (const q of rects) colour(q[0], q[1], q[2], q[3]); else colour(0, 0, w, h);
+  keep.key = baseKey; keep.rp = RP;
   profMark('colours');
   const sc = state.scenes && isoView.sceneNum !== undefined ? state.scenes[isoView.sceneNum] : null;
   isoView.scene = sc; isoView.actors = null;
@@ -6146,7 +6165,8 @@ function drawRoom(refit) {
     }
   }
   roomGlowBuild(r, img.data); profMark('overlays');
-  ctx.putImageData(img, 0, 0);
+  if (rects) { for (const q of rects.concat(roomTouched)) if (q[2] > q[0] && q[3] > q[1]) ctx.putImageData(img, 0, 0, q[0], q[1], q[2] - q[0], q[3] - q[1]); }   // (where actors were and are)
+  else ctx.putImageData(img, 0, 0);
   // keep the room still on screen when the crop changes (height cut)
   if (!refit && isoView.box) { isoView.tx += (r.box[0] - isoView.box[0]) * isoView.scale; isoView.ty += (r.box[1] - isoView.box[1]) * isoView.scale; }
   isoView.img = cv; isoView.render = r; isoView.palSrc = src;
@@ -6824,19 +6844,39 @@ function spriteBillboard(spr, pal) {
   return sp;
 }
 const unitSphere = new THREE.SphereGeometry(1, 16, 12);
+// a model's lit balls, each where it sits, as one geometry (the same as a mesh per ball); null when it has none
+function isleBallsGeo(m) {
+  if (m.isleBalls !== undefined) return m.isleBalls;
+  const q = m.extras ? m.extras.spheres.filter(s => !s.transp) : [];
+  if (!q.length) return (m.isleBalls = null);
+  const parts = q.map(s => litSphereGeo(Math.max(s.r, 1), s.color, s.top)), g = new THREE.BufferGeometry();
+  for (const name of Object.keys(parts[0].attributes)) {
+    const out = new Float32Array(parts.reduce((t, p) => t + p.attributes[name].array.length, 0)); let o = 0;
+    parts.forEach((p, i) => { const a = p.attributes[name].array; out.set(a, o);
+      if (name === 'position') { const [x, y, z] = q[i].at; for (let k = o; k < o + a.length; k += 3) { out[k] += x; out[k + 1] += y; out[k + 2] += z; } }
+      o += a.length; });
+    g.setAttribute(name, new THREE.Float32BufferAttribute(out, parts[0].attributes[name].itemSize));
+  }
+  parts.forEach(p => p.dispose());
+  return (m.isleBalls = g);
+}
+const isleLineMat = new THREE.LineBasicMaterial({ vertexColors: true });
 function isleExtras(m, pal) {
   const ex = m.extras; if (!ex) return [];
   const col = c => new THREE.Color().setRGB(pal[c * 3] / 255, pal[c * 3 + 1] / 255, pal[c * 3 + 2] / 255, THREE.SRGBColorSpace);
-  const out = ex.spheres.map(q => {
-    if (!q.transp) { const s = new THREE.Mesh(litSphereGeo(Math.max(q.r, 1), q.color, q.top), actorMat[0]); s.position.set(...q.at); return s; }   // a ball, lit
+  const out = [], bg = isleBallsGeo(m);
+  if (bg) out.push(new THREE.Mesh(bg, actorMat[0]));   // its balls, lit
+  for (const q of ex.spheres) if (q.transp) {
     const s = new THREE.Mesh(unitSphere, new THREE.MeshBasicMaterial({ color: col(q.color), transparent: q.transp, opacity: q.transp ? 0.5 : 1 }));
-    s.position.set(...q.at); s.scale.setScalar(Math.max(q.r, 1)); return s;
-  });
+    s.position.set(...q.at); s.scale.setScalar(Math.max(q.r, 1)); out.push(s);
+  }
   if (ex.lines.length) {
-    const pos = [], cols = [];
-    for (const l of ex.lines) { const c = col(l.color); pos.push(...l.a, ...l.b); cols.push(c.r, c.g, c.b, c.r, c.g, c.b); }
-    out.push(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)),
-      new THREE.LineBasicMaterial({ vertexColors: true })));
+    let L = m.isleLines; if (!L || L.pal !== pal) {
+      const pos = [], cols = [];
+      for (const l of ex.lines) { const c = col(l.color); pos.push(...l.a, ...l.b); cols.push(c.r, c.g, c.b, c.r, c.g, c.b); }
+      L = m.isleLines = { pal, geo: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)) };
+    }
+    out.push(new THREE.LineSegments(L.geo, isleLineMat));
   }
   return out;
 }
@@ -7142,8 +7182,32 @@ function spriteCover(o, spr, clipped) {
     return false;
   };
 }
-const roomActorPics = { sc: null, map: new Map(), ids: new WeakMap(), n: 0 };   // actor → { sig, x0, y0, ww, hh, buf }
+const roomActorPics = { sc: null, map: new Map(), ids: new WeakMap(), n: 0 };
+const roomCoverMemo = { g: new Int32Array(CUBE_X * CUBE_Y * CUBE_Z), v: new Uint8Array(CUBE_X * CUBE_Y * CUBE_Z), gen: 0 };   // a brick's cover over the actor being drawn, by cell   // actor → { sig, x0, y0, ww, hh, buf }
 const picId = o => { if (!o) return 0; let v = roomActorPics.ids.get(o); if (!v) roomActorPics.ids.set(o, v = ++roomActorPics.n); return v; };
+// the shared uniforms' values, as a number: the same number while they are the same (those set here per actor or per room,
+// and the ones ticking every frame, left out)
+const ROOM_ACTOR_OWN = new Set(['uLight', 'uPal', 'uClut', 'uHasClut', 'uEnh', 'uSunScale', 'uLampAdd', 'uRankCount', 'uRainTime', 'uReflMat']);
+const roomLookIds = new Map(); let roomLookN = 0;
+function roomActorLook() {
+  let s = '';
+  for (const k in roomActorUniforms) {
+    if (ROOM_ACTOR_OWN.has(k)) continue;
+    const v = roomActorUniforms[k].value;
+    if (typeof v === 'number' || typeof v === 'boolean') s += v + ',';
+    else if (!v) s += '-,';
+    else if (v.isColor) s += v.r + ' ' + v.g + ' ' + v.b + ',';
+    else if (v.isVector4) s += v.x + ' ' + v.y + ' ' + v.z + ' ' + v.w + ',';
+    else if (v.isVector3) s += v.x + ' ' + v.y + ' ' + v.z + ',';
+    else if (v.isVector2) s += v.x + ' ' + v.y + ',';
+    else if (v.isTexture) s += 't' + picId(v) + '.' + v.version + ',';   // (which one, and how often its pixels were changed)
+    else if (Array.isArray(v)) s += 'a' + v.length + ',';
+    else s += '?,';
+  }
+  let id = roomLookIds.get(s);
+  if (id === undefined) { if (roomLookIds.size > 64) roomLookIds.clear(); roomLookIds.set(s, id = ++roomLookN); }
+  return id;
+}
 function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   if (roomActorPics.sc !== sc) { roomActorPics.sc = sc; roomActorPics.map.clear(); }
   const g = isoView.room, lib = roomLibrary(state.bkg, g.style), [bx, by] = r.box;
@@ -7163,12 +7227,15 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   const placed = [];
   const flk = new Map(), amask = new Uint8Array(w * h);   // actor pixels lit by lamps: [lamp, its share]; every pixel an actor covers
   const AL = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null, rank = new Int32Array(list.length); order.forEach((k, n) => { rank[k] = n; });
+  const CM = roomCoverMemo;
   const put = (k, o, sx, sy, getRGBA, cover, lightFn, preLit) => {   // one actor's pixels onto the picture, under bricks in front (lit by the room's light)
     const xm = Math.floor(o.x / 512), ym = Math.floor(o.y / 256), zm = Math.floor(o.z / 512);
-    const cov0 = cover || (cell => bricksCover(g, lib, cell, xm, ym, zm)), seen = new Map();   // (asked once per cell: an actor's pixels share a few cells)
-    cover = cell => { let v = seen.get(cell); if (v === undefined) { v = cov0(cell); seen.set(cell, v); } return v; };
+    const cov0 = cover || (cell => bricksCover(g, lib, cell, xm, ym, zm)), gen = CM.gen = (CM.gen + 1) | 0 || 1, CG = CM.g, CV = CM.v;   // (asked once per cell: an actor's pixels share a few cells)
+    cover = cell => { if (CG[cell] !== gen) { CG[cell] = gen; CV[cell] = cov0(cell) ? 1 : 0; } return CV[cell] === 1; };
+    let ax0 = w, ay0 = h, ax1 = -1, ay1 = -1;
     getRGBA((X, Y, cr, cg, cb, a) => {
       const ix = sx + X - bx, iy = sy + Y - by; if (ix < 0 || iy < 0 || ix >= w || iy >= h) return;
+      if (ix < ax0) ax0 = ix; if (ix > ax1) ax1 = ix; if (iy < ay0) ay0 = iy; if (iy > ay1) ay1 = iy;
       const gk = (iy + by) * ISO_W + ix + bx, cell = r.who[gk], ii = iy * w + ix;
       if (preLit) { if (AL.k[ii] === k) { amask[ii] = 1; r.who[gk] = -2 - k; } return; }   // a sprite object: drawn and lit with the room already
       if (AL && AL.m[ii] && AL.k[ii] !== k && rank[AL.k[ii]] > rank[k]) return;   // a sprite object stands in front
@@ -7180,8 +7247,38 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
       rgba[q] = cr + rgba[q] * inv; rgba[q + 1] = cg + rgba[q + 1] * inv; rgba[q + 2] = cb + rgba[q + 2] * inv; rgba[q + 3] = 255;
       if (a > 128) r.who[gk] = -2 - k;
     });
+    if (ax1 >= 0) roomTouched.push([ax0, ay0, ax1 + 1, ay1 + 1]);
+  };
+  // a 3D actor's picture (as read back: rows bottom up), the same as put with its pixels one by one
+  const putPic = (k, o, sx, sy, buf, ww, hh, lightFn) => {
+    const xm = Math.floor(o.x / 512), ym = Math.floor(o.y / 256), zm = Math.floor(o.z / 512), gen = CM.gen = (CM.gen + 1) | 0 || 1, CG = CM.g, CV = CM.v, W = r.who, GH = r.ghost;
+    const lm = lightFn ? new Float32Array(hh * 3) : null, fr = lightFn && lightFn.lamp >= 0 ? new Array(hh) : null;   // its light by row (it changes only up the body)
+    if (lm) for (let j = 0; j < hh; j++) { const m = lightFn(0, j); lm[j * 3] = m[0]; lm[j * 3 + 1] = m[1]; lm[j * 3 + 2] = m[2]; if (fr) fr[j] = [lightFn.lamp, lightFn.frac(j)]; }
+    const i0 = Math.max(0, bx - sx), i1 = Math.min(ww, bx + w - sx), j0 = Math.max(0, by - sy), j1 = Math.min(hh, by + h - sy);
+    let ax0 = w, ay0 = h, ax1 = -1, ay1 = -1;
+    for (let j = j0; j < j1; j++) {
+      const iy = sy + j - by, row = (hh - 1 - j) * ww;
+      for (let i = i0; i < i1; i++) {
+        const s = (row + i) * 4, a = buf[s + 3]; if (!a) continue;
+        const ix = sx + i - bx;
+        if (ix < ax0) ax0 = ix; if (ix > ax1) ax1 = ix; if (iy < ay0) ay0 = iy; if (iy > ay1) ay1 = iy;
+        const gk = (iy + by) * ISO_W + ix + bx, cell = W[gk], ii = iy * w + ix;
+        if (AL && AL.m[ii] && AL.k[ii] !== k && rank[AL.k[ii]] > rank[k]) continue;   // a sprite object stands in front
+        if (cell >= 0 && !(GH && GH[gk])) { if (CG[cell] !== gen) { CG[cell] = gen; CV[cell] = bricksCover(g, lib, cell, xm, ym, zm) ? 1 : 0; } if (CV[cell] === 1) continue; }
+        let cr = buf[s], cg = buf[s + 1], cb = buf[s + 2];
+        const q = ii * 4, inv = 1 - a / 255;
+        if (lm) { const t = j * 3; cr = Math.min(a, cr * lm[t]); cg = Math.min(a, cg * lm[t + 1]); cb = Math.min(a, cb * lm[t + 2]); }
+        amask[ii] = 1;
+        if (fr && a >= 250) flk.set(q, fr[j]); else if (flk.size) flk.delete(q);
+        rgba[q] = cr + rgba[q] * inv; rgba[q + 1] = cg + rgba[q + 1] * inv; rgba[q + 2] = cb + rgba[q + 2] * inv; rgba[q + 3] = 255;
+        if (a > 128) W[gk] = -2 - k;
+      }
+    }
+    if (ax1 >= 0) roomTouched.push([ax0, ay0, ax1 + 1, ay1 + 1]);
   };
   let drawn = 0, markers = 0;
+  const dragged = sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved ? sceneEdit.drag.sel : null;   // (an actor being dragged)
+  const look = roomActorLook();
   for (const k of order) {
     const o = list[k];
     const [px, py] = isoProject(o.x, o.y, o.z);
@@ -7225,11 +7322,14 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     }
     if (roomActorUniforms.uEnh.value) sunScale *= lampCfg.main;
     const lightFn = roomActorLightFn(o, o.y + bb.min.y, bb.max.y - bb.min.y, hh, true);
-    const pkey = o.hero ? 'hero' : 'a' + o.index, psig = `${picId(m)}|${picId(m.g[0])}|${picId(pal)}|${picId(clut)}|${o.beta}|${o.x},${o.y},${o.z}|${sc.alphaLight},${sc.betaLight}|${roomActorUniforms.uEnh.value}|${sunScale}|${x0},${y0},${ww},${hh}`;
+    const pkey = o.hero ? 'hero' : 'a' + o.index, psig0 = `${picId(m)}|${picId(m.g[0])}|${picId(pal)}|${picId(clut)}|${o.beta}|${sc.alphaLight},${sc.betaLight}|${roomActorUniforms.uEnh.value}|${look}`, psig = `${psig0}|${o.x},${o.y},${o.z}|${sunScale}|${x0},${y0},${ww},${hh}`;
     const kept = roomActorPics.map.get(pkey);
     if (kept && kept.sig === psig) {   // as last drawn
-      const buf = kept.buf;
-      put(k, o, x0, y0, f => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = ((hh - 1 - j) * ww + i) * 4; if (buf[q + 3]) f(i, j, buf[q], buf[q + 1], buf[q + 2], buf[q + 3]); } }, undefined, lightFn);
+      putPic(k, o, x0, y0, kept.buf, ww, hh, lightFn);
+      drawn++; continue;
+    }
+    if (kept && kept.sig0 === psig0 && dragged && (o.hero ? dragged.kind === 'hero' : dragged.kind === 'actor' && dragged.index === o.index)) {   // being dragged
+      putPic(k, o, kept.x0 + Math.round(px - kept.px), kept.y0 + Math.round(py - kept.py), kept.buf, kept.ww, kept.hh, lightFn);
       drawn++; continue;
     }
     const rtA = roomLight.rtA || (roomLight.rtA = new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
@@ -7251,8 +7351,8 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     roomActorUniforms.uSunScale.value = sunScale; roomActorUniforms.uLampAdd.value = 0;
     isoGL.setRenderTarget(rtA); isoGL.clear(); isoGL.render(isoScene, isoCam);
     const buf = new Uint8Array(ww * hh * 4); isoGL.readRenderTargetPixels(rtA, 0, 0, ww, hh, buf); isoGL.setRenderTarget(null);
-    roomActorPics.map.set(pkey, { sig: psig, buf });
-    put(k, o, x0, y0, f => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = ((hh - 1 - j) * ww + i) * 4; if (buf[q + 3]) f(i, j, buf[q], buf[q + 1], buf[q + 2], buf[q + 3]); } }, undefined, lightFn);
+    roomActorPics.map.set(pkey, { sig: psig, sig0: psig0, buf, ww, hh, x0, y0, px, py });
+    putPic(k, o, x0, y0, buf, ww, hh, lightFn);
     drawn++;
   }
   isoScene.clear(); roomActorUniforms.uRankCount.value = 0;
@@ -10959,25 +11059,24 @@ function blockIsThing(bkg, lib, style, b) {
 // blurred over about a cell each way, and its slope: the way out of the walls, smooth from cell to cell. An arch, a
 // rounded corner, a curved wall turns with it, where the bricks' cubes would only give stair steps
 function roomField(V) {
-  const X = 64, Y = CUBE_Y, Z = 64, N = X * Y * Z, at = (x, y, z) => x + X * (y + Y * z);
-  let A = new Float32Array(N), B = new Float32Array(N);
+  const X = 64, Y = CUBE_Y, Z = 64, N = X * Y * Z, SY = X, SZ = X * Y;
+  let A = roomField.A || (roomField.A = new Float32Array(N)), B = roomField.B || (roomField.B = new Float32Array(N));
   for (let i = 0; i < N; i++) A[i] = V[i] && V[i] < 128 ? 1 : 0;
   const K = [1, 4, 6, 4, 1].map(v => v / 16);
-  const blur = (dx, dy, dz) => {
-    B.fill(0);
-    for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
-      let s0 = 0;
-      for (let k = -2; k <= 2; k++) { const xx = x + dx * k, yy = y + dy * k, zz = z + dz * k; const inside = xx >= 0 && yy >= 0 && zz >= 0 && xx < X && yy < Y && zz < Z; s0 += K[k + 2] * (inside ? A[at(xx, yy, zz)] : yy < 0 ? 1 : 0); }   // under the room: solid
-      B[at(x, y, z)] = s0;
-    }
-    const t = A; A = B; B = t;
-  };
-  blur(1, 0, 0); blur(0, 0, 1); blur(0, 1, 0);
+  // blurred along x, then z, then y (outside the room: nothing, but under it: solid)
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) { const row = SY * y + SZ * z; for (let x = 0; x < X; x++) { let s0 = 0; for (let k = -2; k <= 2; k++) { const xx = x + k; if (xx >= 0 && xx < X) s0 += K[k + 2] * A[row + xx]; } B[row + x] = s0; } }
+  let t = A; A = B; B = t;
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) { const row = SY * y; for (let x = 0; x < X; x++) { let s0 = 0; for (let k = -2; k <= 2; k++) { const zz = z + k; if (zz >= 0 && zz < Z) s0 += K[k + 2] * A[row + x + SZ * zz]; } B[row + x + SZ * z] = s0; } }
+  t = A; A = B; B = t;
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) { const row = SZ * z; for (let x = 0; x < X; x++) { let s0 = 0; for (let k = -2; k <= 2; k++) { const yy = y + k; if (yy < 0) s0 += K[k + 2]; else if (yy < Y) s0 += K[k + 2] * A[row + x + SY * yy]; } B[row + x + SY * y] = s0; } }
+  t = A; A = B; B = t;
+  roomField.A = A; roomField.B = B;
   if (!roomLight.field) { roomLight.field = new THREE.DataTexture(new Uint8Array(N * 4), X, Y * Z, THREE.RGBAFormat); roomLight.field.magFilter = roomLight.field.minFilter = THREE.NearestFilter; }
-  const F = roomLight.field.image.data, g = (x, y, z) => x < 0 || z < 0 || x >= X || z >= Z ? 0 : y < 0 ? 1 : y >= Y ? 0 : A[at(x, y, z)];
+  const F = roomLight.field.image.data;
   for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
     // a level is half a cell high: its step counts twice
-    const gx = g(x - 1, y, z) - g(x + 1, y, z), gy = 2 * (g(x, y - 1, z) - g(x, y + 1, z)), gz = g(x, y, z - 1) - g(x, y, z + 1), l = Math.hypot(gx, gy, gz), o = at(x, y, z) * 4;
+    const i = x + SY * y + SZ * z, xm = x > 0 ? A[i - 1] : 0, xp = x < X - 1 ? A[i + 1] : 0, ym = y > 0 ? A[i - SY] : 1, yp = y < Y - 1 ? A[i + SY] : 0, zm = z > 0 ? A[i - SZ] : 0, zp = z < Z - 1 ? A[i + SZ] : 0;
+    const gx = xm - xp, gy = 2 * (ym - yp), gz = zm - zp, l = Math.hypot(gx, gy, gz), o = i * 4;
     F[o] = Math.round((l > 1e-4 ? gx / l : 0) * 127.5 + 127.5); F[o + 1] = Math.round((l > 1e-4 ? gy / l : 1) * 127.5 + 127.5); F[o + 2] = Math.round((l > 1e-4 ? gz / l : 0) * 127.5 + 127.5); F[o + 3] = Math.round(Math.min(1, l) * 255);
   }
   roomLight.field.needsUpdate = true;
@@ -11042,15 +11141,19 @@ function roomActorLayer(r, sc) {
 }
 function relightRoom(r, grid, sc, clut, pal) {
   const lib = roomLibrary(state.bkg, grid.style), forbidden = state.bkg.H.forbidden + 1, C = grid.cells, V = roomLight.vox.image.data, lamps = [];
-  V.fill(0);
+  // the cells as the light sees them (and the walls' field from them, below): the same while the room's shape is
+  const vKey = `${roomLight.geoKey}|${roomFx.bake === false ? 0 : 1}|${picId(state.bkg)}`, newV = roomLight.vKey !== vKey;
+  const lampOf = new Int16Array(256).fill(-1);   // which blocks are lamps here, lit from which of their bricks
+  for (let b = 1; b < 256; b++) { const v = lampCfg.defs.get(`${grid.style}:${b - 1}`); if (Number.isInteger(v) && v >= 0 && v < 256) lampOf[b] = v; }
+  if (newV) V.fill(0);
   for (let z = 0; z < CUBE_Z; z++) for (let x = 0; x < CUBE_X; x++) for (let y = 0; y <= isoView.maxY; y++) {
     const ci = ((z * 64 + x) * CUBE_Y + y) * 2, b = C[ci]; if (!b) continue;   // drawn bricks only: invisible ones cast no shadow
     const blk = lib.blocks[b - 1], e = blk && blk.bricks[C[ci + 1]]; if (!e || !e.brick || e.brick === forbidden) continue;
-    V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 127) | (!(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)) ? 128 : 0);
-    if (lampCfg.defs.get(`${grid.style}:${b - 1}`) === C[ci + 1] && lamps.length < 64) { const key = `${grid.n}:${x},${y},${z}`, def = lampDefaults.get(`${grid.style}:${b - 1}`) || null, rc = def ? { ...def, ...(roomLamps.get(key) || {}) } : roomLamps.get(key) || {}, au = lampAuto(grid, x, y, z, b - 1), kind = rc.kind || (au.candle ? 'candle' : 'ambient'); const sp = rc.off || lampSpots.get(`${grid.style}:${b - 1}`) || ((kind === 'candle' || au.flame) && au.spot) || [0, 0, 0]; lamps.push([(x + 0.5 + sp[0]) * 512, (y + 0.5 + sp[1]) * 256, (z + 0.5 + sp[2]) * 512, key, rc, [x, y, z], b - 1, null, au, def]); }
+    if (newV) V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 127) | (!(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)) ? 128 : 0);
+    if (lampOf[b] === C[ci + 1] && lamps.length < 64) { const key = `${grid.n}:${x},${y},${z}`, def = lampDefaults.get(`${grid.style}:${b - 1}`) || null, rc = def ? { ...def, ...(roomLamps.get(key) || {}) } : roomLamps.get(key) || {}, au = lampAuto(grid, x, y, z, b - 1), kind = rc.kind || (au.candle ? 'candle' : 'ambient'); const sp = rc.off || lampSpots.get(`${grid.style}:${b - 1}`) || ((kind === 'candle' || au.flame) && au.spot) || [0, 0, 0]; lamps.push([(x + 0.5 + sp[0]) * 512, (y + 0.5 + sp[1]) * 256, (z + 0.5 + sp[2]) * 512, key, rc, [x, y, z], b - 1, null, au, def]); }
   }
-  roomLight.vox.needsUpdate = true; profMark('relight: cells');
-  roomField(V);
+  if (newV) { roomLight.vox.needsUpdate = true; roomField(V); roomLight.vKey = vKey; }
+  profMark('relight: cells');
   for (const f of roomFree.get(String(grid.n)) || []) if (lamps.length < 64) {   // lights added to this room
     const key = `${grid.n}:f${f.id}`; lamps.push([f.p[0], f.p[1], f.p[2], key, roomLamps.get(key) || {}, [Math.floor(f.p[0] / 512), Math.floor(f.p[1] / 256), Math.floor(f.p[2] / 512)], -1, f]);
   }
@@ -11141,9 +11244,9 @@ function relightRoom(r, grid, sc, clut, pal) {
     else if (roomLight.rtH.width !== w || roomLight.rtH.height !== h) roomLight.rtH.setSize(w, h);
     const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
     isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;
-    const buf = new Uint8Array(N * 4), HI = new Uint8Array(N * 3); isoGL.readRenderTargetPixels(roomLight.rtH, 0, 0, w, h, buf);
-    let any = false; for (let i = 0; i < N; i++) { const a = buf[i * 4], b = buf[i * 4 + 1], c = buf[i * 4 + 2]; if (a | b | c) { HI[i * 3] = a; HI[i * 3 + 1] = b; HI[i * 3 + 2] = c; any = true; } }
-    roomLight.hiRGB = any ? HI : null;
+    const buf = new Uint8Array(N * 4); isoGL.readRenderTargetPixels(roomLight.rtH, 0, 0, w, h, buf);
+    const u = new Uint32Array(buf.buffer); let any = false; for (let i = 0; i < N; i++) if (u[i] & 0xffffff) { any = true; break; }   // (any light at all: red, green or blue)
+    roomLight.hiRGB = any ? buf : null;   // (as read: red, green, blue and an unused fourth byte a pixel)
   }
   profMark('relight: highlight passes');
   roomLight.active = true;
@@ -11845,7 +11948,7 @@ function roomFlickPaint(t) {
     let line = Math.floor(Lc + thr); if (line > 15) line = 15;
     const c3 = CL[line * 256 + C0[n]] * 3, P = F.luts && PID[n] ? F.luts[PID[n]] : F.pal, col = cols[li], tt = TR[n] * s, t = (tt < 1 ? tt : 1) * tintK, over = Ls > cap ? (Ls - cap) / 12 : 0, o = i * 4;
     let R = P[c3] * (1 - t + t * col[0]) * (1 + over * col[0]), G = P[c3 + 1] * (1 - t + t * col[1]) * (1 + over * col[1]), B = P[c3 + 2] * (1 - t + t * col[2]) * (1 + over * col[2]);
-    if (HI) { R += HI[i * 3]; G += HI[i * 3 + 1]; B += HI[i * 3 + 2]; }
+    if (HI) { R += HI[i * 4]; G += HI[i * 4 + 1]; B += HI[i * 4 + 2]; }
     D[o] = R > 255 ? 255 : R; D[o + 1] = G > 255 ? 255 : G; D[o + 2] = B > 255 ? 255 : B;
   }
   const took = performance.now() - T0; if (took > 6 && step < 4) F.step = step + 1; else if (took < 2 && step > 1) F.step = step - 1;
@@ -23495,7 +23598,12 @@ function lagoonQ(C, x, z) {
 }
 // a seeded random and value noise (the same lagoon each time)
 function lagRand(seed) { let t = seed >>> 0; return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; }; }
-const lagHash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+const LAG_HC = { i: new Int32Array(65536).fill(0x7fffffff), j: new Int32Array(65536).fill(0x7fffffff), v: new Float64Array(65536) };   // (x, y: the noise's whole-number corners)
+const lagHash = (x, y) => {
+  const s = (Math.imul(x, 0x9E3779B1) ^ Math.imul(y, 0x85EBCA77)) >>> 16, H = LAG_HC;
+  if (H.i[s] === x && H.j[s] === y) return H.v[s];
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453, v = h - Math.floor(h); H.i[s] = x; H.j[s] = y; H.v[s] = v; return v;
+};
 function lagNoise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
   return (lagHash(i, j) * (1 - u) + lagHash(i + 1, j) * u) * (1 - v) + (lagHash(i, j + 1) * (1 - u) + lagHash(i + 1, j + 1) * u) * v; }
 const lagFbm = (x, y) => lagNoise(x, y) * 0.6 + lagNoise(x * 2.1 + 5.3, y * 2.1 + 1.7) * 0.28 + lagNoise(x * 4.3 + 9.1, y * 4.3 + 3.3) * 0.12;
@@ -23532,7 +23640,7 @@ const lagSm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)
 function lagoonBed(C, x, z, bommies, M) {
   const m = lagMaskAt(M, x, z), D = C.depth, n = lagFbm(x / 2200, z / 2200), n2 = lagNoise(x / 500 + 3.1, z / 500 + 7.7);
   let h = -D * (0.55 + 0.45 * n);
-  for (const b of bommies) { const r = Math.hypot(x - b[0], z - b[1]) / b[2]; if (r < 2) h = Math.max(h, -D * (1 - b[3] * Math.exp(-r * r * 1.6))); }   // coral heads
+  for (const b of bommies) { const dx = x - b[0], dz = z - b[1], t = (dx * dx + dz * dz) / (b[2] * b[2]); if (t < 4) h = Math.max(h, -D * (1 - b[3] * Math.exp(-t * 1.6))); }   // coral heads (within twice their size)
   h = h + (-Math.max(D * 3, (C.vis ?? 1100) * 1.3, 1800) - h) * (1 - lagSm(0.02, 0.85, m));   // deepening into the open sea as the paint fades
   const crest = (C.rim ?? 0.3) * Math.exp(-(((m - 0.4) / 0.12) ** 2)); h = h + (-35 - 25 * n2 - h) * crest;   // a reef rim near the edge
   const sd = lagShore(x, z); h = Math.max(h, -sd * 0.3 - 12);   // up to the shores
@@ -23671,23 +23779,29 @@ function lagoonBuild(isle) {
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) Mv[j * (NX + 1) + i] = lagMaskAt(M, x0 + i * st, z0 + j * st);
   const need = new Uint8Array((NX + 1) * (NZ + 1));   // a square is built where any corner is painted, and one round it
   const KM = Math.ceil(3000 / st);   // the floor built this far past the paint: sloping on down to the deep floor, so from under the water it doesn't end in a cliff
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * (NX + 1) + i; if (Math.max(Mv[k], Mv[k + 1], Mv[k + NX + 1], Mv[k + NX + 2]) >= 0.005) for (let b = -KM; b <= KM + 1; b++) for (let a = -KM; a <= KM + 1; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii <= NX && jj <= NZ) need[jj * (NX + 1) + ii] = 1; } }
+  { // every point within -KM…KM+1 (across and down) of a painted square: along the rows, then down the columns
+    const W1 = NX + 1, rowNeed = new Uint8Array(W1 * (NZ + 1));
+    for (let j = 0; j < NZ; j++) { let upto = -1; for (let i = 0; i < NX; i++) { const k = j * W1 + i; if (!(Math.max(Mv[k], Mv[k + 1], Mv[k + W1], Mv[k + W1 + 1]) >= 0.005)) continue;
+      for (let a = Math.max(i - KM, upto + 1, 0), e = Math.min(i + KM + 1, NX); a <= e; a++) rowNeed[j * W1 + a] = 1; upto = Math.max(upto, Math.min(i + KM + 1, NX)); } }
+    for (let i = 0; i <= NX; i++) { let upto = -1; for (let j = 0; j < NZ; j++) { if (!rowNeed[j * W1 + i]) continue;
+      for (let b = Math.max(j - KM, upto + 1, 0), e = Math.min(j + KM + 1, NZ); b <= e; b++) need[b * W1 + i] = 1; upto = Math.max(upto, Math.min(j + KM + 1, NZ)); } }
+  }
   for (let k = 0; k < need.length; k++) if (need[k]) H[k] = lagoonBed(C, x0 + (k % (NX + 1)) * st, z0 + Math.floor(k / (NX + 1)) * st, bommies, M);
   // the floor: sand, sea grass in patches, rubble on the rim, darker down the drop
-  const pos = [], col = [], at = (i, j) => [x0 + i * st, H[j * (NX + 1) + i], z0 + j * st];
   const colAt = (x, y, z) => {
-    const d = Y_SEA - y, m = lagMaskAt(M, x, z), n = lagNoise(x / 380, z / 380), g = lagFbm(x / 1500 + 11, z / 1500 + 4);
-    let c = [0.86, 0.8, 0.62].map(v => v * (0.88 + 0.22 * n));
-    if (g > 0.6 && m > 0.5 && d > 120) c = c.map((v, k) => v + ([0.26, 0.42, 0.2][k] - v) * Math.min(1, (g - 0.6) * 6));
-    const rb = (C.rim ?? 0.3) * Math.exp(-(((m - 0.4) / 0.14) ** 2)); c = c.map((v, k) => v + ([0.66, 0.55, 0.5][k] - v) * rb);
-    return c.map(v => v * (0.6 + 0.4 * lagSm(0.05, 0.5, m)));
+    const d = Y_SEA - y, m = lagMaskAt(M, x, z), n = lagNoise(x / 380, z / 380), g = lagFbm(x / 1500 + 11, z / 1500 + 4), f = 0.88 + 0.22 * n;
+    let r = 0.86 * f, gg = 0.8 * f, b = 0.62 * f;
+    if (g > 0.6 && m > 0.5 && d > 120) { const t = Math.min(1, (g - 0.6) * 6); r += (0.26 - r) * t; gg += (0.42 - gg) * t; b += (0.2 - b) * t; }
+    const rb = (C.rim ?? 0.3) * Math.exp(-(((m - 0.4) / 0.14) ** 2)); r += (0.66 - r) * rb; gg += (0.55 - gg) * rb; b += (0.5 - b) * rb;
+    const s = 0.6 + 0.4 * lagSm(0.05, 0.5, m); return [r * s, gg * s, b * s];
   };
-  const vix = new Int32Array((NX + 1) * (NZ + 1)).fill(-1), idx = [], vtx = k => { if (vix[k] < 0) { const P = at(k % (NX + 1), Math.floor(k / (NX + 1))); vix[k] = pos.length / 3; pos.push(...P); col.push(...colAt(P[0], P[1], P[2])); } return vix[k]; };
+  const NV = (NX + 1) * (NZ + 1), pos = new Float32Array(NV * 3), col = new Float32Array(NV * 3), idx = new Uint32Array(NX * NZ * 6); let nv = 0, ni = 0;
+  const vix = new Int32Array(NV).fill(-1), vtx = k => { if (vix[k] < 0) { const x = x0 + (k % (NX + 1)) * st, y = H[k], z = z0 + Math.floor(k / (NX + 1)) * st, c = colAt(x, y, z), o = nv * 3; vix[k] = nv++; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2]; } return vix[k]; };
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const k = j * (NX + 1) + i; if (!(need[k] && need[k + 1] && need[k + NX + 1] && need[k + NX + 2])) continue;
-    const a = vtx(k), b = vtx(k + 1), c = vtx(k + NX + 2), d = vtx(k + NX + 1); idx.push(a, d, c, a, c, b);
+    const a = vtx(k), b = vtx(k + 1), c = vtx(k + NX + 2), d = vtx(k + NX + 1); idx[ni++] = a; idx[ni++] = d; idx[ni++] = c; idx[ni++] = a; idx[ni++] = c; idx[ni++] = b;
   }
-  const bedG = new THREE.BufferGeometry(); bedG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bedG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bedG.setIndex(idx); bedG.computeVertexNormals();
+  const bedG = new THREE.BufferGeometry(); bedG.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, nv * 3), 3)); bedG.setAttribute('color', new THREE.BufferAttribute(col.slice(0, nv * 3), 3)); bedG.setIndex(new THREE.BufferAttribute(idx.slice(0, ni), 1)); bedG.computeVertexNormals();
   const group = new THREE.Group(); group.name = 'lagoon';
   const bed = new THREE.Mesh(bedG, lagSolidMat('bed')); bed.frustumCulled = false; group.add(bed);
   lagoon.bedInfo = { x0, z0, st, NX, NZ, H, vix, mesh: bed, colAt, bommies, C, M };   // (kept: the floor follows the ground as it's sculpted, lagoonBedRefresh)
@@ -23711,7 +23825,7 @@ function lagoonBuild(isle) {
     const mat = lagSolidMat(nm === 'fan' ? 'fan' : 'solid'), tiles = new Map(); let placed = 0;   // (in tiles of 8192: each drawn only when in view and near)
     for (let tries = 0; placed < n && tries < n * 40; tries++) {
       const q0 = pick(), x = q0[0] + (R() - 0.5) * 512, z = q0[1] + (R() - 0.5) * 512, m = lagMaskAt(M, x, z); if (m < 0.3) continue;
-      let w = 0.25 + 1.6 * (C.rim ?? 0.3) * Math.exp(-(((m - 0.45) / 0.15) ** 2)); for (const b of bommies) w += 1.2 * Math.exp(-((Math.hypot(x - b[0], z - b[1]) / b[2]) ** 2));
+      let w = 0.25 + 1.6 * (C.rim ?? 0.3) * Math.exp(-(((m - 0.45) / 0.15) ** 2)); for (const b of bommies) { const dx = x - b[0], dz = z - b[1], t = (dx * dx + dz * dz) / (b[2] * b[2]); if (t < 40) w += 1.2 * Math.exp(-t); }   // (farther: under w's last digit)
       if (lagShore(x, z) < 1500) w += 0.6; if (R() * 2.2 > w) continue;
       const y = lagoonBed(C, x, z, bommies, M), d = Y_SEA - y; if (d < 70 || d > (C.vis ?? 1100) * 1.2) continue;
       const s = Math.min(size * (0.55 + R() * 0.9), (d - 30) / tall); if (s < 18) continue;

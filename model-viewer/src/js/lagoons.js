@@ -21,7 +21,12 @@ function lagoonQ(C, x, z) {
 }
 // a seeded random and value noise (the same lagoon each time)
 function lagRand(seed) { let t = seed >>> 0; return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; }; }
-const lagHash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+const LAG_HC = { i: new Int32Array(65536).fill(0x7fffffff), j: new Int32Array(65536).fill(0x7fffffff), v: new Float64Array(65536) };   // (x, y: the noise's whole-number corners)
+const lagHash = (x, y) => {
+  const s = (Math.imul(x, 0x9E3779B1) ^ Math.imul(y, 0x85EBCA77)) >>> 16, H = LAG_HC;
+  if (H.i[s] === x && H.j[s] === y) return H.v[s];
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453, v = h - Math.floor(h); H.i[s] = x; H.j[s] = y; H.v[s] = v; return v;
+};
 function lagNoise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
   return (lagHash(i, j) * (1 - u) + lagHash(i + 1, j) * u) * (1 - v) + (lagHash(i, j + 1) * (1 - u) + lagHash(i + 1, j + 1) * u) * v; }
 const lagFbm = (x, y) => lagNoise(x, y) * 0.6 + lagNoise(x * 2.1 + 5.3, y * 2.1 + 1.7) * 0.28 + lagNoise(x * 4.3 + 9.1, y * 4.3 + 3.3) * 0.12;
@@ -58,7 +63,7 @@ const lagSm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)
 function lagoonBed(C, x, z, bommies, M) {
   const m = lagMaskAt(M, x, z), D = C.depth, n = lagFbm(x / 2200, z / 2200), n2 = lagNoise(x / 500 + 3.1, z / 500 + 7.7);
   let h = -D * (0.55 + 0.45 * n);
-  for (const b of bommies) { const r = Math.hypot(x - b[0], z - b[1]) / b[2]; if (r < 2) h = Math.max(h, -D * (1 - b[3] * Math.exp(-r * r * 1.6))); }   // coral heads
+  for (const b of bommies) { const dx = x - b[0], dz = z - b[1], t = (dx * dx + dz * dz) / (b[2] * b[2]); if (t < 4) h = Math.max(h, -D * (1 - b[3] * Math.exp(-t * 1.6))); }   // coral heads (within twice their size)
   h = h + (-Math.max(D * 3, (C.vis ?? 1100) * 1.3, 1800) - h) * (1 - lagSm(0.02, 0.85, m));   // deepening into the open sea as the paint fades
   const crest = (C.rim ?? 0.3) * Math.exp(-(((m - 0.4) / 0.12) ** 2)); h = h + (-35 - 25 * n2 - h) * crest;   // a reef rim near the edge
   const sd = lagShore(x, z); h = Math.max(h, -sd * 0.3 - 12);   // up to the shores
@@ -197,23 +202,29 @@ function lagoonBuild(isle) {
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) Mv[j * (NX + 1) + i] = lagMaskAt(M, x0 + i * st, z0 + j * st);
   const need = new Uint8Array((NX + 1) * (NZ + 1));   // a square is built where any corner is painted, and one round it
   const KM = Math.ceil(3000 / st);   // the floor built this far past the paint: sloping on down to the deep floor, so from under the water it doesn't end in a cliff
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * (NX + 1) + i; if (Math.max(Mv[k], Mv[k + 1], Mv[k + NX + 1], Mv[k + NX + 2]) >= 0.005) for (let b = -KM; b <= KM + 1; b++) for (let a = -KM; a <= KM + 1; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii <= NX && jj <= NZ) need[jj * (NX + 1) + ii] = 1; } }
+  { // every point within -KM…KM+1 (across and down) of a painted square: along the rows, then down the columns
+    const W1 = NX + 1, rowNeed = new Uint8Array(W1 * (NZ + 1));
+    for (let j = 0; j < NZ; j++) { let upto = -1; for (let i = 0; i < NX; i++) { const k = j * W1 + i; if (!(Math.max(Mv[k], Mv[k + 1], Mv[k + W1], Mv[k + W1 + 1]) >= 0.005)) continue;
+      for (let a = Math.max(i - KM, upto + 1, 0), e = Math.min(i + KM + 1, NX); a <= e; a++) rowNeed[j * W1 + a] = 1; upto = Math.max(upto, Math.min(i + KM + 1, NX)); } }
+    for (let i = 0; i <= NX; i++) { let upto = -1; for (let j = 0; j < NZ; j++) { if (!rowNeed[j * W1 + i]) continue;
+      for (let b = Math.max(j - KM, upto + 1, 0), e = Math.min(j + KM + 1, NZ); b <= e; b++) need[b * W1 + i] = 1; upto = Math.max(upto, Math.min(j + KM + 1, NZ)); } }
+  }
   for (let k = 0; k < need.length; k++) if (need[k]) H[k] = lagoonBed(C, x0 + (k % (NX + 1)) * st, z0 + Math.floor(k / (NX + 1)) * st, bommies, M);
   // the floor: sand, sea grass in patches, rubble on the rim, darker down the drop
-  const pos = [], col = [], at = (i, j) => [x0 + i * st, H[j * (NX + 1) + i], z0 + j * st];
   const colAt = (x, y, z) => {
-    const d = Y_SEA - y, m = lagMaskAt(M, x, z), n = lagNoise(x / 380, z / 380), g = lagFbm(x / 1500 + 11, z / 1500 + 4);
-    let c = [0.86, 0.8, 0.62].map(v => v * (0.88 + 0.22 * n));
-    if (g > 0.6 && m > 0.5 && d > 120) c = c.map((v, k) => v + ([0.26, 0.42, 0.2][k] - v) * Math.min(1, (g - 0.6) * 6));
-    const rb = (C.rim ?? 0.3) * Math.exp(-(((m - 0.4) / 0.14) ** 2)); c = c.map((v, k) => v + ([0.66, 0.55, 0.5][k] - v) * rb);
-    return c.map(v => v * (0.6 + 0.4 * lagSm(0.05, 0.5, m)));
+    const d = Y_SEA - y, m = lagMaskAt(M, x, z), n = lagNoise(x / 380, z / 380), g = lagFbm(x / 1500 + 11, z / 1500 + 4), f = 0.88 + 0.22 * n;
+    let r = 0.86 * f, gg = 0.8 * f, b = 0.62 * f;
+    if (g > 0.6 && m > 0.5 && d > 120) { const t = Math.min(1, (g - 0.6) * 6); r += (0.26 - r) * t; gg += (0.42 - gg) * t; b += (0.2 - b) * t; }
+    const rb = (C.rim ?? 0.3) * Math.exp(-(((m - 0.4) / 0.14) ** 2)); r += (0.66 - r) * rb; gg += (0.55 - gg) * rb; b += (0.5 - b) * rb;
+    const s = 0.6 + 0.4 * lagSm(0.05, 0.5, m); return [r * s, gg * s, b * s];
   };
-  const vix = new Int32Array((NX + 1) * (NZ + 1)).fill(-1), idx = [], vtx = k => { if (vix[k] < 0) { const P = at(k % (NX + 1), Math.floor(k / (NX + 1))); vix[k] = pos.length / 3; pos.push(...P); col.push(...colAt(P[0], P[1], P[2])); } return vix[k]; };
+  const NV = (NX + 1) * (NZ + 1), pos = new Float32Array(NV * 3), col = new Float32Array(NV * 3), idx = new Uint32Array(NX * NZ * 6); let nv = 0, ni = 0;
+  const vix = new Int32Array(NV).fill(-1), vtx = k => { if (vix[k] < 0) { const x = x0 + (k % (NX + 1)) * st, y = H[k], z = z0 + Math.floor(k / (NX + 1)) * st, c = colAt(x, y, z), o = nv * 3; vix[k] = nv++; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2]; } return vix[k]; };
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const k = j * (NX + 1) + i; if (!(need[k] && need[k + 1] && need[k + NX + 1] && need[k + NX + 2])) continue;
-    const a = vtx(k), b = vtx(k + 1), c = vtx(k + NX + 2), d = vtx(k + NX + 1); idx.push(a, d, c, a, c, b);
+    const a = vtx(k), b = vtx(k + 1), c = vtx(k + NX + 2), d = vtx(k + NX + 1); idx[ni++] = a; idx[ni++] = d; idx[ni++] = c; idx[ni++] = a; idx[ni++] = c; idx[ni++] = b;
   }
-  const bedG = new THREE.BufferGeometry(); bedG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bedG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bedG.setIndex(idx); bedG.computeVertexNormals();
+  const bedG = new THREE.BufferGeometry(); bedG.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, nv * 3), 3)); bedG.setAttribute('color', new THREE.BufferAttribute(col.slice(0, nv * 3), 3)); bedG.setIndex(new THREE.BufferAttribute(idx.slice(0, ni), 1)); bedG.computeVertexNormals();
   const group = new THREE.Group(); group.name = 'lagoon';
   const bed = new THREE.Mesh(bedG, lagSolidMat('bed')); bed.frustumCulled = false; group.add(bed);
   lagoon.bedInfo = { x0, z0, st, NX, NZ, H, vix, mesh: bed, colAt, bommies, C, M };   // (kept: the floor follows the ground as it's sculpted, lagoonBedRefresh)
@@ -237,7 +248,7 @@ function lagoonBuild(isle) {
     const mat = lagSolidMat(nm === 'fan' ? 'fan' : 'solid'), tiles = new Map(); let placed = 0;   // (in tiles of 8192: each drawn only when in view and near)
     for (let tries = 0; placed < n && tries < n * 40; tries++) {
       const q0 = pick(), x = q0[0] + (R() - 0.5) * 512, z = q0[1] + (R() - 0.5) * 512, m = lagMaskAt(M, x, z); if (m < 0.3) continue;
-      let w = 0.25 + 1.6 * (C.rim ?? 0.3) * Math.exp(-(((m - 0.45) / 0.15) ** 2)); for (const b of bommies) w += 1.2 * Math.exp(-((Math.hypot(x - b[0], z - b[1]) / b[2]) ** 2));
+      let w = 0.25 + 1.6 * (C.rim ?? 0.3) * Math.exp(-(((m - 0.45) / 0.15) ** 2)); for (const b of bommies) { const dx = x - b[0], dz = z - b[1], t = (dx * dx + dz * dz) / (b[2] * b[2]); if (t < 40) w += 1.2 * Math.exp(-t); }   // (farther: under w's last digit)
       if (lagShore(x, z) < 1500) w += 0.6; if (R() * 2.2 > w) continue;
       const y = lagoonBed(C, x, z, bommies, M), d = Y_SEA - y; if (d < 70 || d > (C.vis ?? 1100) * 1.2) continue;
       const s = Math.min(size * (0.55 + R() * 0.9), (d - 30) / tall); if (s < 18) continue;

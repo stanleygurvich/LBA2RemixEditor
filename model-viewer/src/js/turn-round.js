@@ -125,13 +125,21 @@ function describePick(hit) {
 
 // the shaders an island needs, built in the background (KHR_parallel_shader_compile): the page stays free meanwhile, and the
 // view is drawn once they are ready (at most 10 s later, whatever happens)
-const warm = { busy: false, t0: 0 };
+const warm = { busy: false, t0: 0, n: 0, again: false };
 function warmShaders() {
-  if (warm.busy || typeof renderer.compileAsync !== 'function') return;
-  warm.busy = true; warm.t0 = performance.now();
-  const done = () => { warm.busy = false; };
-  try { renderer.compileAsync(scene, camera).then(done, done); } catch { done(); }
-  setTimeout(done, 10000);
+  if (typeof renderer.compile !== 'function') return;
+  if (warm.busy) { warm.again = true; return; }   // (what was added meanwhile: built next)
+  warm.busy = true; warm.again = false; warm.t0 = performance.now(); const my = ++warm.n;
+  let mats = null; try { mats = renderer.compile(scene, camera); } catch { }
+  if (!(mats instanceof Set)) { warm.busy = false; return; }
+  const props = renderer.properties;
+  const check = () => {
+    if (warm.n !== my || !warm.busy) return;
+    for (const m of mats) { const p = props.get(m).currentProgram; if (!p || typeof p.isReady !== 'function' || p.isReady()) mats.delete(m); }   // (ready, or thrown away)
+    if (!mats.size || performance.now() - warm.t0 > 10000) { warm.busy = false; if (warm.again) warmShaders(); return; }
+    setTimeout(check, 10);
+  };
+  check();
 }
 function selectIsland(name) {
   const isle = state.isles.get(name); if (!isle || !isle.ile) return;

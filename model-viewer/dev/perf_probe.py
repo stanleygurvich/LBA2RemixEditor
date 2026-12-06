@@ -1,17 +1,17 @@
 """Builds probe.html: index.html with every top-level function of the editor wrapped to count its calls and time (self and
 inclusive), to find where the time goes. Never committed or used for work: open http://127.0.0.1:8765/probe.html?nodisk,
 do the slow thing, then read window.__perf.top(40) (by 'self', 'incl' or 'max'). Delete probe.html when done.
-    python dev/perf_probe.py
+    python dev/perf_probe.py [name ...]      (names: functions left unwrapped, the tiny ones called millions of times)
 """
-import re
-MV = 'G:/LBA2RT GIT/tools/model-viewer/'
+import re, sys
+MV ='G:/LBA2RT GIT/tools/model-viewer/'
 order = [l.strip() for l in open(MV + 'src/order.txt', encoding='utf-8') if l.strip() and not l.startswith('#')]
 names = []
 for n in order:
     if not n.endswith('.js'): continue
     s = open(MV + 'src/' + n, encoding='utf-8').read()
     names += re.findall(r'^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(', s, re.M)
-skip = {'perfWrap'}
+skip = {'perfWrap', *sys.argv[1:]}
 lines = ["""
 // ---- perf probe (dev/perf_probe.py): not part of the editor ----
 const __perfStats = new Map(), __perfStack = [];

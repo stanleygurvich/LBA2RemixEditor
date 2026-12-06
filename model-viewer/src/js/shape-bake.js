@@ -152,25 +152,24 @@ function blockIsThing(bkg, lib, style, b) {
 // blurred over about a cell each way, and its slope: the way out of the walls, smooth from cell to cell. An arch, a
 // rounded corner, a curved wall turns with it, where the bricks' cubes would only give stair steps
 function roomField(V) {
-  const X = 64, Y = CUBE_Y, Z = 64, N = X * Y * Z, at = (x, y, z) => x + X * (y + Y * z);
-  let A = new Float32Array(N), B = new Float32Array(N);
+  const X = 64, Y = CUBE_Y, Z = 64, N = X * Y * Z, SY = X, SZ = X * Y;
+  let A = roomField.A || (roomField.A = new Float32Array(N)), B = roomField.B || (roomField.B = new Float32Array(N));
   for (let i = 0; i < N; i++) A[i] = V[i] && V[i] < 128 ? 1 : 0;
   const K = [1, 4, 6, 4, 1].map(v => v / 16);
-  const blur = (dx, dy, dz) => {
-    B.fill(0);
-    for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
-      let s0 = 0;
-      for (let k = -2; k <= 2; k++) { const xx = x + dx * k, yy = y + dy * k, zz = z + dz * k; const inside = xx >= 0 && yy >= 0 && zz >= 0 && xx < X && yy < Y && zz < Z; s0 += K[k + 2] * (inside ? A[at(xx, yy, zz)] : yy < 0 ? 1 : 0); }   // under the room: solid
-      B[at(x, y, z)] = s0;
-    }
-    const t = A; A = B; B = t;
-  };
-  blur(1, 0, 0); blur(0, 0, 1); blur(0, 1, 0);
+  // blurred along x, then z, then y (outside the room: nothing, but under it: solid)
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) { const row = SY * y + SZ * z; for (let x = 0; x < X; x++) { let s0 = 0; for (let k = -2; k <= 2; k++) { const xx = x + k; if (xx >= 0 && xx < X) s0 += K[k + 2] * A[row + xx]; } B[row + x] = s0; } }
+  let t = A; A = B; B = t;
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) { const row = SY * y; for (let x = 0; x < X; x++) { let s0 = 0; for (let k = -2; k <= 2; k++) { const zz = z + k; if (zz >= 0 && zz < Z) s0 += K[k + 2] * A[row + x + SZ * zz]; } B[row + x + SZ * z] = s0; } }
+  t = A; A = B; B = t;
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) { const row = SZ * z; for (let x = 0; x < X; x++) { let s0 = 0; for (let k = -2; k <= 2; k++) { const yy = y + k; if (yy < 0) s0 += K[k + 2]; else if (yy < Y) s0 += K[k + 2] * A[row + x + SY * yy]; } B[row + x + SY * y] = s0; } }
+  t = A; A = B; B = t;
+  roomField.A = A; roomField.B = B;
   if (!roomLight.field) { roomLight.field = new THREE.DataTexture(new Uint8Array(N * 4), X, Y * Z, THREE.RGBAFormat); roomLight.field.magFilter = roomLight.field.minFilter = THREE.NearestFilter; }
-  const F = roomLight.field.image.data, g = (x, y, z) => x < 0 || z < 0 || x >= X || z >= Z ? 0 : y < 0 ? 1 : y >= Y ? 0 : A[at(x, y, z)];
+  const F = roomLight.field.image.data;
   for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
     // a level is half a cell high: its step counts twice
-    const gx = g(x - 1, y, z) - g(x + 1, y, z), gy = 2 * (g(x, y - 1, z) - g(x, y + 1, z)), gz = g(x, y, z - 1) - g(x, y, z + 1), l = Math.hypot(gx, gy, gz), o = at(x, y, z) * 4;
+    const i = x + SY * y + SZ * z, xm = x > 0 ? A[i - 1] : 0, xp = x < X - 1 ? A[i + 1] : 0, ym = y > 0 ? A[i - SY] : 1, yp = y < Y - 1 ? A[i + SY] : 0, zm = z > 0 ? A[i - SZ] : 0, zp = z < Z - 1 ? A[i + SZ] : 0;
+    const gx = xm - xp, gy = 2 * (ym - yp), gz = zm - zp, l = Math.hypot(gx, gy, gz), o = i * 4;
     F[o] = Math.round((l > 1e-4 ? gx / l : 0) * 127.5 + 127.5); F[o + 1] = Math.round((l > 1e-4 ? gy / l : 1) * 127.5 + 127.5); F[o + 2] = Math.round((l > 1e-4 ? gz / l : 0) * 127.5 + 127.5); F[o + 3] = Math.round(Math.min(1, l) * 255);
   }
   roomLight.field.needsUpdate = true;
@@ -235,15 +234,19 @@ function roomActorLayer(r, sc) {
 }
 function relightRoom(r, grid, sc, clut, pal) {
   const lib = roomLibrary(state.bkg, grid.style), forbidden = state.bkg.H.forbidden + 1, C = grid.cells, V = roomLight.vox.image.data, lamps = [];
-  V.fill(0);
+  // the cells as the light sees them (and the walls' field from them, below): the same while the room's shape is
+  const vKey = `${roomLight.geoKey}|${roomFx.bake === false ? 0 : 1}|${picId(state.bkg)}`, newV = roomLight.vKey !== vKey;
+  const lampOf = new Int16Array(256).fill(-1);   // which blocks are lamps here, lit from which of their bricks
+  for (let b = 1; b < 256; b++) { const v = lampCfg.defs.get(`${grid.style}:${b - 1}`); if (Number.isInteger(v) && v >= 0 && v < 256) lampOf[b] = v; }
+  if (newV) V.fill(0);
   for (let z = 0; z < CUBE_Z; z++) for (let x = 0; x < CUBE_X; x++) for (let y = 0; y <= isoView.maxY; y++) {
     const ci = ((z * 64 + x) * CUBE_Y + y) * 2, b = C[ci]; if (!b) continue;   // drawn bricks only: invisible ones cast no shadow
     const blk = lib.blocks[b - 1], e = blk && blk.bricks[C[ci + 1]]; if (!e || !e.brick || e.brick === forbidden) continue;
-    V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 127) | (!(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)) ? 128 : 0);
-    if (lampCfg.defs.get(`${grid.style}:${b - 1}`) === C[ci + 1] && lamps.length < 64) { const key = `${grid.n}:${x},${y},${z}`, def = lampDefaults.get(`${grid.style}:${b - 1}`) || null, rc = def ? { ...def, ...(roomLamps.get(key) || {}) } : roomLamps.get(key) || {}, au = lampAuto(grid, x, y, z, b - 1), kind = rc.kind || (au.candle ? 'candle' : 'ambient'); const sp = rc.off || lampSpots.get(`${grid.style}:${b - 1}`) || ((kind === 'candle' || au.flame) && au.spot) || [0, 0, 0]; lamps.push([(x + 0.5 + sp[0]) * 512, (y + 0.5 + sp[1]) * 256, (z + 0.5 + sp[2]) * 512, key, rc, [x, y, z], b - 1, null, au, def]); }
+    if (newV) V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 127) | (!(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)) ? 128 : 0);
+    if (lampOf[b] === C[ci + 1] && lamps.length < 64) { const key = `${grid.n}:${x},${y},${z}`, def = lampDefaults.get(`${grid.style}:${b - 1}`) || null, rc = def ? { ...def, ...(roomLamps.get(key) || {}) } : roomLamps.get(key) || {}, au = lampAuto(grid, x, y, z, b - 1), kind = rc.kind || (au.candle ? 'candle' : 'ambient'); const sp = rc.off || lampSpots.get(`${grid.style}:${b - 1}`) || ((kind === 'candle' || au.flame) && au.spot) || [0, 0, 0]; lamps.push([(x + 0.5 + sp[0]) * 512, (y + 0.5 + sp[1]) * 256, (z + 0.5 + sp[2]) * 512, key, rc, [x, y, z], b - 1, null, au, def]); }
   }
-  roomLight.vox.needsUpdate = true; profMark('relight: cells');
-  roomField(V);
+  if (newV) { roomLight.vox.needsUpdate = true; roomField(V); roomLight.vKey = vKey; }
+  profMark('relight: cells');
   for (const f of roomFree.get(String(grid.n)) || []) if (lamps.length < 64) {   // lights added to this room
     const key = `${grid.n}:f${f.id}`; lamps.push([f.p[0], f.p[1], f.p[2], key, roomLamps.get(key) || {}, [Math.floor(f.p[0] / 512), Math.floor(f.p[1] / 256), Math.floor(f.p[2] / 512)], -1, f]);
   }
@@ -334,9 +337,9 @@ function relightRoom(r, grid, sc, clut, pal) {
     else if (roomLight.rtH.width !== w || roomLight.rtH.height !== h) roomLight.rtH.setSize(w, h);
     const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
     isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;
-    const buf = new Uint8Array(N * 4), HI = new Uint8Array(N * 3); isoGL.readRenderTargetPixels(roomLight.rtH, 0, 0, w, h, buf);
-    let any = false; for (let i = 0; i < N; i++) { const a = buf[i * 4], b = buf[i * 4 + 1], c = buf[i * 4 + 2]; if (a | b | c) { HI[i * 3] = a; HI[i * 3 + 1] = b; HI[i * 3 + 2] = c; any = true; } }
-    roomLight.hiRGB = any ? HI : null;
+    const buf = new Uint8Array(N * 4); isoGL.readRenderTargetPixels(roomLight.rtH, 0, 0, w, h, buf);
+    const u = new Uint32Array(buf.buffer); let any = false; for (let i = 0; i < N; i++) if (u[i] & 0xffffff) { any = true; break; }   // (any light at all: red, green or blue)
+    roomLight.hiRGB = any ? buf : null;   // (as read: red, green, blue and an unused fourth byte a pixel)
   }
   profMark('relight: highlight passes');
   roomLight.active = true;
