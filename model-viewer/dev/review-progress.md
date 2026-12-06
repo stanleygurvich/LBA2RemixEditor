@@ -26,8 +26,9 @@ Test page: `http://127.0.0.1:8765/index.html?nodisk` (own storage), game from 87
 - #16 focusActor; scripts follow the pick in any tool; double-click a script line → editor at that line
 - #17 recolour a whole ramp (default) / only that part (bone)
 - #18 Play from the scene's start (right-click Play / Shift+click); animation editor (anim-edit.js, encodeAnim, ANIM.HQR export, journal); characters in objEdit ('body' source, actor menu > Edit its model > Here)
+- #19 dead code out (medallionModel, ovalEyes, 6 unused fns, old picker, add bar, Library switch, floating panel); stale help fixed
+- #20 KEYS table → key sheet by mode; Esc closes only a menu; N/Home anywhere; P not in Play; compact top bar (container query)
+- #21 Generate panel in the dock (tab Generate); status fades
 
 ## To do (in order)
-- #19 delete dead Library/add-bar/floating code, medallionModel/ovalEyes, unused fns; fix stale help text
-- #20 key sheet from one table per mode; Escape double action; top bar wrap
-- #21 Generate panel into the dock; status fades
+(all 22 done 2026-12-06; self-test 60/60; user's tab reloaded on the new code)
