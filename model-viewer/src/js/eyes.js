@@ -453,6 +453,17 @@ opt('lpSandAuto').addEventListener('click', () => { const isle = state.isleShown
 opt('lpSandClear').addEventListener('click', () => { trailClear(); status('Footprints smoothed over.'); });
 sandSyncUi();
 
+function buildEditedModels() {   // [{ name, out, items }] per archive (BODY.HQR…); throws if a model does not read back the same
+  const byArchive = new Map(), res = [];
+  for (const key of changedModels()) { const it = state.list.find(x => x.isBody && modelKey(x) === key); if (!it) continue; if (!byArchive.has(it.archive)) byArchive.set(it.archive, []); byArchive.get(it.archive).push(it); }
+  for (const [arch, items] of byArchive) {
+    const replace = new Map(items.map(it => [it.entry.index, packEntry(hqrEntryData(it.entry), it.entry.method || 2)]));
+    const out = rebuildHqr(arch.entries, replace), back = parseHqr(out.buffer);
+    for (const it of items) { const d = hqrEntryData(back[it.entry.index]), want = hqrEntryData(it.entry); if (d.length !== want.length || d.some((v, i) => v !== want[i])) throw new Error(`${arch.name}: model ${it.entry.index} did not read back`); }
+    res.push({ name: arch.name.split(/[\\/]/).pop(), out, items });
+  }
+  return res;
+}
 function saveModels() {
   const byArchive = new Map();
   for (const key of changedModels()) { const it = state.list.find(x => x.isBody && modelKey(x) === key); if (!byArchive.has(it.archive)) byArchive.set(it.archive, []); byArchive.get(it.archive).push(it); }

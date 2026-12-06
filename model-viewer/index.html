@@ -1097,6 +1097,7 @@
         <button class="gone tog mi" id="oblSaveMi" hidden title="Write a new .OBL with your model changes">Save .OBL</button>
         <button class="gone tog mi only-place" id="sceneSave" hidden disabled title="Write a new SCENE.HQR with your actor and track point changes">Save SCENE.HQR</button>
         <button class="gone tog mi only-room" id="saveBkgBtn" hidden disabled title="Write a new LBA_BKG.HQR with your changed rooms">Save LBA_BKG.HQR</button>
+        <button class="mi" id="exportGame" title="Write every game file you changed (islands, their models, scenes, rooms, characters, dialogue) into one dated folder: exports/ beside your projects. The game folder is never touched: copy them in yourself, keeping your originals (Ctrl+Shift+S)">Export changed game files…</button>
         <button class="tog mi" id="exportBtn" disabled>Export .glb</button>
         <div class="mi-sep"></div>
         <button class="tog mi" id="dialBtn" hidden title="Read and edit the dialogue (TEXT.HQR)">Dialogue…</button>
@@ -9667,6 +9668,17 @@ opt('lpSandAuto').addEventListener('click', () => { const isle = state.isleShown
 opt('lpSandClear').addEventListener('click', () => { trailClear(); status('Footprints smoothed over.'); });
 sandSyncUi();
 
+function buildEditedModels() {   // [{ name, out, items }] per archive (BODY.HQR…); throws if a model does not read back the same
+  const byArchive = new Map(), res = [];
+  for (const key of changedModels()) { const it = state.list.find(x => x.isBody && modelKey(x) === key); if (!it) continue; if (!byArchive.has(it.archive)) byArchive.set(it.archive, []); byArchive.get(it.archive).push(it); }
+  for (const [arch, items] of byArchive) {
+    const replace = new Map(items.map(it => [it.entry.index, packEntry(hqrEntryData(it.entry), it.entry.method || 2)]));
+    const out = rebuildHqr(arch.entries, replace), back = parseHqr(out.buffer);
+    for (const it of items) { const d = hqrEntryData(back[it.entry.index]), want = hqrEntryData(it.entry); if (d.length !== want.length || d.some((v, i) => v !== want[i])) throw new Error(`${arch.name}: model ${it.entry.index} did not read back`); }
+    res.push({ name: arch.name.split(/[\\/]/).pop(), out, items });
+  }
+  return res;
+}
 function saveModels() {
   const byArchive = new Map();
   for (const key of changedModels()) { const it = state.list.find(x => x.isBody && modelKey(x) === key); if (!byArchive.has(it.archive)) byArchive.set(it.archive, []); byArchive.get(it.archive).push(it); }
@@ -14557,12 +14569,18 @@ function partNudge(dw, yaw) {
   const after = placeBodyPoints(m.start, partTargets(body, mv, dm, yaw, c));
   objEdit.src.commit(m.before, after, `${yaw ? 'turned' : 'moved'} ${partWord()} of ${objEdit.src.title.toLowerCase()}`);
 }
-function saveObl() {
-  const isle = state.isleShown; if (!isle || !isle.obl || !isle.oblDirty || !isle.oblDirty.size) { status('No model of this island has changed.'); return; }
+function buildEditedObl(isle) {   // { name, out, ns } or null (nothing changed); throws if a model does not read back the same
+  if (!isle || !isle.obl || !isle.oblDirty || !isle.oblDirty.size) return null;
   const name = (isle.oblName || isle.name + '.OBL').split(/[\\/]/).pop(), ns = [...isle.oblDirty].sort((a, b) => a - b);
   const replace = new Map(ns.map(n => [n, packEntry(hqrEntryData(isle.obl[n]), isle.obl[n].method || 2)]));
   const out = rebuildHqr(isle.obl, replace), back = parseHqr(out.buffer);
-  for (const n of ns) { const a = hqrEntryData(back[n]), b = hqrEntryData(isle.obl[n]); if (!a || a.length !== b.length || a.some((v, i) => v !== b[i])) { status(`Could not save ${name}: model ${n} did not come back the same.`, true); return; } }
+  for (const n of ns) { const a = hqrEntryData(back[n]), b = hqrEntryData(isle.obl[n]); if (!a || a.length !== b.length || a.some((v, i) => v !== b[i])) throw new Error(`${name}: model ${n} did not come back the same`); }
+  return { name, out, ns };
+}
+function saveObl() {
+  const isle = state.isleShown; let r; try { r = buildEditedObl(isle); } catch (e) { status(`Could not save ${e.message}.`, true); return; }
+  if (!r) { status('No model of this island has changed.'); return; }
+  const { name, out, ns } = r;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' }));
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   status(`Saved ${name} with model${ns.length > 1 ? 's' : ''} ${ns.join(', ')} changed. Keep a copy of your original first.`);
@@ -16606,6 +16624,41 @@ function ui3Frame(now) {
 }
 renderWorldMenu();
 
+// --- Export changed game files: every game file your edits touch, built anew (the rest of each copied as it was), into
+// one dated folder the server keeps (exports/<date>-<time>/ beside your projects); where there is no server, each is
+// downloaded. The game's own folder is never written: copy them in yourself, keeping your originals.
+async function exportGameFiles() {
+  flushPendingEdits();
+  const files = [], errs = [], add = (name, out, what) => { if (out && out.length) files.push({ name, out, what }); };
+  for (const isle of state.isles.values()) {
+    if (isle.parsed && isle.edit && isle.edit.dirty && isle.edit.dirty.size) { try { const r = buildEditedIle(isle); if (r.entries) add((isle.ileName || isle.name + '.ILE').split(/[\\/]/).pop(), r.out, `${r.touched.length} section${r.touched.length === 1 ? '' : 's'}`); } catch (e) { errs.push(`${isle.name}.ILE: ${e.message}`); } }
+    try { const r = buildEditedObl(isle); if (r) add(r.name, r.out, `model${r.ns.length > 1 ? 's' : ''} ${r.ns.join(', ')}`); } catch (e) { errs.push(e.message); }
+  }
+  if (sceneEdit.changed.size) { try { const r = buildEditedScenes(); if (r.changed.length) add((state.sceneName || 'SCENE.HQR').split(/[\\/]/).pop(), r.out, `scene${r.changed.length > 1 ? 's' : ''} ${r.changed.join(', ')}`); } catch (e) { errs.push(`SCENE.HQR: ${e.message}`); } }
+  if (state.bkg && state.roomEdits && state.roomEdits.size) { try { const r = buildEditedBkg(); if (r.rooms.length) add((state.bkgName || 'LBA_BKG.HQR').split(/[\\/]/).pop(), r.out, `room${r.rooms.length > 1 ? 's' : ''} ${r.rooms.join(', ')}`); } catch (e) { errs.push(`LBA_BKG.HQR: ${e.message}`); } }
+  try { for (const r of buildEditedModels()) add(r.name, r.out, `model${r.items.length > 1 ? 's' : ''} ${r.items.map(it => it.entry.index).join(', ')}`); } catch (e) { errs.push(e.message); }
+  if (state.text && dialEdit.changed.size) { try { const r = buildEditedText(); if (r.touched.length) add((state.textName || 'TEXT.HQR').split(/[\\/]/).pop(), r.out, `${r.touched.length} text file${r.touched.length > 1 ? 's' : ''}`); } catch (e) { errs.push(`TEXT.HQR: ${e.message}`); } }
+  if (!files.length) { status(errs.length ? `Nothing exported: ${errs.join('; ')}.` : 'No game file differs from the ones you opened: nothing to export.', !!errs.length); return; }
+  let onServer = false; try { onServer = diskBoot.on; } catch { }
+  if (onServer) {
+    const d = new Date(), p2 = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    try {
+      for (const f of files) { const r = await fetch(`/api/export/${stamp}/${encodeURIComponent(f.name)}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: f.out }); if (!r.ok) throw new Error(`${f.name}: HTTP ${r.status}`); }
+      status(`Exported ${files.length} changed game file${files.length > 1 ? 's' : ''} to exports/${stamp}/: ${files.map(f => `${f.name} (${f.what})`).join(', ')}.${errs.length ? ` Not exported: ${errs.join('; ')}.` : ''} Copy them into the game folder yourself, keeping your originals.`, !!errs.length);
+      return;
+    } catch (e) { status(`Could not write to exports/ (${e.message}); downloading them instead.`, true); }
+  }
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f.out], { type: 'application/octet-stream' })); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+  status(`Downloaded ${files.length} changed game file${files.length > 1 ? 's' : ''}: ${files.map(f => f.name).join(', ')}.${errs.length ? ` Not exported: ${errs.join('; ')}.` : ''}`, !!errs.length);
+}
+opt('exportGame').addEventListener('click', () => exportGameFiles());
+// Ctrl+S: write the project now (it is written by itself anyway); Ctrl+Shift+S: export the changed game files
+window.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.shiftKey) { exportGameFiles(); return; }
+  opt('saveAll').click();
+}, true);
 /* --- Play: hop in anywhere on the island and play it as the game plays, in the look you made (lights, time of day, rain).
    Twinsen is the game's own: his body and animations from RESS.HQR's FILE3D (record = behaviour: 0 normal, 1 sporty,
    2 aggressive, 3 discreet), and he moves as the game moves him (OBJECT.CPP GereObjAnim): each keyframe carries the root

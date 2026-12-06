@@ -81,12 +81,18 @@ function partNudge(dw, yaw) {
   const after = placeBodyPoints(m.start, partTargets(body, mv, dm, yaw, c));
   objEdit.src.commit(m.before, after, `${yaw ? 'turned' : 'moved'} ${partWord()} of ${objEdit.src.title.toLowerCase()}`);
 }
-function saveObl() {
-  const isle = state.isleShown; if (!isle || !isle.obl || !isle.oblDirty || !isle.oblDirty.size) { status('No model of this island has changed.'); return; }
+function buildEditedObl(isle) {   // { name, out, ns } or null (nothing changed); throws if a model does not read back the same
+  if (!isle || !isle.obl || !isle.oblDirty || !isle.oblDirty.size) return null;
   const name = (isle.oblName || isle.name + '.OBL').split(/[\\/]/).pop(), ns = [...isle.oblDirty].sort((a, b) => a - b);
   const replace = new Map(ns.map(n => [n, packEntry(hqrEntryData(isle.obl[n]), isle.obl[n].method || 2)]));
   const out = rebuildHqr(isle.obl, replace), back = parseHqr(out.buffer);
-  for (const n of ns) { const a = hqrEntryData(back[n]), b = hqrEntryData(isle.obl[n]); if (!a || a.length !== b.length || a.some((v, i) => v !== b[i])) { status(`Could not save ${name}: model ${n} did not come back the same.`, true); return; } }
+  for (const n of ns) { const a = hqrEntryData(back[n]), b = hqrEntryData(isle.obl[n]); if (!a || a.length !== b.length || a.some((v, i) => v !== b[i])) throw new Error(`${name}: model ${n} did not come back the same`); }
+  return { name, out, ns };
+}
+function saveObl() {
+  const isle = state.isleShown; let r; try { r = buildEditedObl(isle); } catch (e) { status(`Could not save ${e.message}.`, true); return; }
+  if (!r) { status('No model of this island has changed.'); return; }
+  const { name, out, ns } = r;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' }));
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   status(`Saved ${name} with model${ns.length > 1 ? 's' : ''} ${ns.join(', ')} changed. Keep a copy of your original first.`);

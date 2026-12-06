@@ -13,6 +13,8 @@ Projects live in <repo>/projects/<name>.lba2.json (local only: they hold edited 
                                   <name>-YYYYMMDD-HHMMSS.lba2.json: the newest 20, then one an hour for a day, then
                                   one a day for 30 days
   POST /api/backup/<name>         keeps the file as it is now in projects/backups/ (before an import)
+  PUT  /api/export/<stamp>/<FILE>  a changed game file (File > Export changed game files) into <repo>/exports/<stamp>/
+                                  (stamp YYYYMMDD-HHMMSS; FILE a game file name: .HQR, .ILE or .OBL). Never the game folder
 Names: letters, digits, space, - and _ only.
 """
 import sys, os, re, json, time, shutil, http.server, functools, tempfile, threading
@@ -21,6 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 PROJ = os.path.join(REPO, 'projects')
 BACK = os.path.join(PROJ, 'backups')
+EXPORTS = os.path.join(REPO, 'exports')
+EXPORT_NAME = re.compile(r'^/api/export/(\d{8}-\d{6})/([A-Za-z0-9_]{1,40}\.(?:HQR|ILE|OBL|hqr|ile|obl))$')
 NAME = re.compile(r'^[A-Za-z0-9 _-]{1,64}$')
 KEEP = 20          # the newest backups kept as they are; older: one an hour for a day, one a day for 30 days
 EVERY = 600   # seconds between backups of one project
@@ -112,6 +116,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_PUT(self):
+        m = EXPORT_NAME.match(self.path)
+        if m:   # an exported game file
+            size = int(self.headers.get('Content-Length') or 0)
+            if size <= 0 or size > 200 * 1024 * 1024:
+                return self.reply(400, b'{"error":"bad size"}')
+            body = self.rfile.read(size); d = os.path.join(EXPORTS, m.group(1)); os.makedirs(d, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=d, suffix='.tmp')
+            with os.fdopen(fd, 'wb') as f:
+                f.write(body); f.flush(); os.fsync(f.fileno())
+            os.replace(tmp, os.path.join(d, m.group(2).upper()))
+            return self.reply(200, b'{"ok":true}')
         n = self.project_name()
         if not n:
             return self.reply(400, b'{"error":"bad name"}')
