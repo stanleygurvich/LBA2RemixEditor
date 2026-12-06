@@ -109,10 +109,11 @@ function stampsShow() {
 function groundClipSync() {
   const box = opt('tbClip'); if (!box) return; box.hidden = isleEdit.tool !== 'sculpt';
   box.querySelector('[data-clip="copy"]').disabled = !(AREA.on && AREA.sel.size); box.querySelector('[data-clip="store"]').disabled = !(AREA.on && AREA.sel.size);
-  box.querySelector('[data-clip="paste"]').disabled = !GCLIP.cur;
+  box.querySelector('[data-clip="paste"]').disabled = !GCLIP.cur; box.querySelector('[data-clip="remove"]').disabled = !(AREA.on && AREA.sel.size);
 }
 function groundCopyNow() { const c = groundCopy(); if (!c) { status('Select some ground first.', true); return; } GCLIP.cur = c; groundClipSync(); status(`Copied: ${c.pts.length} points, ${c.sq.length} squares. Ctrl+V pastes it (or ★ Store keeps it).`); }
 opt('tbClip').addEventListener('click', e => { const b = e.target.closest('[data-clip]'); if (!b) return; const k = b.dataset.clip;
+  if (k === 'remove') { areaRemove(); return; }
   if (k === 'copy') groundCopyNow();
   else if (k === 'paste') groundPasteStart();
   else if (k === 'store') { const c = groundCopy(); if (!c) { status('Select some ground first.', true); return; } GCLIP.cur = c; const a = stampsLoad(); a.push({ name: `Ground ${a.length + 1}`, clip: c, t: Date.now() }); if (stampsSave(a)) { status(`Stored as "Ground ${a.length}" (${c.sq.length} squares): ▤ Stamps to paste it again.`); stampsShow(); } groundClipSync(); }

@@ -233,7 +233,7 @@ window.addEventListener('keydown', e => {
         if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelected(); return; }
         if (k === 'g') { e.preventDefault(); groundSelected(); return; }
       }
-      if (isleEdit.tool === 'sculpt' && (k === '[' || k === ']')) { const v = Math.max(1, Math.min(16, isleEdit.sculpt.radius + (k === ']' ? 1 : -1))); isleEdit.sculpt.radius = v; opt('ipRadius').value = v; opt('ipRadiusVal').textContent = v; e.preventDefault(); return; }
+      if ((isleEdit.tool === 'sculpt' || isleEdit.tool === 'paint') && (k === '[' || k === ']')) { const sz = opt('tbSize'); sz.value = Math.max(+sz.min, Math.min(+sz.max, +sz.value + (k === ']' ? 1 : -1))); sz.dispatchEvent(new Event('input')); e.preventDefault(); return; }
     }
   }
   if (state.mode === 'room' && isoView.base) {

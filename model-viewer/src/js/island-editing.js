@@ -349,7 +349,8 @@ function updateRing(wx, wz, squares) {
   a.needsUpdate = true; isleEdit.ring.visible = true;
 }
 function setIsleTool(t) {
-  if (t === 'lights') t = 'objects';   // lights are picked and changed in the Objects panel
+  if (t === 'lights') t = 'objects';
+  if (t === 'sculpt' || t === 'paint') isleEdit.groundLast = t;   // lights are picked and changed in the Objects panel
   if (t === 'objects') { lightEdit.on = true; lampCfg.picking = false; }   // objects and lights, picked alike
   else if (lightEdit.on) { lightEdit.on = false; lightEdit.sel = null; lightEdit.adding = null; }
   if (objEdit && objEdit.on && t !== 'objects') exitObjEdit();
@@ -375,7 +376,7 @@ function updateIsleUi() {
   if (objEdit) updateOblSave();
   if (typeof updateKitPanel === 'function') updateKitPanel();
   const isle = state.mode === 'isle' ? state.isleShown : null;
-  document.querySelectorAll('#isleToolSeg button').forEach(b => b.classList.toggle('on', b.dataset.tool === isleEdit.tool));
+  document.querySelectorAll('#isleToolSeg button').forEach(b => b.classList.toggle('on', b.dataset.tool === isleEdit.tool || (b.dataset.tool === 'ground' && (isleEdit.tool === 'sculpt' || isleEdit.tool === 'paint'))));
   const h = isle ? isleHist(isle) : null;
   const un = undoNext(false), rn = undoNext(true), lab = n => (n && n[1].e && n[1].e.label) || 'the last step';   // (the newest step, whichever history holds it)
   opt('isleUndo').disabled = !un; opt('isleRedo').disabled = !rn;
@@ -571,7 +572,7 @@ renderer.domElement.addEventListener('pointerup', () => {
   if (st && st.paint) { const Pn = isleEdit.paint; commitIsleEdit(st.touch, `painted ${Pn.what === 'kind' ? (Pn.kind === 'auto' ? 'the ground (auto)' : Pn.kind) : Pn.what === 'look' ? 'the look' : Pn.what === 'code' ? `ground code ${Pn.code}` : Pn.what === 'step' ? `footstep sound ${Pn.step}` : Pn.what === 'blocked' ? (Pn.blocked ? 'blocked ground' : 'free ground') : `light (${Pn.light})`}`); updatePaintUi(); }
   else if (st) commitIsleEdit(st.touch, `sculpted (${isleEdit.sculpt.mode}, radius ${isleEdit.sculpt.radius})`);
 });
-document.querySelectorAll('#isleToolSeg button').forEach(b => b.addEventListener('click', () => setIsleTool(b.dataset.tool)));
+document.querySelectorAll('#isleToolSeg button').forEach(b => b.addEventListener('click', () => setIsleTool(b.dataset.tool === 'ground' ? (isleEdit.groundLast || 'sculpt') : b.dataset.tool)));   // (Ground: sculpting or painting, whichever you did last)
 document.querySelectorAll('#ipModes button').forEach(b => b.addEventListener('click', () => { isleEdit.sculpt.mode = b.dataset.mode; updateIsleUi(); sculptModeSync(); }));
 opt('ipSlope').addEventListener('input', e => { isleEdit.sculpt.slope = +e.target.value; opt('ipSlopeVal').textContent = e.target.value; areaReapply(); areaShow(); });
 opt('ipAreaClear').addEventListener('click', () => areaClear());

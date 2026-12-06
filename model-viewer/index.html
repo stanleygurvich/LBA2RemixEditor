@@ -1142,8 +1142,7 @@
       <span class="tog only-isle seg" id="isleToolSeg" hidden>
         <button data-tool="look" title="Turn the view and click to inspect (Esc)">Look</button>
         <button data-tool="objects" title="Objects and lights: add, pick, move, turn and scale them; every light and look is in the same panel">Objects</button>
-        <button data-tool="sculpt" title="Raise, lower, flatten and smooth the ground">Sculpt</button>
-        <button data-tool="paint" title="Paint the ground's look, ground codes, footstep sounds, blocking and light">Paint</button>
+        <button data-tool="ground" title="The ground: select, raise, lower, level, smooth, ramp, make land or water, paint its look, generate land (its tools in the bar below; the panel paints ground codes, footsteps, blocking and light)">Ground</button>
         <button data-tool="actors" title="Select and move the scenes' actors and Twinsen's start">Actors</button>
         <button data-tool="zones" title="Select, move and resize the scenes' zones">Zones</button>
       </span>
@@ -1326,7 +1325,7 @@
       <span class="tb-sep"></span>
       <div class="tb-knobs" id="tbKnobs"><div class="knob" data-knob="smooth" title="Smoothness of the selection: turn right to smooth it, left to roughen its slopes (drag up or down; double-click: back to 0)"><div class="kn"><i></i></div>Smooth<b>0</b></div><div class="knob" data-knob="noise" title="Noise: lumps and hollows through the selection, for ground that looks less made (drag up or down; double-click: none)"><div class="kn"><i></i></div>Noise<b>0</b></div></div>
       <span class="tb-sep"></span>
-      <div class="tb-clip" id="tbClip"><button class="tb-btn" data-clip="copy" title="Copy the selected ground: its shape, its look and its light (Ctrl+C)"><span class="ic">⧉</span>Copy</button><button class="tb-btn" data-clip="paste" title="Paste the copied ground: it follows the pointer, click to put it down · R or Shift+←/→ turns it a quarter · Esc: cancel (Ctrl+V)"><span class="ic">⎘</span>Paste</button><button class="tb-btn" data-clip="store" title="Keep the selected ground as a stamp, to paste again any time, on any island (kept in this browser)"><span class="ic">★</span>Store</button><button class="tb-btn" data-clip="list" title="Your stored ground stamps: click one to paste it"><span class="ic">▤</span>Stamps</button></div>
+      <div class="tb-clip" id="tbClip"><button class="tb-btn" data-clip="copy" title="Copy the selected ground: its shape, its look and its light (Ctrl+C)"><span class="ic">⧉</span>Copy</button><button class="tb-btn" data-clip="paste" title="Paste the copied ground: it follows the pointer, click to put it down · R or Shift+←/→ turns it a quarter · Esc: cancel (Ctrl+V)"><span class="ic">⎘</span>Paste</button><button class="tb-btn" data-clip="store" title="Keep the selected ground as a stamp, to paste again any time, on any island (kept in this browser)"><span class="ic">★</span>Store</button><button class="tb-btn" data-clip="list" title="Your stored ground stamps: click one to paste it"><span class="ic">▤</span>Stamps</button><button class="tb-btn" data-clip="remove" title="Remove the selected ground: down to the sea floor, and what stood on it (Delete; Ctrl+Z brings it back)"><span class="ic">✕</span>Remove</button></div>
       <div id="tbStamps" hidden></div>
       <span class="tb-sep"></span>
       <span id="tbHint"></span>
@@ -4975,7 +4974,8 @@ function updateRing(wx, wz, squares) {
   a.needsUpdate = true; isleEdit.ring.visible = true;
 }
 function setIsleTool(t) {
-  if (t === 'lights') t = 'objects';   // lights are picked and changed in the Objects panel
+  if (t === 'lights') t = 'objects';
+  if (t === 'sculpt' || t === 'paint') isleEdit.groundLast = t;   // lights are picked and changed in the Objects panel
   if (t === 'objects') { lightEdit.on = true; lampCfg.picking = false; }   // objects and lights, picked alike
   else if (lightEdit.on) { lightEdit.on = false; lightEdit.sel = null; lightEdit.adding = null; }
   if (objEdit && objEdit.on && t !== 'objects') exitObjEdit();
@@ -5001,7 +5001,7 @@ function updateIsleUi() {
   if (objEdit) updateOblSave();
   if (typeof updateKitPanel === 'function') updateKitPanel();
   const isle = state.mode === 'isle' ? state.isleShown : null;
-  document.querySelectorAll('#isleToolSeg button').forEach(b => b.classList.toggle('on', b.dataset.tool === isleEdit.tool));
+  document.querySelectorAll('#isleToolSeg button').forEach(b => b.classList.toggle('on', b.dataset.tool === isleEdit.tool || (b.dataset.tool === 'ground' && (isleEdit.tool === 'sculpt' || isleEdit.tool === 'paint'))));
   const h = isle ? isleHist(isle) : null;
   const un = undoNext(false), rn = undoNext(true), lab = n => (n && n[1].e && n[1].e.label) || 'the last step';   // (the newest step, whichever history holds it)
   opt('isleUndo').disabled = !un; opt('isleRedo').disabled = !rn;
@@ -5197,7 +5197,7 @@ renderer.domElement.addEventListener('pointerup', () => {
   if (st && st.paint) { const Pn = isleEdit.paint; commitIsleEdit(st.touch, `painted ${Pn.what === 'kind' ? (Pn.kind === 'auto' ? 'the ground (auto)' : Pn.kind) : Pn.what === 'look' ? 'the look' : Pn.what === 'code' ? `ground code ${Pn.code}` : Pn.what === 'step' ? `footstep sound ${Pn.step}` : Pn.what === 'blocked' ? (Pn.blocked ? 'blocked ground' : 'free ground') : `light (${Pn.light})`}`); updatePaintUi(); }
   else if (st) commitIsleEdit(st.touch, `sculpted (${isleEdit.sculpt.mode}, radius ${isleEdit.sculpt.radius})`);
 });
-document.querySelectorAll('#isleToolSeg button').forEach(b => b.addEventListener('click', () => setIsleTool(b.dataset.tool)));
+document.querySelectorAll('#isleToolSeg button').forEach(b => b.addEventListener('click', () => setIsleTool(b.dataset.tool === 'ground' ? (isleEdit.groundLast || 'sculpt') : b.dataset.tool)));   // (Ground: sculpting or painting, whichever you did last)
 document.querySelectorAll('#ipModes button').forEach(b => b.addEventListener('click', () => { isleEdit.sculpt.mode = b.dataset.mode; updateIsleUi(); sculptModeSync(); }));
 opt('ipSlope').addEventListener('input', e => { isleEdit.sculpt.slope = +e.target.value; opt('ipSlopeVal').textContent = e.target.value; areaReapply(); areaShow(); });
 opt('ipAreaClear').addEventListener('click', () => areaClear());
@@ -19160,10 +19160,11 @@ function stampsShow() {
 function groundClipSync() {
   const box = opt('tbClip'); if (!box) return; box.hidden = isleEdit.tool !== 'sculpt';
   box.querySelector('[data-clip="copy"]').disabled = !(AREA.on && AREA.sel.size); box.querySelector('[data-clip="store"]').disabled = !(AREA.on && AREA.sel.size);
-  box.querySelector('[data-clip="paste"]').disabled = !GCLIP.cur;
+  box.querySelector('[data-clip="paste"]').disabled = !GCLIP.cur; box.querySelector('[data-clip="remove"]').disabled = !(AREA.on && AREA.sel.size);
 }
 function groundCopyNow() { const c = groundCopy(); if (!c) { status('Select some ground first.', true); return; } GCLIP.cur = c; groundClipSync(); status(`Copied: ${c.pts.length} points, ${c.sq.length} squares. Ctrl+V pastes it (or ★ Store keeps it).`); }
 opt('tbClip').addEventListener('click', e => { const b = e.target.closest('[data-clip]'); if (!b) return; const k = b.dataset.clip;
+  if (k === 'remove') { areaRemove(); return; }
   if (k === 'copy') groundCopyNow();
   else if (k === 'paste') groundPasteStart();
   else if (k === 'store') { const c = groundCopy(); if (!c) { status('Select some ground first.', true); return; } GCLIP.cur = c; const a = stampsLoad(); a.push({ name: `Ground ${a.length + 1}`, clip: c, t: Date.now() }); if (stampsSave(a)) { status(`Stored as "Ground ${a.length}" (${c.sq.length} squares): ▤ Stamps to paste it again.`); stampsShow(); } groundClipSync(); }
@@ -21845,7 +21846,7 @@ window.addEventListener('keydown', e => {
         if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelected(); return; }
         if (k === 'g') { e.preventDefault(); groundSelected(); return; }
       }
-      if (isleEdit.tool === 'sculpt' && (k === '[' || k === ']')) { const v = Math.max(1, Math.min(16, isleEdit.sculpt.radius + (k === ']' ? 1 : -1))); isleEdit.sculpt.radius = v; opt('ipRadius').value = v; opt('ipRadiusVal').textContent = v; e.preventDefault(); return; }
+      if ((isleEdit.tool === 'sculpt' || isleEdit.tool === 'paint') && (k === '[' || k === ']')) { const sz = opt('tbSize'); sz.value = Math.max(+sz.min, Math.min(+sz.max, +sz.value + (k === ']' ? 1 : -1))); sz.dispatchEvent(new Event('input')); e.preventDefault(); return; }
     }
   }
   if (state.mode === 'room' && isoView.base) {

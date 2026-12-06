@@ -61,8 +61,7 @@
       <span class="tog only-isle seg" id="isleToolSeg" hidden>
         <button data-tool="look" title="Turn the view and click to inspect (Esc)">Look</button>
         <button data-tool="objects" title="Objects and lights: add, pick, move, turn and scale them; every light and look is in the same panel">Objects</button>
-        <button data-tool="sculpt" title="Raise, lower, flatten and smooth the ground">Sculpt</button>
-        <button data-tool="paint" title="Paint the ground's look, ground codes, footstep sounds, blocking and light">Paint</button>
+        <button data-tool="ground" title="The ground: select, raise, lower, level, smooth, ramp, make land or water, paint its look, generate land (its tools in the bar below; the panel paints ground codes, footsteps, blocking and light)">Ground</button>
         <button data-tool="actors" title="Select and move the scenes' actors and Twinsen's start">Actors</button>
         <button data-tool="zones" title="Select, move and resize the scenes' zones">Zones</button>
       </span>
@@ -245,7 +244,7 @@
       <span class="tb-sep"></span>
       <div class="tb-knobs" id="tbKnobs"><div class="knob" data-knob="smooth" title="Smoothness of the selection: turn right to smooth it, left to roughen its slopes (drag up or down; double-click: back to 0)"><div class="kn"><i></i></div>Smooth<b>0</b></div><div class="knob" data-knob="noise" title="Noise: lumps and hollows through the selection, for ground that looks less made (drag up or down; double-click: none)"><div class="kn"><i></i></div>Noise<b>0</b></div></div>
       <span class="tb-sep"></span>
-      <div class="tb-clip" id="tbClip"><button class="tb-btn" data-clip="copy" title="Copy the selected ground: its shape, its look and its light (Ctrl+C)"><span class="ic">⧉</span>Copy</button><button class="tb-btn" data-clip="paste" title="Paste the copied ground: it follows the pointer, click to put it down · R or Shift+←/→ turns it a quarter · Esc: cancel (Ctrl+V)"><span class="ic">⎘</span>Paste</button><button class="tb-btn" data-clip="store" title="Keep the selected ground as a stamp, to paste again any time, on any island (kept in this browser)"><span class="ic">★</span>Store</button><button class="tb-btn" data-clip="list" title="Your stored ground stamps: click one to paste it"><span class="ic">▤</span>Stamps</button></div>
+      <div class="tb-clip" id="tbClip"><button class="tb-btn" data-clip="copy" title="Copy the selected ground: its shape, its look and its light (Ctrl+C)"><span class="ic">⧉</span>Copy</button><button class="tb-btn" data-clip="paste" title="Paste the copied ground: it follows the pointer, click to put it down · R or Shift+←/→ turns it a quarter · Esc: cancel (Ctrl+V)"><span class="ic">⎘</span>Paste</button><button class="tb-btn" data-clip="store" title="Keep the selected ground as a stamp, to paste again any time, on any island (kept in this browser)"><span class="ic">★</span>Store</button><button class="tb-btn" data-clip="list" title="Your stored ground stamps: click one to paste it"><span class="ic">▤</span>Stamps</button><button class="tb-btn" data-clip="remove" title="Remove the selected ground: down to the sea floor, and what stood on it (Delete; Ctrl+Z brings it back)"><span class="ic">✕</span>Remove</button></div>
       <div id="tbStamps" hidden></div>
       <span class="tb-sep"></span>
       <span id="tbHint"></span>
