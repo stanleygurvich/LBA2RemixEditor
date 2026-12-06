@@ -353,11 +353,7 @@ opt('spBody').addEventListener('click', e => {
   const d = r.dataset;
   if (d.goto) { const [tab, at, who] = d.goto.split(':'); scriptView.tab = tab; if (who !== undefined && who !== '') { scriptView.actor = +who; focusActor(scriptView.scene, +who); } renderScripts(); flashLine(+at); }
   else if (d.actor !== undefined) { scriptView.actor = +d.actor; focusActor(scriptView.scene, +d.actor); renderScripts(); opt('spBody').scrollTop = 0; }
-  else if (d.scene !== undefined) {
-    const n = +d.scene, sc2 = state.scenes && state.scenes[n], room = roomOfScene(n);
-    if (sc2 && room >= 0) { showRoom(room); isoView.sceneNum = n; opt('sceneSel').value = n; drawRoom(false); showScripts(sc2, 0); }
-    else status(sc2 ? `Scene ${n} is outdoors, on island ${sc2.island} section ${sc2.cubeX},${sc2.cubeY}.` : `Scene ${n} is not in this SCENE.HQR.`);
-  }
+  else if (d.scene !== undefined) { const n = +d.scene; if (goToScene(n)) showScripts(state.scenes[n], 0); }
   else if (d.text !== undefined) openDialogue(3 + scriptView.scene.island, +d.text);
   else if (d.point !== undefined && state.mode === 'room') { opt('optTracks').checked = true; paintIso(); }
   else if (d.zone && state.mode === 'room') { opt('optZones').checked = true; paintIso(); }

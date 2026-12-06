@@ -63,6 +63,15 @@ function openScenePlace(sc) {
   if (isle) { if (state.isleShown !== isle) selectIsland(isle.name); if (state.isleShown === isle) { isle.sceneChoice = String(sc.num); redoIslandActors(); return true; } }
   return false;
 }
+// scene n where it is: its room, or its island with that scene's actors shown and the view on Twinsen's start there
+function goToScene(n) {
+  const sc = state.scenes && state.scenes[n]; if (!sc) { status(`Scene ${n} is not in this SCENE.HQR.`, true); return false; }
+  const p = scenePlace(n), room = roomOfScene(n), label = `Scene ${n}${p ? ` (${p})` : ''}`;
+  if (!openScenePlace(sc)) { status(`${label} is ${room >= 0 ? 'indoors: open LBA_BKG.HQR' : `on ${islandName(sc.island)}: open its .ILE and .OBL`} to see it.`); return false; }
+  if (state.mode === 'isle') goTo(sc.cubeX * SECTION + sc.hero.x, sc.hero.y, sc.cubeY * SECTION + sc.hero.z);
+  status(`${label} · ${room >= 0 ? `room ${room}` : `${islandName(sc.island)}, section ${sc.cubeX},${sc.cubeY}`}`);
+  return true;
+}
 function runFind() {
   const kind = opt('fdKind').value, q = opt('fdQuery').value.trim(), box = opt('fdResults');
   opt('fdQuery').disabled = kind === 'limits';

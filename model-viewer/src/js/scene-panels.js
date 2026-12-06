@@ -42,7 +42,7 @@ function zoneListSync() {
       const rows = [];
       sc.zones.forEach((z, i) => {
         const t = z.type === 5 ? gameText(3 + sc.island, z.num) : null, type = ZONE_TYPES[z.type] || `type ${z.type}`;
-        const sub = z.type === 0 ? `to scene ${z.num}` : t ? `“${String(t).slice(0, 30)}${String(t).length > 30 ? '…' : ''}”` : `${z.num}`, name = `Zone ${i} · ${type}`;
+        const sub = z.type === 0 ? `to scene ${z.num}${scenePlace(z.num) ? ` · ${scenePlace(z.num)}` : ''}` : t ? `“${String(t).slice(0, 30)}${String(t).length > 30 ? '…' : ''}”` : `${z.num}`, name = `Zone ${i} · ${type}`;
         if (q && !(name + ' ' + sub).toLowerCase().includes(q)) return; n++;
         rows.push(`<div class="om-row" data-sc="${sc.num}" data-i="${i}" title="${esc(name + ' · ' + sub)}"><span class="om-ic"><span class="om-dot" style="color:${ZONE_COLOURS[z.type] || '#b0b0b0'}; background:currentColor"></span></span><span class="om-name">${esc(name)}</span><span class="om-sub">${esc(sub)}</span></div>`);
       });
