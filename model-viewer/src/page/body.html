@@ -13,6 +13,8 @@
       <details class="tog menu" id="fileMenu"><summary title="Open and save files">File ▾</summary><div class="menu-pop">
         <label class="mi" for="fileInput">Open files…</label>
         <label class="mi" for="folderInput">Open game folder…</label>
+        <button class="mi" id="picBtn" title="The story pictures of SCREEN.HQR, full screen (← → go through them)">Story pictures…</button>
+        <label class="mi" for="saveInput" title="A saved game (.LBA, the game's SAVE folder): its picture, scene, chapter, inventory, holomap and story variables. Read only">Open saved game…</label>
         <button class="mi" id="demoBtn2">Demo model</button>
         <div class="mi-sep"></div>
         <button class="gone tog mi only-isle" id="isleSave" hidden disabled title="Write a new .ILE with your changes">Save .ILE</button>
@@ -56,6 +58,7 @@
         <label class="tog only-place" hidden title="Read the actors' Life and Track scripts (click an actor to pick whose)"><input type="checkbox" id="optScripts"> Scripts panel</label>
         <label class="tog only-isle only-place" hidden title="Several scenes can cover the same section at different points in the story">Scenes <select id="isleSceneSel"></select></label>
         <div class="mi-sep"></div>
+        <button class="mi" id="holoBtn" title="The island's plan from the holomap (HOLOMAP.HQR), every scene marked where it is: click one to go there">Island plan (holomap)…</button>
         <button class="mi" id="resetBtn">Reset view</button>
       </div></details>
       <button class="tog" id="backToScene" hidden title="Back to the island or room you came from, with the actor you had picked">← Back</button>
@@ -150,6 +153,13 @@
       <div id="profOut"><span class="muted">Measure times every pass of a frame on its own, then switches each shader feature off in turn to see what it costs.</span></div>
     </div>
     
+    <input type="file" id="saveInput" accept=".lba,.LBA" hidden>
+    <div id="holoView" hidden><div class="hv-box"><canvas id="hvCanvas" width="640" height="480"></canvas><div class="pv-bar"><span id="hvCap"></span><button id="hvClose">Close</button></div></div></div>
+    <div id="picView" hidden><div id="pvPic"></div><div class="pv-bar"><button class="pv-nav" id="pvPrev" title="The one before (←)">‹</button><span id="pvCap"></span><button class="pv-nav" id="pvNext" title="The next one (→)">›</button></div></div>
+    <div id="savePanel" hidden>
+      <div class="row" style="gap:6px"><b style="font-size:13px">Saved game</b><span style="flex:1"></span><button id="svPlay">Play from here</button><button id="svClose">Close</button></div>
+      <div id="svBody"></div>
+    </div>
     <div id="dialPanel" hidden>
       <div class="row" style="gap:6px">
         <b style="font-size:13px">Dialogue</b>

@@ -86,6 +86,9 @@ js/cord.js
 js/motion.js
 js/hits.js
 js/voices.js
+js/savegame.js
+js/screens.js
+js/holo-plan.js
 js/twinsen-in-scene.js
 js/emitters.js
 js/land-brush.js

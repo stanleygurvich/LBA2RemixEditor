@@ -2,7 +2,7 @@
    Every scene's scripts, actors and zones, searched for a game or cube variable, a text, a model, a sprite,
    a way into a scene, an inventory item, music, a sound, an instruction, or words in the dialogue. */
 const FIND_KINDS = [['var', 'Game variable'], ['cubevar', 'Cube variable'], ['text', 'Text number'], ['words', 'Words in the dialogue'], ['scene', 'Ways into scene'],
-  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name'], ['limits', "Past the game's limits"]];
+  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name'], ['picture', 'Story picture'], ['limits', "Past the game's limits"]];
 const TEXT_OPS = new Set([25, 44, 78, 88, 104, 68, 69, 91, 154]), SAMPLE_OPS = { life: new Set([122, 123, 124, 125, 126, 152]), track: new Set([14, 27, 28, 29, 32]) };
 const ITEM_OPS = new Set([46, 67, 111]);
 function insSummary(i) {
@@ -47,6 +47,7 @@ function findInGame(kind, q) {
           if (kind === 'scene' && i.op === 52 && g.v === n) m = true;
           if (kind === 'item' && ((ITEM_OPS.has(i.op) && g.k === 'i' && g.v === n) || (fd && fd.param === 'i' && g.param === n) || (g.k === 'g' && g.v === n) || (fd && fd.param === 'g' && g.param === n))) m = true;
           if (kind === 'music' && i.op === 100 && g.v === n) m = true;
+          if (kind === 'picture' && (g.k === 'q' || g.k === 'Q') && g.v === n) m = true;
           if (kind === 'sample' && SAMPLE_OPS.life.has(i.op) && g === i.args[0] && g.v === n) m = true;
         }
         else if (kind === 'sample' && SAMPLE_OPS.track.has(i.op) && i.args[0] && i.args[0].v === n) m = true;

@@ -23,6 +23,7 @@ async function openFiles(files, ordered) {
 
 function addArchive(name, buf) {
   const upper = name.toUpperCase();
+  if (/\.LBA$/.test(upper)) { openSave(name.split(/[\\/]/).pop(), buf); return; }
   const isleExt = upper.match(/^(.*)\.(ILE|OBL)$/);
   if (isleExt) {
     const base = isleExt[1].replace(/^.*[\\/]/, '');
@@ -121,6 +122,10 @@ function addArchive(name, buf) {
     status(`${state.anims.length} animations loaded from ${name}${bad ? ` (${bad} entries skipped)` : ''}. Pick one under Animation.`);
     return;
   }
+  if (upper.startsWith('SCREEN')) {
+    state.screen = entries; state.screenName = name; renderFileList(); status(`${name}: ${screenCount()} story pictures.`); if (scriptView.open) renderScripts();
+    return;
+  }
   if (upper.startsWith('ANIM3DS')) {
     state.anim3ds = entries; state.anim3dsName = name; state.anim3dsList = readAnim3dsList(entries); state.anim3dsCache.clear();
     renderFileList(); refreshPlace(); status(`${name}: ${entries.length - 1} frames, ${state.anim3dsList.length} 3D-sprite animations.`);
@@ -160,6 +165,7 @@ function renderFileList() {
   if (state.text) lines.push(`<div>💬 ${esc(state.textName)} <span class="muted">· dialogue</span></div>`);
   if (state.arrows) lines.push(`<div>🗺 ${esc(state.holomapName)} <span class="muted">· ${state.arrows.length} places</span></div>`);
   if (state.spriraw) lines.push(`<div>✨ ${esc(state.sprirawName)} <span class="muted">· ${state.spriraw.length} raw sprites</span></div>`);
+  if (state.screen) lines.push(`<div>🖼 ${esc(state.screenName)} <span class="muted">· ${screenCount()} story pictures</span></div>`);
   if (state.anim3ds) lines.push(`<div>✨ ${esc(state.anim3dsName)} <span class="muted">· ${state.anim3dsList.length} 3D-sprite animations</span></div>`);
   if (state.bkg) lines.push(`<div>🏠 ${esc(state.bkgName)} <span class="muted">· ${state.bkg.rooms} rooms · ${state.bkg.H.maxBrk.toLocaleString()} bricks</span></div>`);
   for (const isle of state.isles.values())
@@ -352,4 +358,4 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 document.getElementById('fileInput').addEventListener('change', e => { openFiles([...e.target.files]); e.target.value = ''; });
 // Open game folder: every file the editor reads, from the game's folder (Common in the GOG release), in an order
 // that works: the palettes (RESS) first, the islands last, then Citadel on screen
-const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /\.OBL$/, /\.ILE$/];
+const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /^SCREEN\.HQR$/, /\.OBL$/, /\.ILE$/];

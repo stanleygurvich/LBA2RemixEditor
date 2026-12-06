@@ -262,6 +262,27 @@
   #dialPanel { position: absolute; inset: 52px 10px 44px 10px; z-index: 4; display: flex; flex-direction: column; gap: 6px;
     background: rgba(22,24,29,.98); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12px; }
   #dialPanel[hidden] { display: none; }
+  #savePanel { position: absolute; top: 52px; right: 10px; bottom: 44px; width: min(460px, calc(100% - 20px)); z-index: 5; display: flex; flex-direction: column; gap: 6px; overflow: auto;
+    background: rgba(22,24,29,.98); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12px; }
+  #savePanel[hidden] { display: none; }
+  #savePanel .sv-top { display: flex; gap: 10px; align-items: flex-start; }
+  #svPic { width: 192px; height: 144px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 3px; flex: none; }
+  #savePanel .sv-facts { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-content: start; }
+  #savePanel .ip-sec-h { margin-top: 6px; }
+  #savePanel .sv-items { display: flex; flex-wrap: wrap; gap: 4px; }
+  #savePanel .sv-item { background: #20252d; border: 1px solid #333a45; border-radius: 3px; padding: 1px 6px; }
+  #savePanel .sv-list { line-height: 1.6; color: var(--text); }
+  #savePanel .hint { font-size: 11px; color: var(--muted); }
+  #picView { position: fixed; inset: 0; z-index: 50; background: rgba(6,7,9,.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out; }
+  #picView[hidden] { display: none; }
+  #pvPic canvas { display: block; max-width: 92vw; max-height: calc(100vh - 90px); width: auto; height: auto; image-rendering: pixelated; box-shadow: 0 6px 30px #000; }
+  #picView .pv-bar { display: flex; align-items: center; gap: 10px; color: #cfd6e0; font-size: 12px; }
+  #picView .pv-nav { cursor: pointer; font-size: 18px; line-height: 18px; padding: 2px 10px; }
+  #holoView { position: fixed; inset: 0; z-index: 50; background: rgba(6,7,9,.88); display: flex; align-items: center; justify-content: center; }
+  #holoView[hidden] { display: none; }
+  #holoView .hv-box { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 96vw; }
+  #hvCanvas { display: block; width: min(92vw, calc((100vh - 90px) * 4 / 3)); height: auto; aspect-ratio: 4 / 3; image-rendering: pixelated; box-shadow: 0 6px 30px #000; border-radius: 3px; }
+  #holoView .pv-bar { color: #cfd6e0; font-size: 12px; flex-wrap: wrap; justify-content: center; max-width: 92vw; }
   #dialPanel input[type=search], #dialPanel select, #fdQuery, #fdKind { background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 3px 6px; font: inherit; }
   #dialPanel .hint, #dlInfo { font-size: 11px; color: var(--muted); }
   #dlList { flex: 1; overflow: auto; }
@@ -1119,6 +1140,8 @@
       <details class="tog menu" id="fileMenu"><summary title="Open and save files">File ▾</summary><div class="menu-pop">
         <label class="mi" for="fileInput">Open files…</label>
         <label class="mi" for="folderInput">Open game folder…</label>
+        <button class="mi" id="picBtn" title="The story pictures of SCREEN.HQR, full screen (← → go through them)">Story pictures…</button>
+        <label class="mi" for="saveInput" title="A saved game (.LBA, the game's SAVE folder): its picture, scene, chapter, inventory, holomap and story variables. Read only">Open saved game…</label>
         <button class="mi" id="demoBtn2">Demo model</button>
         <div class="mi-sep"></div>
         <button class="gone tog mi only-isle" id="isleSave" hidden disabled title="Write a new .ILE with your changes">Save .ILE</button>
@@ -1162,6 +1185,7 @@
         <label class="tog only-place" hidden title="Read the actors' Life and Track scripts (click an actor to pick whose)"><input type="checkbox" id="optScripts"> Scripts panel</label>
         <label class="tog only-isle only-place" hidden title="Several scenes can cover the same section at different points in the story">Scenes <select id="isleSceneSel"></select></label>
         <div class="mi-sep"></div>
+        <button class="mi" id="holoBtn" title="The island's plan from the holomap (HOLOMAP.HQR), every scene marked where it is: click one to go there">Island plan (holomap)…</button>
         <button class="mi" id="resetBtn">Reset view</button>
       </div></details>
       <button class="tog" id="backToScene" hidden title="Back to the island or room you came from, with the actor you had picked">← Back</button>
@@ -1256,6 +1280,13 @@
       <div id="profOut"><span class="muted">Measure times every pass of a frame on its own, then switches each shader feature off in turn to see what it costs.</span></div>
     </div>
     
+    <input type="file" id="saveInput" accept=".lba,.LBA" hidden>
+    <div id="holoView" hidden><div class="hv-box"><canvas id="hvCanvas" width="640" height="480"></canvas><div class="pv-bar"><span id="hvCap"></span><button id="hvClose">Close</button></div></div></div>
+    <div id="picView" hidden><div id="pvPic"></div><div class="pv-bar"><button class="pv-nav" id="pvPrev" title="The one before (←)">‹</button><span id="pvCap"></span><button class="pv-nav" id="pvNext" title="The next one (→)">›</button></div></div>
+    <div id="savePanel" hidden>
+      <div class="row" style="gap:6px"><b style="font-size:13px">Saved game</b><span style="flex:1"></span><button id="svPlay">Play from here</button><button id="svClose">Close</button></div>
+      <div id="svBody"></div>
+    </div>
     <div id="dialPanel" hidden>
       <div class="row" style="gap:6px">
         <b style="font-size:13px">Dialogue</b>
@@ -7256,8 +7287,8 @@ const LIFE_OPS = {}, TRACK_OPS = {}, LIFE_FUNCS = {};
  [50, 'SET_DOOR_DOWN', 'w'], [51, 'GIVE_BONUS', 'b'], [52, 'CHANGE_CUBE', 'n'], [53, 'OBJ_COL', 'b'], [54, 'BRICK_COL', 'b'], [55, 'OR_IF', 'Cl'],
  [56, 'INVISIBLE', 'b'], [57, 'SHADOW_OBJ', 'ob'], [58, 'POS_POINT', 'p'], [59, 'SET_MAGIC_LEVEL', 'b'], [60, 'SUB_MAGIC_POINT', 'b'],
  [61, 'SET_LIFE_POINT_OBJ', 'ob'], [62, 'SUB_LIFE_POINT_OBJ', 'ob'], [63, 'HIT_OBJ', 'ob'], [64, 'PLAY_ACF', 's'], [65, 'ECLAIR', 'b'], [66, 'INC_CLOVER_BOX'],
- [67, 'SET_USED_INVENTORY', 'i'], [68, 'ADD_CHOICE', 'x'], [69, 'ASK_CHOICE', 'x'], [70, 'INIT_BUGGY', 'b'], [71, 'MEMO_ARDOISE', 'b'], [72, 'SET_HOLO_POS', 'b'],
- [73, 'CLR_HOLO_POS', 'b'], [74, 'ADD_FUEL', 'b'], [75, 'SUB_FUEL', 'b'], [76, 'SET_GRM', 'zb', 3], [77, 'SET_CHANGE_CUBE', 'zb', 0], [78, 'MESSAGE_ZOE', 'x'],
+ [67, 'SET_USED_INVENTORY', 'i'], [68, 'ADD_CHOICE', 'x'], [69, 'ASK_CHOICE', 'x'], [70, 'INIT_BUGGY', 'b'], [71, 'MEMO_ARDOISE', 'Q'], [72, 'SET_HOLO_POS', 'n'],
+ [73, 'CLR_HOLO_POS', 'n'], [74, 'ADD_FUEL', 'b'], [75, 'SUB_FUEL', 'b'], [76, 'SET_GRM', 'zb', 3], [77, 'SET_CHANGE_CUBE', 'zb', 0], [78, 'MESSAGE_ZOE', 'x'],
  [79, 'FULL_POINT'], [80, 'BETA', 'w'], [81, 'FADE_TO_PAL', 'b'], [82, 'ACTION'], [83, 'SET_FRAME', 'b'], [84, 'SET_SPRITE', 'w'], [85, 'SET_FRAME_3DS', 'b'],
  [86, 'IMPACT_OBJ', 'ouw'], [87, 'IMPACT_POINT', 'pu'], [88, 'ADD_MESSAGE', 'x'], [89, 'BULLE', 'b'], [90, 'NO_CHOC', 'b'], [91, 'ASK_CHOICE_OBJ', 'ox'],
  [92, 'CINEMA_MODE', 'b'], [93, 'SAVE_HERO'], [94, 'RESTORE_HERO'], [95, 'ANIM_SET', 'u'], [96, 'PLUIE', 'b'], [97, 'GAME_OVER'], [98, 'THE_END'],
@@ -7269,8 +7300,8 @@ const LIFE_OPS = {}, TRACK_OPS = {}, LIFE_FUNCS = {};
  [128, 'ADD_VAR_GAME', 'gw'], [129, 'SUB_VAR_GAME', 'gw'], [130, 'ADD_VAR_CUBE', 'vb'], [131, 'SUB_VAR_CUBE', 'vb'], [133, 'SET_RAIL', 'zb', 9],
  [134, 'INVERSE_BETA'], [135, 'NO_BODY'], [136, 'ADD_GOLD_PIECES', 'w'], [137, 'STOP_L_TRACK_OBJ', 'o'], [138, 'RESTORE_L_TRACK_OBJ', 'o'],
  [139, 'SAVE_COMPORTEMENT_OBJ', 'o'], [140, 'RESTORE_COMPORTEMENT_OBJ', 'o'], [144, 'POPCORN'], [145, 'FLOW_POINT', 'pb'], [146, 'FLOW_OBJ', 'ob'],
- [147, 'SET_ANIM_DIAL', 'u'], [148, 'PCX', 'bb'], [149, 'END_MESSAGE'], [150, 'END_MESSAGE_OBJ', 'o'], [151, 'PARM_SAMPLE', 'wbw'], [152, 'NEW_SAMPLE', 'wwbw'],
- [153, 'POS_OBJ_AROUND', 'ob'], [154, 'PCX_MESS_OBJ', 'bbox']].forEach(([c, name, args = '', zone]) => { LIFE_OPS[c] = { name, args, zone }; });
+ [147, 'SET_ANIM_DIAL', 'u'], [148, 'PCX', 'qb'], [149, 'END_MESSAGE'], [150, 'END_MESSAGE_OBJ', 'o'], [151, 'PARM_SAMPLE', 'wbw'], [152, 'NEW_SAMPLE', 'wwbw'],
+ [153, 'POS_OBJ_AROUND', 'ob'], [154, 'PCX_MESS_OBJ', 'qbox']].forEach(([c, name, args = '', zone]) => { LIFE_OPS[c] = { name, args, zone }; });
 [[0, 'END'], [1, 'NOP'], [2, 'BODY', 'b'], [3, 'ANIM', 'u'], [4, 'GOTO_POINT', 'p'], [5, 'WAIT_ANIM'], [6, 'LOOP', 'brt'], [7, 'ANGLE', 'w'], [8, 'POS_POINT', 'p'],
  [9, 'LABEL', 'b'], [10, 'GOTO', 't'], [11, 'STOP'], [12, 'GOTO_SYM_POINT', 'p'], [13, 'WAIT_NB_ANIM', 'br'], [14, 'SAMPLE', 'w'], [15, 'GOTO_POINT_3D', 'p'],
  [16, 'SPEED', 'w'], [17, 'BACKGROUND', 'b'], [18, 'WAIT_NB_SECOND', 'bd'], [19, 'NO_BODY'], [20, 'BETA', 'w'], [21, 'OPEN_LEFT', 'w'], [22, 'OPEN_RIGHT', 'w'],
@@ -7449,6 +7480,8 @@ function scriptLines(sc, ai, kind) {
         case 'i': out.push(`${num(g.v)} <span class="cmt">(${esc(itemName(g.v))})</span>`); break;
         case 'h': out.push(`${HERO_MODES[g.v] || num(g.v)} <span class="cmt">(${esc(behaviourName(g.v))})</span>`); break;
         case 'n': out.push(`<a class="ref" data-scene="${g.v}">scene ${g.v}</a>${scenePlaceTag(g.v)}`); break;
+        case 'q': out.push(`<a class="ref" data-pcx="${g.v}" title="Show it">picture ${g.v}</a>`); break;
+        case 'Q': out.push(`<a class="ref" data-pcx="${g.v}" data-slate="1" title="Show it on the slate">slate picture ${g.v}</a>`); break;
         case 'x': out.push(textRef(g.v)); break;
         case 's': out.push(`<span class="txt">"${esc(g.v)}"</span>`); break;
         case 'M': out.push(`${MOVE_NAMES[g.v] || num(g.v)}${g.extra === null ? '' : ' ' + (MOVE_EXTRA.get(g.v) === 'o' ? actorRef(g.extra) : `<a class="ref" data-point="${g.extra}">point ${g.extra}</a>`)}`); break;
@@ -7586,6 +7619,7 @@ opt('spBody').addEventListener('click', e => {
   if (d.goto) { const [tab, at, who] = d.goto.split(':'); scriptView.tab = tab; if (who !== undefined && who !== '') { scriptView.actor = +who; focusActor(scriptView.scene, +who); } renderScripts(); flashLine(+at); }
   else if (d.actor !== undefined) { scriptView.actor = +d.actor; focusActor(scriptView.scene, +d.actor); renderScripts(); opt('spBody').scrollTop = 0; }
   else if (d.scene !== undefined) { const n = +d.scene; if (goToScene(n)) showScripts(state.scenes[n], 0); }
+  else if (d.pcx !== undefined) showPicture(+d.pcx, !!d.slate);
   else if (d.text !== undefined) openDialogue(3 + scriptView.scene.island, +d.text);
   else if (d.point !== undefined && state.mode === 'room') { opt('optTracks').checked = true; paintIso(); }
   else if (d.zone && state.mode === 'room') { opt('optZones').checked = true; paintIso(); }
@@ -7617,7 +7651,10 @@ document.addEventListener('click', e => {
 const ITEM_LOOKS = { 1: [1, 40, 41, 42], 4: [4, 47], 5: [5, 24], 8: [8, 43], 9: [49, 9, 50], 12: [12, 48], 19: [19, 51, 52, 53], 23: [23, 46], 24: [45], 31: [31, 44] };
 const itemModel = (i, look = 0) => { const L = ITEM_LOOKS[i]; return L ? L[Math.max(0, Math.min(look | 0, L.length - 1))] : i; };
 const plainName = t => t ? t.replace(/\.\s*$/, '').trim() || null : null;
-function itemName(i, look) { return (state.text && plainName(gameText(2, 100 + itemModel(i, look)))) || ITEM_NAMES[i] || `item ${i}`; }
+function itemName(i, look) {   // (40 is not an item but the diving suit's flag: a weapon byte of 40 means the suit, OBJECT.CPP)
+  if (!(i >= 0 && i < 40)) return VAR_NAMES[i] || `item ${i}`;
+  return (state.text && plainName(gameText(2, 100 + itemModel(i, look)))) || ITEM_NAMES[i] || `item ${i}`;
+}
 function behaviourName(b) { return (state.text && b >= 0 && b < 12 && gameText(0, 80 + b)) || HERO_MODES[b] || `behaviour ${b}`; }
 function islandName(i) { return (state.text && plainName(gameText(2, 500 + 10 * i))) || ISLE_NAMES[i] || `island ${i}`; }
 const varName = v => v >= 0 && v < 40 ? itemName(v) : VAR_NAMES[v];   // game variables 0–39 are the inventory
@@ -8701,7 +8738,7 @@ window.addEventListener('beforeunload', e => { if (dialEdit.unsaved && !projectH
    Every scene's scripts, actors and zones, searched for a game or cube variable, a text, a model, a sprite,
    a way into a scene, an inventory item, music, a sound, an instruction, or words in the dialogue. */
 const FIND_KINDS = [['var', 'Game variable'], ['cubevar', 'Cube variable'], ['text', 'Text number'], ['words', 'Words in the dialogue'], ['scene', 'Ways into scene'],
-  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name'], ['limits', "Past the game's limits"]];
+  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name'], ['picture', 'Story picture'], ['limits', "Past the game's limits"]];
 const TEXT_OPS = new Set([25, 44, 78, 88, 104, 68, 69, 91, 154]), SAMPLE_OPS = { life: new Set([122, 123, 124, 125, 126, 152]), track: new Set([14, 27, 28, 29, 32]) };
 const ITEM_OPS = new Set([46, 67, 111]);
 function insSummary(i) {
@@ -8746,6 +8783,7 @@ function findInGame(kind, q) {
           if (kind === 'scene' && i.op === 52 && g.v === n) m = true;
           if (kind === 'item' && ((ITEM_OPS.has(i.op) && g.k === 'i' && g.v === n) || (fd && fd.param === 'i' && g.param === n) || (g.k === 'g' && g.v === n) || (fd && fd.param === 'g' && g.param === n))) m = true;
           if (kind === 'music' && i.op === 100 && g.v === n) m = true;
+          if (kind === 'picture' && (g.k === 'q' || g.k === 'Q') && g.v === n) m = true;
           if (kind === 'sample' && SAMPLE_OPS.life.has(i.op) && g === i.args[0] && g.v === n) m = true;
         }
         else if (kind === 'sample' && SAMPLE_OPS.track.has(i.op) && i.args[0] && i.args[0].v === n) m = true;
@@ -18248,7 +18286,7 @@ function playMouseAim() {
   const dx = p.x - play.x, dz = p.z - play.z; return Math.hypot(dx, dz) < 220 ? null : { x: dx, z: dz };
 }
 renderer.domElement.addEventListener('pointermove', e => { if (typeof play !== 'undefined' && play.on) play.mouse = { x: e.clientX, y: e.clientY }; });
-function playStart(fromScene) {   // fromScene: where the scene itself starts him (the scene of the section you look at)
+function playStart(fromScene, at) {   // at: { x, z, beta, beh } to start there (a saved game's start)   // fromScene: where the scene itself starts him (the scene of the section you look at)
   const isle = state.isleShown;
   if (typeof gen === 'object' && gen.open) genClose();
   if (state.mode !== 'isle' || !isle || !isle.parsed) return;
@@ -18257,8 +18295,8 @@ function playStart(fromScene) {   // fromScene: where the scene itself starts hi
   if (!H || !heroAnim(0, GEN.idle)) { status('Twinsen\'s model or animations are missing: open the game folder (BODY.HQR, ANIM.HQR, RESS.HQR).', true); return; }
   const P = isle.parsed;
   // where: his spot (right-click the ground: Twinsen here), else the ground you look at, else the nearest scene's start
-  let spot = heroSpotOf(isle);
-  if (fromScene) {   // the scene's own start (Twinsen's start in SCENE.HQR), of the scene where you look
+  let spot = at || heroSpotOf(isle);
+  if (fromScene && !at) {   // the scene's own start (Twinsen's start in SCENE.HQR), of the scene where you look
     const scs = isle.shownScenes || islandScenes(isle.name), cx = Math.floor(controls.target.x / SECTION), cz = Math.floor(controls.target.z / SECTION);
     const sc = scs.find(s => s.cubeX === cx && s.cubeY === cz) || scs[0];
     if (!sc) { status('No scene on this island to start from.', true); return; }
@@ -18279,6 +18317,7 @@ function playStart(fromScene) {   // fromScene: where the scene itself starts hi
   const beta = spot && x === spot.x && z === spot.z ? spot.beta : heroFaceAway();   // his spot: as he stands there
   Object.assign(play, { on: true, keep, H, x, y: y0, z, beta, beh: 0, behWant: 0, run: false, wasGrav: false, onBox: false, anim: null, throw: null, mball: null, falling: false, fallFrom: 0, camFollow: play.camFollow || false, camGentle: play.camGentle || false, gc: null, aimMode: play.aimMode ?? playAimSaved,
     camDist: GAMECAM.dist, camPitch: GAMECAM.pitch, camYaw: 0, last: 0, dialog: null, sup: null, scene: null });
+  if (at && at.beh) play.behWant = at.beh;
   play.group = H.group; islandRoot.add(H.group); motionReset(H.body);
   H.group.userData = { actor: { hero: true, play: true }, scene: null };
   heroSetAnim(GEN.idle, false, true);
@@ -18380,6 +18419,203 @@ async function voicePlay(file, num, textLang) {
   return true;
 }
 const hasVoices = file => !!voxFile(file, voiceLang(dialEdit.lang));
+/* --- Saved games (.LBA), read only ---
+   SAVEGAME.CPP SaveGame / SaveContexte: a version byte (36; + 0x80 when the rest is packed: U32 its size, then LZSS as
+   HQR method 1), the scene (S32), the player's name (code page 850, 0-ended), then a 160×120 picture of the screen
+   remapped to the game's main palette (RemapPicture), then the context: 256 game variables (S16; 0–39 the inventory,
+   251 clover leaves, 253 the chapter), 80 cube variables (U8), the behaviour, money (U32: Kashes low, Zlitos high), magic
+   level, magic points, keys (U8 each), clover boxes (U16), Twinsen's start in the scene (3 × S32) and its cell (3 × S32),
+   the weapon (an item), the timer (S32), the actor the camera follows, the saved behaviour and body, the holomap's 305
+   flags (50 places, then scene n at 50 + n: bit 0 shown, bit 1 asked), the inventory (40 × S32 magic, S32 flags, S16
+   look) and the scene's checksum. A loaded save restores the rest (input, darts, the scene's actors from 1478: their
+   count, then a record each, Twinsen's life at + 50) only into a scene with that same checksum; otherwise the scene
+   starts afresh at Twinsen's start (see scene-editing.js). */
+const SAVE_PIC = 160 * 120;
+function parseSave(buf) {
+  const d = new Uint8Array(buf); if (d.length < 8) throw new Error('too small to be a saved game');
+  const ver = d[0], scene = new DataView(d.buffer, d.byteOffset).getInt32(1, true);
+  if ((ver & 0x7f) < 30 || (ver & 0x7f) > 40) throw new Error('not a saved game (version byte ' + ver + ')');
+  let p = 5, end = p; while (end < d.length && d[end] && end - p < 120) end++;
+  if (d[end] !== 0) throw new Error('not a saved game (no name)');
+  const name = decodeCp850(d.subarray(p, end)); p = end + 1;
+  let body = d.subarray(p);
+  if (ver & 0x80) { const size = new DataView(body.buffer, body.byteOffset).getUint32(0, true); if (size > (1 << 22)) throw new Error('unpacked size out of range'); body = lzDecode(body.subarray(4), size, 1); }
+  if (body.length < SAVE_PIC + 1343) throw new Error('saved game cut short');
+  const pic = body.slice(0, SAVE_PIC), c = body.subarray(SAVE_PIC), dv = new DataView(c.buffer, c.byteOffset, c.byteLength);
+  const vars = Array.from({ length: 256 }, (_, i) => dv.getInt16(i * 2, true)), money = dv.getUint32(593, true);
+  const s = { ver: ver & 0x7f, packed: !!(ver & 0x80), scene, name, pic, vars, cube: Array.from(c.subarray(512, 592)), behaviour: c[592], kashes: money & 0xffff, zlitos: money >>> 16,
+    magicLevel: c[597], magicPoints: c[598], keys: c[599], cloverBoxes: dv.getUint16(600, true), start: [602, 606, 610].map(o => dv.getInt32(o, true)), cell: [614, 618, 622].map(o => dv.getInt32(o, true)),
+    weapon: c[626], timer: dv.getInt32(627, true), holo: Array.from(c.subarray(634, 939)),
+    inv: Array.from({ length: 40 }, (_, i) => ({ magic: dv.getInt32(939 + i * 10, true), flags: dv.getInt32(943 + i * 10, true), look: dv.getInt16(947 + i * 10, true) })),
+    checksum: dv.getUint32(1339, true), life: null };
+  if (c.length >= 1534) { const n = dv.getInt32(1478, true), life = dv.getInt16(1532, true); if (n > 0 && n <= 100 && life >= 0 && life <= 255) s.life = life; }
+  return s;
+}
+const saveView = { s: null, file: '' };
+function openSave(name, buf) {
+  let s; try { s = parseSave(buf); } catch (e) { status(`${name}: ${e.message}.`, true); return; }
+  saveView.s = s; saveView.file = name; opt('savePanel').hidden = false; renderSave();
+  status(`${name}: saved game "${s.name}", scene ${s.scene}.`);
+}
+function renderSave() {
+  const s = saveView.s, box = opt('svBody'); if (!s) { box.innerHTML = ''; return; }
+  const sc = state.scenes && state.scenes[s.scene], place = scenePlace(s.scene), room = sc ? roomOfScene(s.scene) : -1;
+  const where = sc ? (place || (room >= 0 ? `room ${room}` : `${islandName(sc.island)}, section ${sc.cubeX},${sc.cubeY}`)) : '';
+  const same = sc ? (sc.checksum >>> 0) === s.checksum : null, edited = sceneEdit.changed.has(s.scene);
+  const row = (k, v) => `<span class="muted">${k}</span><span>${v}</span>`;
+  const owned = []; for (let i = 0; i < 40; i++) if (s.vars[i] > 0) owned.push(`<span class="sv-item" title="item ${i}, look ${s.inv[i].look}">${esc(itemName(i, s.inv[i].look))}${s.vars[i] > 1 ? ` <b>${s.vars[i]}</b>` : ''}</span>`);
+  const shown = []; for (let n = 0; n < 255; n++) if (s.holo[50 + n] & 1) shown.push(n);
+  const others = []; for (let v = 40; v < 256; v++) if (s.vars[v] && v !== 251 && v !== 253) others.push(`${VAR_NAMES[v] ? `${esc(VAR_NAMES[v])} (${v})` : v} = ${s.vars[v]}`);
+  const cube = s.cube.map((v, i) => v ? `${i} = ${v}` : null).filter(Boolean);
+  box.innerHTML = `<div class="sv-top"><canvas id="svPic" width="160" height="120"></canvas><div class="grid2 sv-facts">
+      ${row('Name', esc(s.name))}${row('Scene', `<a class="ref" data-go-scene="${s.scene}">${s.scene}${where ? ` · ${esc(where)}` : ''}</a>`)}
+      ${row('Chapter', s.vars[253])}${row('Behaviour', esc(behaviourName(s.behaviour)))}${s.life !== null ? row('Life', s.life) : ''}
+      ${row('Magic', `level ${s.magicLevel}, ${s.magicPoints} points`)}${row('Weapon', esc(itemName(s.weapon)))}
+      ${row('Money', `${s.kashes} Kashes${s.zlitos ? `, ${s.zlitos} Zlitos` : ''}`)}${row('Keys', s.keys)}${row('Clovers', `${s.vars[251]} leaves, ${s.cloverBoxes} boxes`)}
+      ${row('Start', s.start.join(', '))}</div></div>
+    <div class="hint">${same === null ? 'Open SCENE.HQR to match it with its scene.' : same ? `Made in scene ${s.scene} as the game's files have it: loading it brings its actors back as they were${edited ? ' (your changes give that scene a new checksum when exported, so it would start afresh)' : ''}.` : `Scene ${s.scene}'s checksum differs (${s.checksum.toString(16)} here, ${(sc.checksum >>> 0).toString(16)} in SCENE.HQR): loading it starts that scene afresh at Twinsen's start.`}</div>
+    <div class="ip-sec-h">Inventory · ${owned.length}</div><div class="sv-items">${owned.join('') || '<span class="muted">nothing</span>'}</div>
+    <div class="ip-sec-h">Holomap · ${shown.length} places shown</div><div class="sv-list">${shown.map(n => `<a class="ref" data-go-scene="${n}">${n}${scenePlace(n) ? ` ${esc(scenePlace(n))}` : ''}</a>`).join(' · ') || '<span class="muted">none</span>'}</div>
+    <div class="ip-sec-h">Story variables · ${others.length}</div><div class="sv-list">${others.join(' · ') || '<span class="muted">none set</span>'}</div>
+    <div class="ip-sec-h">Cube variables · ${cube.length}</div><div class="sv-list">${cube.join(' · ') || '<span class="muted">none set</span>'}</div>
+    <div class="hint">Version ${s.ver}${s.packed ? ', packed' : ''} · ${esc(saveView.file)}. Read only: the editor never writes saved games.</div>`;
+  const cv = opt('svPic'), g = cv.getContext('2d'), im = g.createImageData(160, 120), pal = state.palette;
+  for (let i = 0; i < SAVE_PIC; i++) { const c = s.pic[i]; if (pal) { im.data[i * 4] = pal[c * 3]; im.data[i * 4 + 1] = pal[c * 3 + 1]; im.data[i * 4 + 2] = pal[c * 3 + 2]; } else im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = c; im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  opt('svPlay').disabled = !(sc && sc.mode === 1);
+  opt('svPlay').title = sc && sc.mode === 1 ? "Play on the island from where the save stands him (the game's own state is not loaded: Play runs no scripts)" : 'Play runs on islands: this save is indoors';
+}
+function playFromSave() {
+  const s = saveView.s, sc = s && state.scenes && state.scenes[s.scene]; if (!sc || sc.mode !== 1) return;
+  if (!goToScene(s.scene)) return;
+  opt('savePanel').hidden = true;
+  playStart(false, { x: sc.cubeX * SECTION + s.start[0], z: sc.cubeY * SECTION + s.start[2], beta: 0, beh: s.behaviour < 4 ? s.behaviour : 0 });
+}
+opt('saveInput').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) openSave(f.name, await f.arrayBuffer()); });
+opt('svClose').addEventListener('click', () => { opt('savePanel').hidden = true; });
+opt('picBtn').addEventListener('click', () => { const m = opt('fileMenu'); if (m) m.open = false; showPicture(Math.max(0, picView.n), false); });
+opt('svPlay').addEventListener('click', playFromSave);
+opt('svBody').addEventListener('click', e => { const a = e.target.closest('[data-go-scene]'); if (a) goToScene(+a.dataset.goScene); });
+/* --- Story pictures (SCREEN.HQR): entry 2n is picture n (640×480, one byte a pixel), 2n + 1 its palette (768 bytes, 0–255) ---
+   Scripts show them: PCX n effect (life 148; effect 0 fades in, 1 wipes down; a key closes it, GAMEMENU.CPP) and
+   PCX_MESS_OBJ n effect actor text (154: the picture, then the actor's line). MEMO_ARDOISE n (71) adds picture n to the
+   magic slate when Twinsen has it: picture 3, with n's non-zero pixels laid over it in x 78–557, y 61–421, in RESS.HQR's
+   main palette (INVENT.CPP). The COMMON.H PCR_* numbers are entry numbers, not picture numbers. */
+state.screen = null;
+const PIC_W = 640, PIC_H = 480;
+function screenPicture(n) {
+  const E = state.screen; if (!E || n < 0) return null;
+  const pe = E[2 * n], ce = E[2 * n + 1]; if (!pe || pe.empty || pe.error) return null;
+  try {
+    const px = hqrEntryData(pe), pal = ce && !ce.empty ? hqrEntryData(ce) : state.palette;
+    return px && px.length >= PIC_W * PIC_H ? { px, pal } : null;
+  } catch { return null; }
+}
+const screenCount = () => state.screen ? Math.floor(state.screen.length / 2) : 0;
+// picture n on a canvas (slate: laid over the slate, picture 3, in the main palette, as MEMO_ARDOISE shows it)
+function pictureCanvas(n, slate) {
+  const P = screenPicture(n); if (!P) return null;
+  const cv = document.createElement('canvas'); cv.width = PIC_W; cv.height = PIC_H;
+  const g = cv.getContext('2d'), im = g.createImageData(PIC_W, PIC_H);
+  let px = P.px, pal = P.pal;
+  if (slate) {
+    const S = screenPicture(3); if (!S) return null;
+    px = S.px.slice(0, PIC_W * PIC_H); pal = state.palette || S.pal;
+    for (let y = 61; y <= 421; y++) for (let x = 78; x <= 557; x++) { const c = P.px[y * PIC_W + x]; if (c) px[y * PIC_W + x] = c; }
+  }
+  for (let i = 0; i < PIC_W * PIC_H; i++) { const c = px[i] * 3; im.data[i * 4] = pal[c]; im.data[i * 4 + 1] = pal[c + 1]; im.data[i * 4 + 2] = pal[c + 2]; im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); return cv;
+}
+const picView = { n: -1, slate: false };
+function showPicture(n, slate = false) {
+  if (!state.screen) { status('Open SCREEN.HQR (with the game folder) to see the story pictures.', true); return; }
+  const cv = pictureCanvas(n, slate); if (!cv) { status(`SCREEN.HQR has no picture ${n}.`, true); return; }
+  picView.n = n; picView.slate = slate;
+  const box = opt('picView'), host = opt('pvPic'); host.innerHTML = ''; host.appendChild(cv); box.hidden = false;
+  opt('pvCap').textContent = `${slate ? `Picture ${n} on the magic slate (MEMO_ARDOISE ${n})` : `Picture ${n}`} · SCREEN.HQR entries ${2 * n} and ${2 * n + 1} · ${n + 1} of ${screenCount()} · ← → for the others, Esc or a click closes`;
+}
+function picStep(d) { const N = screenCount(); if (!N) return; let n = picView.n; for (let k = 0; k < N; k++) { n = (n + d + N) % N; if (screenPicture(n)) break; } showPicture(n, false); }
+opt('picView').addEventListener('click', e => { if (e.target.closest('.pv-nav')) return; opt('picView').hidden = true; });
+opt('pvPrev').addEventListener('click', () => picStep(-1));
+opt('pvNext').addEventListener('click', () => picStep(1));
+window.addEventListener('keydown', e => {
+  if (opt('picView').hidden) return;
+  if (e.key === 'Escape') { opt('picView').hidden = true; e.preventDefault(); e.stopPropagation(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { picStep(e.key === 'ArrowLeft' ? -1 : 1); e.preventDefault(); e.stopPropagation(); }
+}, true);
+/* --- The island plans (HOLOMAP.HQR), with every scene marked where it is ---
+   Entry 18 + 2k is island k's painting (640×480, RESS.HQR's main palette), 19 + 2k its camera (9 × S32: the point looked
+   at, as section ox, oz plus offx, offz; alpha, beta; the distance; the light's alpha, beta). k is the island number,
+   but 12 is Citadel after the storm (CITABAU) and 13 Celebration's second plan (CELEBRA2); 1 (Sendell) is empty.
+   InitHoloPlan (HOLOPLAN.CPP) draws it with SetProjection(320, 240, 1024, 700, 700) and SetFollowCamera: a point P of
+   the island lands at 320 + (x − cx)·s, 240 − (y − cy)·s with s = 700 / (cz − z), [x, y, z] = M·P, M the rotation by
+   alpha and beta, and [cx, cy, cz] = M·(the point looked at) pushed back by the distance (checked: the island's land
+   falls on the painting's land). Each scene with a holomap place (ARROW.BIN record 50 + n) is marked there: gold for
+   rooms, blue for outdoor sections; a click opens it (several at one spot: a list to pick from). */
+const holoPlan = { k: -1, island: -1, base: null, pts: [], spots: [], hover: null, pin: null };
+const planOfIsle = name => { const n = String(name || '').toUpperCase(); return n === 'CITABAU' ? 12 : n === 'CELEBRA2' ? 13 : ISLE_INDEX[n.toLowerCase()]; };
+function planProjector(cam) {
+  const [ox, oz, offx, offz, al, be, dist] = cam, A = Math.PI * 2 / 4096;
+  const sa = Math.sin(al * A), ca = Math.cos(al * A), sb = Math.sin(be * A), cb = Math.cos(be * A);
+  const M = [cb, 0, sb, sb * sa, ca, -sa * cb, -ca * sb, sa, ca * cb];   // the game's matrix of alpha, beta (gamma 0)
+  const rot = (x, y, z) => [x * M[0] + y * M[1] + z * M[2], x * M[3] + y * M[4] + z * M[5], x * M[6] + y * M[7] + z * M[8]];
+  const c = rot(ox * 32768 + offx, 0, oz * 32768 + offz); c[2] += dist;
+  return (x, y, z) => { const r = rot(x, y, z); if (r[2] > c[2] - 1024) return null; const s = 700 / (c[2] - r[2]); return [320 + (r[0] - c[0]) * s, 240 - (r[1] - c[1]) * s]; };
+}
+function openHoloPlan(isleName) {
+  const H = state.holomap; if (!H || !state.arrows) { status('Open HOLOMAP.HQR (with the game folder) to see the island plans.', true); return; }
+  const name = isleName || (state.isleShown && state.isleShown.name), k = planOfIsle(name);
+  const pe = k >= 0 ? H[18 + 2 * k] : null, ce = k >= 0 ? H[19 + 2 * k] : null;
+  if (!pe || pe.empty || !ce || ce.empty) { status(`HOLOMAP.HQR has no plan for ${name || 'this place'}: open an island first.`, true); return; }
+  const px = hqrEntryData(pe), cd = hqrEntryData(ce), dv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength), cam = Array.from({ length: 9 }, (_, i) => dv.getInt32(i * 4, true));
+  const P = planProjector(cam), island = k === 12 ? 0 : k === 13 ? 5 : k, A = state.arrows, pal = state.palette;
+  const base = document.createElement('canvas'); base.width = 640; base.height = 480;
+  const g = base.getContext('2d'), im = g.createImageData(640, 480);
+  for (let i = 0; i < 640 * 480; i++) { const c = px[i] * 3; im.data[i * 4] = pal ? pal[c] : px[i]; im.data[i * 4 + 1] = pal ? pal[c + 1] : px[i]; im.data[i * 4 + 2] = pal ? pal[c + 2] : px[i]; im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  const pts = [];
+  (state.scenes || []).forEach((sc, n) => {
+    const r = A[50 + n]; if (!sc || !r || sc.island !== island || !(r.x || r.z)) return;
+    const p = P(r.x, r.y, r.z); if (!p || p[0] < 0 || p[0] >= 640 || p[1] < 0 || p[1] >= 480) return;
+    pts.push({ n, x: p[0], y: p[1], out: sc.mode === 1 });
+  });
+  // scenes at one spot (the rooms of one building) share a marker
+  const spots = [];
+  for (const q of pts) { const s = spots.find(s => Math.hypot(s.x - q.x, s.y - q.y) < 5 && s.out === q.out); if (s) s.list.push(q.n); else spots.push({ x: q.x, y: q.y, out: q.out, list: [q.n] }); }
+  Object.assign(holoPlan, { k, island, base, pts, spots, hover: null, pin: null, name });
+  opt('holoView').hidden = false; drawHoloPlan(); holoCaption(null);
+  status(`${islandName(island)}: the holomap's plan, ${pts.length} scenes marked.`);
+}
+function drawHoloPlan() {
+  const cv = opt('hvCanvas'), g = cv.getContext('2d'); g.drawImage(holoPlan.base, 0, 0);
+  for (const s of holoPlan.spots) {
+    const on = s === holoPlan.hover || s === holoPlan.pin, r = s.list.length > 1 ? 6 : 4.5;
+    g.beginPath(); g.arc(s.x, s.y, r + (on ? 2 : 0), 0, Math.PI * 2);
+    g.fillStyle = s.out ? 'rgba(90,190,255,.9)' : 'rgba(255,200,70,.95)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = on ? '#fff' : 'rgba(0,0,0,.8)'; g.stroke();
+    if (s.list.length > 1) { g.fillStyle = '#000'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(s.list.length), s.x, s.y + .5); }
+  }
+}
+const holoLabel = n => { const sc = state.scenes[n], p = scenePlace(n), room = roomOfScene(n); return `scene ${n}${p ? ` · ${p}` : ''}${sc && sc.mode === 1 ? ` (section ${sc.cubeX},${sc.cubeY})` : room >= 0 ? ` (room ${room})` : ''}`; };
+function holoCaption(s) {
+  const cap = opt('hvCap');
+  if (!s) { cap.innerHTML = `${esc(islandName(holoPlan.island))} · HOLOMAP.HQR entry ${18 + 2 * holoPlan.k} · <span style="color:#ffc846">●</span> rooms <span style="color:#5abeff">●</span> outdoor sections · click a mark to go there · Esc closes`; return; }
+  cap.innerHTML = s.list.map(n => `<a class="ref" data-go-scene="${n}">${esc(holoLabel(n))}</a>`).join(' · ');
+}
+function holoSpotAt(e) {
+  const cv = opt('hvCanvas'), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * 640 / r.width, y = (e.clientY - r.top) * 480 / r.height;
+  let best = null, bd = 12; for (const s of holoPlan.spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+opt('hvCanvas').addEventListener('mousemove', e => { const s = holoSpotAt(e); if (s === holoPlan.hover) return; holoPlan.hover = s; drawHoloPlan(); if (!holoPlan.pin) holoCaption(s); opt('hvCanvas').style.cursor = s ? 'pointer' : 'default'; });
+opt('hvCanvas').addEventListener('click', e => {
+  const s = holoSpotAt(e); if (!s) { holoPlan.pin = null; holoCaption(null); drawHoloPlan(); return; }
+  if (s.list.length === 1) { opt('holoView').hidden = true; goToScene(s.list[0]); return; }
+  holoPlan.pin = s; holoCaption(s); drawHoloPlan();
+});
+opt('hvCap').addEventListener('click', e => { const a = e.target.closest('[data-go-scene]'); if (a) { opt('holoView').hidden = true; goToScene(+a.dataset.goScene); } });
+opt('hvClose').addEventListener('click', () => { opt('holoView').hidden = true; });
+opt('holoBtn').addEventListener('click', () => { const m = opt('viewMenu'); if (m) m.open = false; openHoloPlan(); });
+window.addEventListener('keydown', e => { if (!opt('holoView').hidden && e.key === 'Escape') { opt('holoView').hidden = true; e.preventDefault(); e.stopPropagation(); } }, true);
 /* --- Twinsen in the scene while editing: right-click the ground → Twinsen here. He stands there in his idle (breathing),
    facing away from where you looked, and Play starts from there. One spot per island, kept in the project (lba2.heroSpot).
    Right-click him: play from here, turn him, take him away. --- */
@@ -21608,6 +21844,7 @@ async function openFiles(files, ordered) {
 
 function addArchive(name, buf) {
   const upper = name.toUpperCase();
+  if (/\.LBA$/.test(upper)) { openSave(name.split(/[\\/]/).pop(), buf); return; }
   const isleExt = upper.match(/^(.*)\.(ILE|OBL)$/);
   if (isleExt) {
     const base = isleExt[1].replace(/^.*[\\/]/, '');
@@ -21706,6 +21943,10 @@ function addArchive(name, buf) {
     status(`${state.anims.length} animations loaded from ${name}${bad ? ` (${bad} entries skipped)` : ''}. Pick one under Animation.`);
     return;
   }
+  if (upper.startsWith('SCREEN')) {
+    state.screen = entries; state.screenName = name; renderFileList(); status(`${name}: ${screenCount()} story pictures.`); if (scriptView.open) renderScripts();
+    return;
+  }
   if (upper.startsWith('ANIM3DS')) {
     state.anim3ds = entries; state.anim3dsName = name; state.anim3dsList = readAnim3dsList(entries); state.anim3dsCache.clear();
     renderFileList(); refreshPlace(); status(`${name}: ${entries.length - 1} frames, ${state.anim3dsList.length} 3D-sprite animations.`);
@@ -21745,6 +21986,7 @@ function renderFileList() {
   if (state.text) lines.push(`<div>💬 ${esc(state.textName)} <span class="muted">· dialogue</span></div>`);
   if (state.arrows) lines.push(`<div>🗺 ${esc(state.holomapName)} <span class="muted">· ${state.arrows.length} places</span></div>`);
   if (state.spriraw) lines.push(`<div>✨ ${esc(state.sprirawName)} <span class="muted">· ${state.spriraw.length} raw sprites</span></div>`);
+  if (state.screen) lines.push(`<div>🖼 ${esc(state.screenName)} <span class="muted">· ${screenCount()} story pictures</span></div>`);
   if (state.anim3ds) lines.push(`<div>✨ ${esc(state.anim3dsName)} <span class="muted">· ${state.anim3dsList.length} 3D-sprite animations</span></div>`);
   if (state.bkg) lines.push(`<div>🏠 ${esc(state.bkgName)} <span class="muted">· ${state.bkg.rooms} rooms · ${state.bkg.H.maxBrk.toLocaleString()} bricks</span></div>`);
   for (const isle of state.isles.values())
@@ -21937,7 +22179,7 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 document.getElementById('fileInput').addEventListener('change', e => { openFiles([...e.target.files]); e.target.value = ''; });
 // Open game folder: every file the editor reads, from the game's folder (Common in the GOG release), in an order
 // that works: the palettes (RESS) first, the islands last, then Citadel on screen
-const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /\.OBL$/, /\.ILE$/];
+const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /^SCREEN\.HQR$/, /\.OBL$/, /\.ILE$/];
 /* --- The journal: your game edits written down as you go (every couple of seconds, when something changed) into this
    browser's IndexedDB, and with the project file (projects/<name>.lba2.json, written by serve.py) the home of every
    edit: the game's own files are only ever read, the edits sit on top of them. When the game files open, the newest of

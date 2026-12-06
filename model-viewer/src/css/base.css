@@ -255,6 +255,27 @@
   #dialPanel { position: absolute; inset: 52px 10px 44px 10px; z-index: 4; display: flex; flex-direction: column; gap: 6px;
     background: rgba(22,24,29,.98); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12px; }
   #dialPanel[hidden] { display: none; }
+  #savePanel { position: absolute; top: 52px; right: 10px; bottom: 44px; width: min(460px, calc(100% - 20px)); z-index: 5; display: flex; flex-direction: column; gap: 6px; overflow: auto;
+    background: rgba(22,24,29,.98); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12px; }
+  #savePanel[hidden] { display: none; }
+  #savePanel .sv-top { display: flex; gap: 10px; align-items: flex-start; }
+  #svPic { width: 192px; height: 144px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 3px; flex: none; }
+  #savePanel .sv-facts { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-content: start; }
+  #savePanel .ip-sec-h { margin-top: 6px; }
+  #savePanel .sv-items { display: flex; flex-wrap: wrap; gap: 4px; }
+  #savePanel .sv-item { background: #20252d; border: 1px solid #333a45; border-radius: 3px; padding: 1px 6px; }
+  #savePanel .sv-list { line-height: 1.6; color: var(--text); }
+  #savePanel .hint { font-size: 11px; color: var(--muted); }
+  #picView { position: fixed; inset: 0; z-index: 50; background: rgba(6,7,9,.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out; }
+  #picView[hidden] { display: none; }
+  #pvPic canvas { display: block; max-width: 92vw; max-height: calc(100vh - 90px); width: auto; height: auto; image-rendering: pixelated; box-shadow: 0 6px 30px #000; }
+  #picView .pv-bar { display: flex; align-items: center; gap: 10px; color: #cfd6e0; font-size: 12px; }
+  #picView .pv-nav { cursor: pointer; font-size: 18px; line-height: 18px; padding: 2px 10px; }
+  #holoView { position: fixed; inset: 0; z-index: 50; background: rgba(6,7,9,.88); display: flex; align-items: center; justify-content: center; }
+  #holoView[hidden] { display: none; }
+  #holoView .hv-box { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 96vw; }
+  #hvCanvas { display: block; width: min(92vw, calc((100vh - 90px) * 4 / 3)); height: auto; aspect-ratio: 4 / 3; image-rendering: pixelated; box-shadow: 0 6px 30px #000; border-radius: 3px; }
+  #holoView .pv-bar { color: #cfd6e0; font-size: 12px; flex-wrap: wrap; justify-content: center; max-width: 92vw; }
   #dialPanel input[type=search], #dialPanel select, #fdQuery, #fdKind { background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 3px 6px; font: inherit; }
   #dialPanel .hint, #dlInfo { font-size: 11px; color: var(--muted); }
   #dlList { flex: 1; overflow: auto; }

@@ -435,7 +435,7 @@ function playMouseAim() {
   const dx = p.x - play.x, dz = p.z - play.z; return Math.hypot(dx, dz) < 220 ? null : { x: dx, z: dz };
 }
 renderer.domElement.addEventListener('pointermove', e => { if (typeof play !== 'undefined' && play.on) play.mouse = { x: e.clientX, y: e.clientY }; });
-function playStart(fromScene) {   // fromScene: where the scene itself starts him (the scene of the section you look at)
+function playStart(fromScene, at) {   // at: { x, z, beta, beh } to start there (a saved game's start)   // fromScene: where the scene itself starts him (the scene of the section you look at)
   const isle = state.isleShown;
   if (typeof gen === 'object' && gen.open) genClose();
   if (state.mode !== 'isle' || !isle || !isle.parsed) return;
@@ -444,8 +444,8 @@ function playStart(fromScene) {   // fromScene: where the scene itself starts hi
   if (!H || !heroAnim(0, GEN.idle)) { status('Twinsen\'s model or animations are missing: open the game folder (BODY.HQR, ANIM.HQR, RESS.HQR).', true); return; }
   const P = isle.parsed;
   // where: his spot (right-click the ground: Twinsen here), else the ground you look at, else the nearest scene's start
-  let spot = heroSpotOf(isle);
-  if (fromScene) {   // the scene's own start (Twinsen's start in SCENE.HQR), of the scene where you look
+  let spot = at || heroSpotOf(isle);
+  if (fromScene && !at) {   // the scene's own start (Twinsen's start in SCENE.HQR), of the scene where you look
     const scs = isle.shownScenes || islandScenes(isle.name), cx = Math.floor(controls.target.x / SECTION), cz = Math.floor(controls.target.z / SECTION);
     const sc = scs.find(s => s.cubeX === cx && s.cubeY === cz) || scs[0];
     if (!sc) { status('No scene on this island to start from.', true); return; }
@@ -466,6 +466,7 @@ function playStart(fromScene) {   // fromScene: where the scene itself starts hi
   const beta = spot && x === spot.x && z === spot.z ? spot.beta : heroFaceAway();   // his spot: as he stands there
   Object.assign(play, { on: true, keep, H, x, y: y0, z, beta, beh: 0, behWant: 0, run: false, wasGrav: false, onBox: false, anim: null, throw: null, mball: null, falling: false, fallFrom: 0, camFollow: play.camFollow || false, camGentle: play.camGentle || false, gc: null, aimMode: play.aimMode ?? playAimSaved,
     camDist: GAMECAM.dist, camPitch: GAMECAM.pitch, camYaw: 0, last: 0, dialog: null, sup: null, scene: null });
+  if (at && at.beh) play.behWant = at.beh;
   play.group = H.group; islandRoot.add(H.group); motionReset(H.body);
   H.group.userData = { actor: { hero: true, play: true }, scene: null };
   heroSetAnim(GEN.idle, false, true);

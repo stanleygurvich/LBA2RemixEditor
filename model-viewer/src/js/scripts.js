@@ -24,8 +24,8 @@ const LIFE_OPS = {}, TRACK_OPS = {}, LIFE_FUNCS = {};
  [50, 'SET_DOOR_DOWN', 'w'], [51, 'GIVE_BONUS', 'b'], [52, 'CHANGE_CUBE', 'n'], [53, 'OBJ_COL', 'b'], [54, 'BRICK_COL', 'b'], [55, 'OR_IF', 'Cl'],
  [56, 'INVISIBLE', 'b'], [57, 'SHADOW_OBJ', 'ob'], [58, 'POS_POINT', 'p'], [59, 'SET_MAGIC_LEVEL', 'b'], [60, 'SUB_MAGIC_POINT', 'b'],
  [61, 'SET_LIFE_POINT_OBJ', 'ob'], [62, 'SUB_LIFE_POINT_OBJ', 'ob'], [63, 'HIT_OBJ', 'ob'], [64, 'PLAY_ACF', 's'], [65, 'ECLAIR', 'b'], [66, 'INC_CLOVER_BOX'],
- [67, 'SET_USED_INVENTORY', 'i'], [68, 'ADD_CHOICE', 'x'], [69, 'ASK_CHOICE', 'x'], [70, 'INIT_BUGGY', 'b'], [71, 'MEMO_ARDOISE', 'b'], [72, 'SET_HOLO_POS', 'b'],
- [73, 'CLR_HOLO_POS', 'b'], [74, 'ADD_FUEL', 'b'], [75, 'SUB_FUEL', 'b'], [76, 'SET_GRM', 'zb', 3], [77, 'SET_CHANGE_CUBE', 'zb', 0], [78, 'MESSAGE_ZOE', 'x'],
+ [67, 'SET_USED_INVENTORY', 'i'], [68, 'ADD_CHOICE', 'x'], [69, 'ASK_CHOICE', 'x'], [70, 'INIT_BUGGY', 'b'], [71, 'MEMO_ARDOISE', 'Q'], [72, 'SET_HOLO_POS', 'n'],
+ [73, 'CLR_HOLO_POS', 'n'], [74, 'ADD_FUEL', 'b'], [75, 'SUB_FUEL', 'b'], [76, 'SET_GRM', 'zb', 3], [77, 'SET_CHANGE_CUBE', 'zb', 0], [78, 'MESSAGE_ZOE', 'x'],
  [79, 'FULL_POINT'], [80, 'BETA', 'w'], [81, 'FADE_TO_PAL', 'b'], [82, 'ACTION'], [83, 'SET_FRAME', 'b'], [84, 'SET_SPRITE', 'w'], [85, 'SET_FRAME_3DS', 'b'],
  [86, 'IMPACT_OBJ', 'ouw'], [87, 'IMPACT_POINT', 'pu'], [88, 'ADD_MESSAGE', 'x'], [89, 'BULLE', 'b'], [90, 'NO_CHOC', 'b'], [91, 'ASK_CHOICE_OBJ', 'ox'],
  [92, 'CINEMA_MODE', 'b'], [93, 'SAVE_HERO'], [94, 'RESTORE_HERO'], [95, 'ANIM_SET', 'u'], [96, 'PLUIE', 'b'], [97, 'GAME_OVER'], [98, 'THE_END'],
@@ -37,8 +37,8 @@ const LIFE_OPS = {}, TRACK_OPS = {}, LIFE_FUNCS = {};
  [128, 'ADD_VAR_GAME', 'gw'], [129, 'SUB_VAR_GAME', 'gw'], [130, 'ADD_VAR_CUBE', 'vb'], [131, 'SUB_VAR_CUBE', 'vb'], [133, 'SET_RAIL', 'zb', 9],
  [134, 'INVERSE_BETA'], [135, 'NO_BODY'], [136, 'ADD_GOLD_PIECES', 'w'], [137, 'STOP_L_TRACK_OBJ', 'o'], [138, 'RESTORE_L_TRACK_OBJ', 'o'],
  [139, 'SAVE_COMPORTEMENT_OBJ', 'o'], [140, 'RESTORE_COMPORTEMENT_OBJ', 'o'], [144, 'POPCORN'], [145, 'FLOW_POINT', 'pb'], [146, 'FLOW_OBJ', 'ob'],
- [147, 'SET_ANIM_DIAL', 'u'], [148, 'PCX', 'bb'], [149, 'END_MESSAGE'], [150, 'END_MESSAGE_OBJ', 'o'], [151, 'PARM_SAMPLE', 'wbw'], [152, 'NEW_SAMPLE', 'wwbw'],
- [153, 'POS_OBJ_AROUND', 'ob'], [154, 'PCX_MESS_OBJ', 'bbox']].forEach(([c, name, args = '', zone]) => { LIFE_OPS[c] = { name, args, zone }; });
+ [147, 'SET_ANIM_DIAL', 'u'], [148, 'PCX', 'qb'], [149, 'END_MESSAGE'], [150, 'END_MESSAGE_OBJ', 'o'], [151, 'PARM_SAMPLE', 'wbw'], [152, 'NEW_SAMPLE', 'wwbw'],
+ [153, 'POS_OBJ_AROUND', 'ob'], [154, 'PCX_MESS_OBJ', 'qbox']].forEach(([c, name, args = '', zone]) => { LIFE_OPS[c] = { name, args, zone }; });
 [[0, 'END'], [1, 'NOP'], [2, 'BODY', 'b'], [3, 'ANIM', 'u'], [4, 'GOTO_POINT', 'p'], [5, 'WAIT_ANIM'], [6, 'LOOP', 'brt'], [7, 'ANGLE', 'w'], [8, 'POS_POINT', 'p'],
  [9, 'LABEL', 'b'], [10, 'GOTO', 't'], [11, 'STOP'], [12, 'GOTO_SYM_POINT', 'p'], [13, 'WAIT_NB_ANIM', 'br'], [14, 'SAMPLE', 'w'], [15, 'GOTO_POINT_3D', 'p'],
  [16, 'SPEED', 'w'], [17, 'BACKGROUND', 'b'], [18, 'WAIT_NB_SECOND', 'bd'], [19, 'NO_BODY'], [20, 'BETA', 'w'], [21, 'OPEN_LEFT', 'w'], [22, 'OPEN_RIGHT', 'w'],
@@ -217,6 +217,8 @@ function scriptLines(sc, ai, kind) {
         case 'i': out.push(`${num(g.v)} <span class="cmt">(${esc(itemName(g.v))})</span>`); break;
         case 'h': out.push(`${HERO_MODES[g.v] || num(g.v)} <span class="cmt">(${esc(behaviourName(g.v))})</span>`); break;
         case 'n': out.push(`<a class="ref" data-scene="${g.v}">scene ${g.v}</a>${scenePlaceTag(g.v)}`); break;
+        case 'q': out.push(`<a class="ref" data-pcx="${g.v}" title="Show it">picture ${g.v}</a>`); break;
+        case 'Q': out.push(`<a class="ref" data-pcx="${g.v}" data-slate="1" title="Show it on the slate">slate picture ${g.v}</a>`); break;
         case 'x': out.push(textRef(g.v)); break;
         case 's': out.push(`<span class="txt">"${esc(g.v)}"</span>`); break;
         case 'M': out.push(`${MOVE_NAMES[g.v] || num(g.v)}${g.extra === null ? '' : ' ' + (MOVE_EXTRA.get(g.v) === 'o' ? actorRef(g.extra) : `<a class="ref" data-point="${g.extra}">point ${g.extra}</a>`)}`); break;
@@ -354,6 +356,7 @@ opt('spBody').addEventListener('click', e => {
   if (d.goto) { const [tab, at, who] = d.goto.split(':'); scriptView.tab = tab; if (who !== undefined && who !== '') { scriptView.actor = +who; focusActor(scriptView.scene, +who); } renderScripts(); flashLine(+at); }
   else if (d.actor !== undefined) { scriptView.actor = +d.actor; focusActor(scriptView.scene, +d.actor); renderScripts(); opt('spBody').scrollTop = 0; }
   else if (d.scene !== undefined) { const n = +d.scene; if (goToScene(n)) showScripts(state.scenes[n], 0); }
+  else if (d.pcx !== undefined) showPicture(+d.pcx, !!d.slate);
   else if (d.text !== undefined) openDialogue(3 + scriptView.scene.island, +d.text);
   else if (d.point !== undefined && state.mode === 'room') { opt('optTracks').checked = true; paintIso(); }
   else if (d.zone && state.mode === 'room') { opt('optZones').checked = true; paintIso(); }

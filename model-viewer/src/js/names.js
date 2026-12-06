@@ -12,7 +12,10 @@
 const ITEM_LOOKS = { 1: [1, 40, 41, 42], 4: [4, 47], 5: [5, 24], 8: [8, 43], 9: [49, 9, 50], 12: [12, 48], 19: [19, 51, 52, 53], 23: [23, 46], 24: [45], 31: [31, 44] };
 const itemModel = (i, look = 0) => { const L = ITEM_LOOKS[i]; return L ? L[Math.max(0, Math.min(look | 0, L.length - 1))] : i; };
 const plainName = t => t ? t.replace(/\.\s*$/, '').trim() || null : null;
-function itemName(i, look) { return (state.text && plainName(gameText(2, 100 + itemModel(i, look)))) || ITEM_NAMES[i] || `item ${i}`; }
+function itemName(i, look) {   // (40 is not an item but the diving suit's flag: a weapon byte of 40 means the suit, OBJECT.CPP)
+  if (!(i >= 0 && i < 40)) return VAR_NAMES[i] || `item ${i}`;
+  return (state.text && plainName(gameText(2, 100 + itemModel(i, look)))) || ITEM_NAMES[i] || `item ${i}`;
+}
 function behaviourName(b) { return (state.text && b >= 0 && b < 12 && gameText(0, 80 + b)) || HERO_MODES[b] || `behaviour ${b}`; }
 function islandName(i) { return (state.text && plainName(gameText(2, 500 + 10 * i))) || ISLE_NAMES[i] || `island ${i}`; }
 const varName = v => v >= 0 && v < 40 ? itemName(v) : VAR_NAMES[v];   // game variables 0–39 are the inventory
