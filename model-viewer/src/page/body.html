@@ -489,6 +489,12 @@
             <div id="apGiveChecks" class="ap-checks" title="What it drops when beaten (or a script makes it give: GIVE_BONUS)"></div>
             <div class="grid4"><span title="NbBonus: how many it drops">How many</span><input type="number" id="apBonus" min="0" max="255"><span title="CoulObj: the colour its lines are shown in (Twinsen's is 12, Zoé's 4)">Speech colour</span><input type="number" id="apColour" min="0" max="15"></div></div>
         </div>
+        <div id="apScene" class="ip-sec" data-sec="apScene" hidden><div class="ip-sec-h" id="shTitle">This scene</div>
+          <div class="grid2"><span>Music</span><span class="row" style="gap:4px; flex-wrap:nowrap"><select id="shMusic" style="flex:1; min-width:0"></select><button id="shPlay" title="Hear it (the game folder's Music)">▶</button></span></div>
+          <div class="hint">Ambient sounds (SAMPLES.HQR): looping ones play all the time, the others at random</div>
+          <div id="shRows" class="sh-rows"></div>
+          <div class="grid4"><span title="SecondMin: the shortest wait between random sounds">Every (s)</span><input type="number" id="shMin" min="-1"><span title="SecondEcart: how much longer the wait may be">up to + (s)</span><input type="number" id="shEcart" min="0"></div>
+        </div>
         <div id="apButtons" class="row ip-acts"><button id="apModel" title="Its model (BODY.HQR) in the model editor, with editing on; ← Back brings you here again">Edit its model</button><button id="apDup" title="Ctrl+D: a copy at the end of the list">Duplicate</button><button id="apDel" title="Delete: refused if a script names it">Delete</button><button id="apClear" title="Give it empty scripts: it stands still and does nothing">Clear scripts</button><button id="apScripts">Read scripts</button></div>
         <div class="row"><button id="apUndo">Undo</button><button id="apRedo">Redo</button></div>
         <div class="hint dock-tip">Drag to move (in rooms it keeps its height; Shift drags without the 16-unit snap). Arrows move, PageUp/PageDown raise and lower, Q/E turn, Delete removes, Ctrl+Z undoes.</div>

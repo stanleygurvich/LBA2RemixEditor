@@ -19,7 +19,7 @@ function writeScene(sc) {
   const u8 = v => { buf[p++] = v & 255; }, s16 = v => { dv.setInt16(p, v, true); p += 2; }, u32 = v => { dv.setUint32(p, v >>> 0, true); p += 4; }, i32 = v => { dv.setInt32(p, v, true); p += 4; };
   const bytes = b => { buf.set(b, p); p += b.length; }, regions = [];
   const script = x => { s16(x.size); regions.push({ src: x.at, size: Math.max(x.size, 0), dst: p, own: x.at < 0 ? (x.patches || []) : null }); bytes(x.bytes); };
-  bytes(sc.raw.subarray(0, 56));   // island, cube, shadow, maze, mode, light, ambience, jingle
+  bytes(sc.head || sc.raw.subarray(0, 56));   // island, cube, shadow, maze, mode, light, ambience, jingle (sc.head: set here, scene-head.js)
   s16(sc.hero.x); s16(sc.hero.y); s16(sc.hero.z); script(sc.hero.track); script(sc.hero.life);
   s16(sc.actors.length + 1);
   for (const o of sc.actors) {
@@ -59,11 +59,11 @@ const cloneScript = x => ({ ...x, bytes: x.bytes.slice() });
 const cloneActor = o => ({ ...o, info: o.info.slice(), trackScript: cloneScript(o.trackScript), lifeScript: cloneScript(o.lifeScript), door: undefined });
 function snapScene(sc) {
   return { hero: { ...sc.hero, track: cloneScript(sc.hero.track), life: cloneScript(sc.hero.life) }, actors: sc.actors.map(cloneActor),
-    tracks: sc.tracks.map(t => t.slice()), patches: sc.patches.map(q => q.slice()), zones: sc.zones.map(z => ({ ...z, box: z.box.slice(), info: z.info.slice() })) };
+    tracks: sc.tracks.map(t => t.slice()), patches: sc.patches.map(q => q.slice()), zones: sc.zones.map(z => ({ ...z, box: z.box.slice(), info: z.info.slice() })), head: sc.head ? sc.head.slice() : null };
 }
 function restoreScene(sc, v) {
   sc.hero = { ...v.hero, track: cloneScript(v.hero.track), life: cloneScript(v.hero.life) };
-  sc.actors = v.actors.map(cloneActor); sc.tracks = v.tracks.map(t => t.slice()); sc.patches = v.patches.map(q => q.slice()); sc._scripts = null;
+  sc.actors = v.actors.map(cloneActor); sc.tracks = v.tracks.map(t => t.slice()); sc.patches = v.patches.map(q => q.slice()); sc._scripts = null; sc.head = v.head ? v.head.slice() : null;
   if (v.zones) { sc.zones = v.zones.map(z => ({ ...z, box: z.box.slice(), info: z.info.slice() })); if (typeof isoView !== 'undefined') isoView.grmScene = null; }
 }
 // every place a Life script names an actor by number (Track scripts never do)
@@ -217,6 +217,7 @@ renderer.domElement.addEventListener('pointerup', () => { if (sceneEdit.drag && 
 // the panel
 function updateActorPanel() {
   const panel = opt('actorPanel'), show = actorToolActive() && !!state.scenes; panel.hidden = !show;
+  if (show) updateSceneHead();
   const n = sceneEdit.changed.size, sv = opt('sceneSave'); sv.disabled = !n; sv.textContent = n ? `Save SCENE.HQR · ${n} scene${n > 1 ? 's' : ''} touched` : 'Save SCENE.HQR';
   if (!show) return;
   actorListSync();

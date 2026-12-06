@@ -89,6 +89,7 @@ js/voices.js
 js/savegame.js
 js/screens.js
 js/holo-plan.js
+js/scene-head.js
 js/twinsen-in-scene.js
 js/emitters.js
 js/land-brush.js

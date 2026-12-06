@@ -319,7 +319,7 @@ function playSceneOf(x, z) {
   return (isle.sceneChoice && all.find(q => String(q.num) === String(isle.sceneChoice))) || all[0] || null;
 }
 function sceneHead(sc) {
-  try { const d = hqrEntryData(state.sceneHqr[sc.num + 1]); return new DataView(d.buffer, d.byteOffset, d.byteLength); } catch { return null; }
+  try { return sceneHeadView(sc); } catch { return null; }
 }
 function ambienceStop() { const a = play.amb; play.amb = null; if (a) for (const h of a.loops) sfxStop(h); }
 function ambienceStart(sc) {
