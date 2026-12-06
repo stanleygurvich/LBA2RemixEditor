@@ -18,6 +18,8 @@ async function openFiles(files, ordered) {
     } catch (err) { status(`${f.name}: ${err.message}`, true); }
   }
   state.batch = false;
+  if (state.entriesPending) { state.entriesPending = false; renderEntries(); }
+  if (!state.pendingIsle && state.bkg && state.mode !== 'room' && state.mode !== 'isle') { const used = [...state.bkg.scenesOf.keys()].sort((a, b) => a - b); showRoom(used.length ? used[0] : 0); }   // (rooms without an island: the first one)
   if (state.pendingIsle) selectIsland(state.pendingIsle);
 }
 
@@ -76,7 +78,7 @@ function addArchive(name, buf) {
     state.bkgName = name;
     renderFileList(); renderEntries();
     const used = [...state.bkg.scenesOf.keys()].sort((a, b) => a - b);
-    showRoom(used.length ? used[0] : 0);
+    if (!state.batch) showRoom(used.length ? used[0] : 0);   // (opened with the game folder: Citadel comes up at the end)
     return;
   }
   let entries;
@@ -222,6 +224,7 @@ function bodyActorTypes(idx) {
   return state.bodyTypes.m.get(idx) || [];
 }
 function renderEntries() {
+  if (state.batch) { state.entriesPending = true; return; }   // (opening a batch of files: once, at the end)
   const C = sideCounts(), cat = sideCat(C), q = document.getElementById('filter').value.trim(), ql = q.toLowerCase();
   const multi = state.archives.length > 1;
   document.querySelectorAll('#sideCats button').forEach(b => { const c = b.dataset.c; b.classList.toggle('on', c === cat); b.disabled = !C[c]; b.title = b.title.replace(/ · \d+$/, '') + (C[c] ? ` · ${C[c]}` : ''); });

@@ -3046,10 +3046,9 @@ function clearModel() {
 // a sphere as a ball lit like the model's faces: its colour's own shading ramp, brightest at the colour itself in full
 // light; the radius is in the geometry (a scaled mesh would shrink its normals for the game's own light)
 function litSphereGeo(r, c, t) {
-  const sg = new THREE.SphereGeometry(1, 18, 14).toNonIndexed(), sp = sg.attributes.position.array, N = sp.length / 3, top = Math.max(c & 15, t || 0, 2) / 15 * 16384;
+  const sp = litSphereGeo.unit || (litSphereGeo.unit = new THREE.SphereGeometry(1, 18, 14).toNonIndexed().attributes.position.array), N = sp.length / 3, top = Math.max(c & 15, t || 0, 2) / 15 * 16384;
   const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3);
   for (let i = 0; i < N * 3; i++) { pos[i] = sp[i] * r; nor[i] = sp[i] * top; }
-  sg.dispose();
   const g = new THREE.BufferGeometry(), z = k => new THREE.Float32BufferAttribute(new Float32Array(N * k), k);
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('aUV', z(2)); g.setAttribute('aTex', z(3));
@@ -3487,7 +3486,8 @@ renderer.setAnimationLoop(now => {
   profFrameStart(now); stillFrame();
   profT('frame logic', () => { wasdFrame(now); if (typeof ui3Frame === 'function') ui3Frame(now); tickTexAnim(now); tickAnim(now); controls.update(); keepOrbitAhead(); atmoFrame(); isleLampFrame(); lightIconFrame(); rainFrame(); if (typeof grassFrame === 'function') grassFrame(now); contactFrame(); isleGizmoFrame(); });
   if (typeof isleNearFrame === 'function') isleNearFrame();   // (the near plane by the camera's height)
-  if (still.n > 240 && (still.frame & 1) && !(prof && prof.on)) { profFrameEnd(); return; }   // still for 4 s: the picture every other frame (any move: every frame again)
+  if (still.n > 240 && still.frame % 3 && !(prof && prof.on)) { profFrameEnd(); return; }   // still for 4 s: the picture every third frame (any move: every frame again)
+  if (warm.busy && performance.now() - warm.t0 < 10000) { profFrameEnd(); return; }   // (its shaders are still being built)
   profT('sun shadow map', () => { if (typeof lightCfg !== 'undefined' && enhU.uEnh.value && shadowDue()) { renderShadowMap(); still.sun.copy(enhU.uSunW.value); } });
   profT('puddle mirror', () => { if (typeof renderPuddleReflection === 'function') renderPuddleReflection(); });
   const hid = photo.on ? photoOverlays() : null;
@@ -4698,9 +4698,19 @@ function describePick(hit) {
     ['Diagonal', (w >>> 16) & 1 ? 'Sens 1' : 'Sens 0']];
 }
 
+// the shaders an island needs, built in the background (KHR_parallel_shader_compile): the page stays free meanwhile, and the
+// view is drawn once they are ready (at most 10 s later, whatever happens)
+const warm = { busy: false, t0: 0 };
+function warmShaders() {
+  if (warm.busy || typeof renderer.compileAsync !== 'function') return;
+  warm.busy = true; warm.t0 = performance.now();
+  const done = () => { warm.busy = false; };
+  try { renderer.compileAsync(scene, camera).then(done, done); } catch { done(); }
+  setTimeout(done, 10000);
+}
 function selectIsland(name) {
   const isle = state.isles.get(name); if (!isle || !isle.ile) return;
-  try { showIsland(isle); } catch (err) { status(`${name}: ${err.message}`, true); }
+  try { showIsland(isle); warmShaders(); } catch (err) { status(`${name}: ${err.message}`, true); }
   if (typeof renderEntries === 'function') renderEntries();
 }
 
@@ -15530,7 +15540,7 @@ function renderKitLib() {
   const row = k => {
     const n = placed.filter(p => p.kit === k.id).length, on = kitEdit.sel && kitEdit.sel.kit === k.id;
     const own = k.parts.length === 1 && k.parts[0].own, pic = own ? (kitStore.tray || []).find(t => t.own === own) : null;
-    return `<div class="kit-row${on ? ' on' : ''}${kitEdit.placing === k.id ? ' placing' : ''}" data-id="${k.id}">${pic ? `<img class="kit-pic" src="${trayThumb(pic)}" alt="">` : '<span class="kit-pic">&#10070;</span>'}<span class="kit-name" title="${esc(k.name)}">${esc(k.name)}</span>`
+    return `<div class="kit-row${on ? ' on' : ''}${kitEdit.placing === k.id ? ' placing' : ''}" data-id="${k.id}">${pic ? `<img class="kit-pic" src="${trayThumb(pic)}" data-thumb="${esc(pic.own)}" alt="">` : '<span class="kit-pic">&#10070;</span>'}<span class="kit-name" title="${esc(k.name)}">${esc(k.name)}</span>`
       + `<span class="ly-n">${k.parts.length} part${k.parts.length === 1 ? '' : 's'}${n ? ` · ${n} here` : ''}</span>`
       + (k.isle === isle.name ? `<button data-act="place" title="Put one on the island (click where)">Place</button>` : '')
       + `<button data-act="del" title="Delete this kit (and take it off every island)">×</button></div>`;
@@ -20907,8 +20917,29 @@ function copyToTray(bytes, sel, name, isleName, pose) {
   return t;
 }
 const trayThumbs = new Map();
+// a part's picture now if it is made, else a blank one, and it is made soon: one at a time, when its picture is on screen
+// (the tray, the build menu, the kits list), so a load or a hidden tray never waits for them
+const TRAY_BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const trayQ = { want: new Map(), t: 0 };
 function trayThumb(t) {
   if (!state.isleShown || state.mode !== 'isle') return '';
+  const u = trayThumbs.get(t.own); if (u !== undefined) return u;
+  trayQ.want.set(t.own, t); trayQPump(30); return TRAY_BLANK;
+}
+function trayQPump(ms) { if (!trayQ.t && trayQ.want.size) trayQ.t = setTimeout(trayQStep, ms); }
+function trayQStep() {
+  trayQ.t = 0; if (!state.isleShown || state.mode !== 'isle') { trayQPump(800); return; }
+  const imgs = [...document.querySelectorAll('img[data-thumb]')];
+  let made = false, waiting = false;
+  for (const [own, t] of trayQ.want) {
+    const mine = imgs.filter(i => i.dataset.thumb === own);
+    if (!mine.length) { trayQ.want.delete(own); continue; }   // nothing shows it any more
+    if (!mine.some(i => i.offsetParent !== null)) { waiting = true; continue; }   // on no open panel: later
+    trayQ.want.delete(own); const url = trayThumbMake(t); for (const i of mine) i.src = url || TRAY_BLANK; made = true; break;
+  }
+  if (trayQ.want.size) trayQPump(made ? 16 : waiting ? 700 : 30);
+}
+function trayThumbMake(t) {
   if (trayThumbs.has(t.own)) return trayThumbs.get(t.own);
   let url = '';
   try {
@@ -20942,7 +20973,7 @@ function renderTray() {
   const el = opt('trayGrid'); if (!el) return;
   const T = kitStore.tray; opt('trayCount').textContent = T.length ? `${T.length}` : '';
   el.innerHTML = T.map(t => `<div class="tr-cell${kitEdit.placingPart === t.id ? ' on' : ''}" data-id="${t.id}" title="${esc(t.name)} · ${t.faces} face${t.faces === 1 ? '' : 's'}${t.lines ? ` · ${t.lines} line${t.lines === 1 ? '' : 's'}` : ''} · from ${esc(t.isle)}${state.isleShown && t.isle !== state.isleShown.name && t.textured ? ` (its textures are copied into ${esc(state.isleShown.name)}'s page when you place it)` : ''}. Click, then click where it goes.">`
-    + `<img src="${trayThumb(t)}" alt=""><span class="tr-n">${esc(t.name)}</span><span class="tr-x" data-del="${t.id}" title="Take it out of the tray">×</span></div>`).join('')
+    + `<img src="${trayThumb(t)}" data-thumb="${esc(t.own)}" alt=""><span class="tr-n">${esc(t.name)}</span><span class="tr-x" data-del="${t.id}" title="Take it out of the tray">×</span></div>`).join('')
     || '<div class="muted" style="font-size:11px; padding:2px 0">Empty. Edit any model (right-click → Edit the model), pick pieces, then "Copy to builder".</div>';
 }
 opt('trayGrid').addEventListener('click', e => {
@@ -21444,7 +21475,7 @@ window.addEventListener('keydown', e => {
 /* --- Contact shadows on islands: the characters nearest the view, their feet and their size, for the ground shader --- */
 /* --- Sky light and contact: the island's heights (for the objects' contact gradient) and a blurred picture of its
    objects from above (for the ground around them), made when the island shows and again when objects or ground change --- */
-function scheduleGroundShade() { clearTimeout(isleShade.timer); isleShade.timer = setTimeout(bakeGroundShade, 250); }
+function scheduleGroundShade() { clearTimeout(isleShade.timer); isleShade.timer = setTimeout(() => { if (state.loading) scheduleGroundShade(); else bakeGroundShade(); }, 250); }   // (once the game is open)
 function groundShadeReach() { return 300 + 2200 * artCfg.gaoR; }
 function shadeMats() {
   if (isleShade.mats) return isleShade.mats;
@@ -21909,6 +21940,8 @@ async function openFiles(files, ordered) {
     } catch (err) { status(`${f.name}: ${err.message}`, true); }
   }
   state.batch = false;
+  if (state.entriesPending) { state.entriesPending = false; renderEntries(); }
+  if (!state.pendingIsle && state.bkg && state.mode !== 'room' && state.mode !== 'isle') { const used = [...state.bkg.scenesOf.keys()].sort((a, b) => a - b); showRoom(used.length ? used[0] : 0); }   // (rooms without an island: the first one)
   if (state.pendingIsle) selectIsland(state.pendingIsle);
 }
 
@@ -21967,7 +22000,7 @@ function addArchive(name, buf) {
     state.bkgName = name;
     renderFileList(); renderEntries();
     const used = [...state.bkg.scenesOf.keys()].sort((a, b) => a - b);
-    showRoom(used.length ? used[0] : 0);
+    if (!state.batch) showRoom(used.length ? used[0] : 0);   // (opened with the game folder: Citadel comes up at the end)
     return;
   }
   let entries;
@@ -22113,6 +22146,7 @@ function bodyActorTypes(idx) {
   return state.bodyTypes.m.get(idx) || [];
 }
 function renderEntries() {
+  if (state.batch) { state.entriesPending = true; return; }   // (opening a batch of files: once, at the end)
   const C = sideCounts(), cat = sideCat(C), q = document.getElementById('filter').value.trim(), ql = q.toLowerCase();
   const multi = state.archives.length > 1;
   document.querySelectorAll('#sideCats button').forEach(b => { const c = b.dataset.c; b.classList.toggle('on', c === cat); b.disabled = !C[c]; b.title = b.title.replace(/ · \d+$/, '') + (C[c] ? ` · ${C[c]}` : ''); });
@@ -22326,24 +22360,26 @@ async function journalOffer() {
   if (diskBoot.on && !diskBoot.test && diskProj.writer !== false) for (const x of all) if (x.id !== journal.id) { try { await journalOp('readwrite', st => st.delete(x.id)); } catch { } }   // done with: the project and this page's entry hold it all now
   try { diskProj.pending = false; } catch { }
 }
+const nextTask = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 async function journalRestore(snap) {
-  const back = state.isleShown ? state.isleShown.name : null, backMode = state.mode, wait = ms => new Promise(r => setTimeout(r, ms));
+  const back = state.isleShown ? state.isleShown.name : null, backMode = state.mode;
+  const until = async (ok, ms) => { const t0 = performance.now(); while (!ok() && performance.now() - t0 < ms) await nextTask(); };
   for (const r of snap.texts || []) {   // dialogue
     const [l, f] = r.key.split('/').map(Number), tf = state.text ? textFile(l, f) : null; if (!tf) continue;
     tf.order = r.order.slice(); tf.texts = r.texts.map(t => ({ flag: t.flag, str: t.str })); dialEdit.changed.add(r.key); if (state.textCache) state.textCache.delete(r.key);
   }
   for (const b of snap.bodies) {
     const i = state.list.findIndex(it => it.isBody && it.archive && it.archive.name === b.arch && it.entry.index === b.index);
-    if (i >= 0) { select(i); await wait(200); commitModel('as you had it (from the project)', jUn64(b.data)); }
+    if (i >= 0) { select(i); await nextTask(); commitModel('as you had it (from the project)', jUn64(b.data)); }
   }
   for (const r of snap.rooms) { state.roomEdits.set(r.n, jUn64(r.data)); state.unsaved = true; }
   for (const a of snap.anims || []) { try { animSet(a.index, jUn64(a.data)); } catch (e) { console.warn('animation from the journal', a.index, e); } }
   for (const r of snap.scenes || []) { if (!state.scenes) break; try { const sc = parseScene(jUn64(r.data), r.n); if (sc) { state.scenes[r.n] = sc; sceneEdit.changed.add(r.n); sceneEdit.unsaved = true; } } catch (e) { console.warn('scene from the journal', r.n, e); } }
   for (const data of snap.isles) {
     if (!state.isles.has(data.isle)) continue;
-    if (!state.isleShown || state.isleShown.name !== data.isle) { selectIsland(data.isle); await wait(1200); }
-    let isle = state.isleShown;
-    for (let k = 0; k < 60 && data.models.length && !(isle && isle.obl && isle.obl.length); k++) { await wait(250); isle = state.isleShown; }   // its .OBL (models) may still be loading
+    if (!state.isleShown || state.isleShown.name !== data.isle) { selectIsland(data.isle); await nextTask(); }
+    await until(() => state.isleShown && state.isleShown.name === data.isle && (!data.models.length || (state.isleShown.obl && state.isleShown.obl.length)), 15000);   // its .OBL (models) may still be loading
+    const isle = state.isleShown;
     const h = isleHist(isle);
     for (const m of data.models) { if (!isle.obl || !isle.obl[m.n]) { (isle.heldModels = isle.heldModels || new Map()).set(m.n, m.data); console.warn(`model ${m.n} of ${data.isle}: kept for later (its models aren't loaded)`); continue; } const before = hqrEntryData(isle.obl[m.n]).slice(); h.redo.push({ label: `model ${m.n} as you had it (from the project)`, model: { n: m.n, before, after: jUn64(m.data) } }); isleUndo(true); }
     const oblAdds = data.added.sort((a, b) => a.n - b.n).map(a => { const d = jUn64(a.data); return { n: a.n, entry: { index: a.n, added: true, data: d, size: d.length, method: 2 } }; });
@@ -22491,6 +22527,10 @@ setInterval(async () => {
   updateProjectMenu();
 })();
 async function openGameFolder(files) {
+  state.loading = true;
+  try { await openGameFolderNow(files); } finally { state.loading = false; if (state.isleShown) warmShaders(); }
+}
+async function openGameFolderNow(files) {
   const top = [...files].filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);   // the folder itself, not VOX, Music, VIDEO
   const music = [...files].filter(f => /(^|\/)music\/[^/]+\.ogg$/i.test(f.webkitRelativePath || f.name));   // played in Play, read only then
   if (music.length) state.music = new Map(music.map(f => [f.name.toUpperCase(), f]));
@@ -23709,6 +23749,7 @@ function lagoonBuild(isle) {
   const water = new THREE.Mesh(wg, lagTopMat); water.renderOrder = 18; water.frustumCulled = false; group.add(water);
   lagDiffU.value = C.diff ?? 0; seaU.uLagoonD.value = C.depth; seaU.uLagoonVis.value = C.vis ?? 1100; seaU.uLagoonRim.value = C.rim ?? 0.3; seaU.uLagoonSurf.value = C.surf ?? 0.5; { const hx = C.col || '#4ddbcc'; seaU.uLagoonCol.value.set(...[1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255)); } seaU.uLagoonTint.value = C.tint ?? 0.75; seaU.uLagoonGlow.value = C.glow ?? 0;
   lagoon.group = group; lagoon.C = C; (typeof islandRoot !== 'undefined' ? islandRoot : scene).add(group);
+  if (typeof warmShaders === 'function') warmShaders();
 }
 // the paint onto the sea map (its second channel): every so often while painting
 // the floor again over these sections (the ground there changed): its heights and colours, in place
@@ -23732,7 +23773,7 @@ function lagUpload() {
   let M = lagoon.mask; const t = seaU.uSeaMap.value; if (!M || !t || !t.image) return;
   if (t.image.width !== M.W || t.image.height !== M.H) {   // the island's sections reach further now (or less far): the paint moved onto the sea map's grid, kept
     const g = seaU.uSeaGrid.value, grew = g.x <= M.x0 && g.y <= M.z0 && g.x + t.image.width * M.st >= M.x0 + M.W * M.st && g.y + t.image.height * M.st >= M.z0 + M.H * M.st;
-    M = lagoon.mask = lagRegrid(M, t.image.width, t.image.height, g.x, g.y); if (grew) lagMaskSave(M); lagoon.ver++;   // (kept only when it holds all it had: a smaller map for a moment loses nothing)
+    M = lagoon.mask = lagRegrid(M, t.image.width, t.image.height, g.x, g.y); if (grew) lagMaskSave(M);   // (kept only when it holds all it had: a smaller map for a moment loses nothing; the same lagoon, so not built again)
   }
   const d = t.image.data; for (let i = 0; i < M.m.length; i++) d[i * 4 + 1] = M.m[i]; t.needsUpdate = true;
   let any = false; for (let i = 0; i < M.m.length && !any; i += 7) if (M.m[i] > 0.01) any = true; seaU.uLagoonOn.value = any && lagoon.C && lagoon.C.on ? 1 : seaU.uLagoonOn.value;
@@ -23745,7 +23786,8 @@ function lagoonFrame(now) {
   if (lagoon.bedDirty && lagoon.bedDirty.size && now - (lagoon.bedDirtyAt || 0) > 250) { const ss = lagoon.bedDirty; lagoon.bedDirty = new Set(); lagoonBedRefresh(ss); }   // (the floor follows the ground: over what changed)
   const sig = isle ? isle.name + JSON.stringify(C || null) + ':' + lagoon.ver + ':' + (seaU.uSeaMap.value.image ? seaU.uSeaMap.value.image.width : 0) : '';
   if (lagoon.group && !lagoon.group.parent) lagoon.sig = '';   // (the island was built again: its root emptied)
-  if (sig !== lagoon.sig && !lagBrush.down) { lagoon.sig = sig; if (isle) lagoonBuild(isle); else lagoonClear(); lagoonUi(); }
+  const seaStale = isle && isle.parsed && seaMap.key !== `${isle.name}:${isle.parsed.__sk}:${isleShade.terrainVer || 0}`;   // (the sea map is made later this frame: built on it once it is)
+  if (sig !== lagoon.sig && !lagBrush.down && !state.loading && !seaStale) { lagoon.sig = sig; if (isle) lagoonBuild(isle); else lagoonClear(); lagoonUi(); }   // (not while the game is being opened: once, after)
   lagBrushRing();
   if (!lagoon.group) return;
   lagoon.group.visible = !isleLayers.sea || isleLayers.sea.visible;
@@ -24172,9 +24214,9 @@ function bbItems(c) {
   }
   if (c === 'kits') return kitStore.kits.filter(k => k.isle === isle.name).map(k => {
     const own = k.parts.length === 1 && k.parts[0].own, t = own ? (kitStore.tray || []).find(x => x.own === own) : null;
-    return { c, id: k.id, name: k.name, sub: `${k.parts.length} part${k.parts.length === 1 ? '' : 's'}`, pic: t ? `<img src="${trayThumb(t)}" alt="">` : '<span class="bb-ic">❖</span>', del: true };
+    return { c, id: k.id, name: k.name, sub: `${k.parts.length} part${k.parts.length === 1 ? '' : 's'}`, pic: t ? `<img src="${trayThumb(t)}" data-thumb="${esc(t.own)}" alt="">` : '<span class="bb-ic">❖</span>', del: true };
   });
-  if (c === 'parts') return (kitStore.tray || []).map(t => ({ c, id: t.id, name: t.name, sub: `${t.faces} faces`, pic: `<img src="${trayThumb(t)}" alt="">`, del: true }));
+  if (c === 'parts') return (kitStore.tray || []).map(t => ({ c, id: t.id, name: t.name, sub: `${t.faces} faces`, pic: `<img src="${trayThumb(t)}" data-thumb="${esc(t.own)}" alt="">`, del: true }));
   if (c === 'lights') return BB_LIGHTS.map(([m, n, ic, tip]) => ({ c, id: m, name: n, sub: '', tip, pic: `<span class="bb-ic">${ic}</span>` }));
   if (c === 'effects') return Object.entries(EMITTER_KINDS).map(([k, K]) => ({ c, id: k, name: K.name, sub: 'emitter', pic: `<span class="bb-ic">${K.icon}</span>` }));
   return [];

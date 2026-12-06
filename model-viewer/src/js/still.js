@@ -29,7 +29,8 @@ renderer.setAnimationLoop(now => {
   profFrameStart(now); stillFrame();
   profT('frame logic', () => { wasdFrame(now); if (typeof ui3Frame === 'function') ui3Frame(now); tickTexAnim(now); tickAnim(now); controls.update(); keepOrbitAhead(); atmoFrame(); isleLampFrame(); lightIconFrame(); rainFrame(); if (typeof grassFrame === 'function') grassFrame(now); contactFrame(); isleGizmoFrame(); });
   if (typeof isleNearFrame === 'function') isleNearFrame();   // (the near plane by the camera's height)
-  if (still.n > 240 && (still.frame & 1) && !(prof && prof.on)) { profFrameEnd(); return; }   // still for 4 s: the picture every other frame (any move: every frame again)
+  if (still.n > 240 && still.frame % 3 && !(prof && prof.on)) { profFrameEnd(); return; }   // still for 4 s: the picture every third frame (any move: every frame again)
+  if (warm.busy && performance.now() - warm.t0 < 10000) { profFrameEnd(); return; }   // (its shaders are still being built)
   profT('sun shadow map', () => { if (typeof lightCfg !== 'undefined' && enhU.uEnh.value && shadowDue()) { renderShadowMap(); still.sun.copy(enhU.uSunW.value); } });
   profT('puddle mirror', () => { if (typeof renderPuddleReflection === 'function') renderPuddleReflection(); });
   const hid = photo.on ? photoOverlays() : null;

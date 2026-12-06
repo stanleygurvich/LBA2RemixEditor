@@ -125,6 +125,10 @@ setInterval(async () => {
   updateProjectMenu();
 })();
 async function openGameFolder(files) {
+  state.loading = true;
+  try { await openGameFolderNow(files); } finally { state.loading = false; if (state.isleShown) warmShaders(); }
+}
+async function openGameFolderNow(files) {
   const top = [...files].filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);   // the folder itself, not VOX, Music, VIDEO
   const music = [...files].filter(f => /(^|\/)music\/[^/]+\.ogg$/i.test(f.webkitRelativePath || f.name));   // played in Play, read only then
   if (music.length) state.music = new Map(music.map(f => [f.name.toUpperCase(), f]));

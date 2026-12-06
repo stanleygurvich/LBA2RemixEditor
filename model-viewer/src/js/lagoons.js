@@ -290,6 +290,7 @@ function lagoonBuild(isle) {
   const water = new THREE.Mesh(wg, lagTopMat); water.renderOrder = 18; water.frustumCulled = false; group.add(water);
   lagDiffU.value = C.diff ?? 0; seaU.uLagoonD.value = C.depth; seaU.uLagoonVis.value = C.vis ?? 1100; seaU.uLagoonRim.value = C.rim ?? 0.3; seaU.uLagoonSurf.value = C.surf ?? 0.5; { const hx = C.col || '#4ddbcc'; seaU.uLagoonCol.value.set(...[1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255)); } seaU.uLagoonTint.value = C.tint ?? 0.75; seaU.uLagoonGlow.value = C.glow ?? 0;
   lagoon.group = group; lagoon.C = C; (typeof islandRoot !== 'undefined' ? islandRoot : scene).add(group);
+  if (typeof warmShaders === 'function') warmShaders();
 }
 // the paint onto the sea map (its second channel): every so often while painting
 // the floor again over these sections (the ground there changed): its heights and colours, in place
@@ -313,7 +314,7 @@ function lagUpload() {
   let M = lagoon.mask; const t = seaU.uSeaMap.value; if (!M || !t || !t.image) return;
   if (t.image.width !== M.W || t.image.height !== M.H) {   // the island's sections reach further now (or less far): the paint moved onto the sea map's grid, kept
     const g = seaU.uSeaGrid.value, grew = g.x <= M.x0 && g.y <= M.z0 && g.x + t.image.width * M.st >= M.x0 + M.W * M.st && g.y + t.image.height * M.st >= M.z0 + M.H * M.st;
-    M = lagoon.mask = lagRegrid(M, t.image.width, t.image.height, g.x, g.y); if (grew) lagMaskSave(M); lagoon.ver++;   // (kept only when it holds all it had: a smaller map for a moment loses nothing)
+    M = lagoon.mask = lagRegrid(M, t.image.width, t.image.height, g.x, g.y); if (grew) lagMaskSave(M);   // (kept only when it holds all it had: a smaller map for a moment loses nothing; the same lagoon, so not built again)
   }
   const d = t.image.data; for (let i = 0; i < M.m.length; i++) d[i * 4 + 1] = M.m[i]; t.needsUpdate = true;
   let any = false; for (let i = 0; i < M.m.length && !any; i += 7) if (M.m[i] > 0.01) any = true; seaU.uLagoonOn.value = any && lagoon.C && lagoon.C.on ? 1 : seaU.uLagoonOn.value;
@@ -326,7 +327,8 @@ function lagoonFrame(now) {
   if (lagoon.bedDirty && lagoon.bedDirty.size && now - (lagoon.bedDirtyAt || 0) > 250) { const ss = lagoon.bedDirty; lagoon.bedDirty = new Set(); lagoonBedRefresh(ss); }   // (the floor follows the ground: over what changed)
   const sig = isle ? isle.name + JSON.stringify(C || null) + ':' + lagoon.ver + ':' + (seaU.uSeaMap.value.image ? seaU.uSeaMap.value.image.width : 0) : '';
   if (lagoon.group && !lagoon.group.parent) lagoon.sig = '';   // (the island was built again: its root emptied)
-  if (sig !== lagoon.sig && !lagBrush.down) { lagoon.sig = sig; if (isle) lagoonBuild(isle); else lagoonClear(); lagoonUi(); }
+  const seaStale = isle && isle.parsed && seaMap.key !== `${isle.name}:${isle.parsed.__sk}:${isleShade.terrainVer || 0}`;   // (the sea map is made later this frame: built on it once it is)
+  if (sig !== lagoon.sig && !lagBrush.down && !state.loading && !seaStale) { lagoon.sig = sig; if (isle) lagoonBuild(isle); else lagoonClear(); lagoonUi(); }   // (not while the game is being opened: once, after)
   lagBrushRing();
   if (!lagoon.group) return;
   lagoon.group.visible = !isleLayers.sea || isleLayers.sea.visible;

@@ -1,7 +1,7 @@
 /* --- Contact shadows on islands: the characters nearest the view, their feet and their size, for the ground shader --- */
 /* --- Sky light and contact: the island's heights (for the objects' contact gradient) and a blurred picture of its
    objects from above (for the ground around them), made when the island shows and again when objects or ground change --- */
-function scheduleGroundShade() { clearTimeout(isleShade.timer); isleShade.timer = setTimeout(bakeGroundShade, 250); }
+function scheduleGroundShade() { clearTimeout(isleShade.timer); isleShade.timer = setTimeout(() => { if (state.loading) scheduleGroundShade(); else bakeGroundShade(); }, 250); }   // (once the game is open)
 function groundShadeReach() { return 300 + 2200 * artCfg.gaoR; }
 function shadeMats() {
   if (isleShade.mats) return isleShade.mats;

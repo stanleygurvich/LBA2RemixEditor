@@ -580,10 +580,9 @@ function clearModel() {
 // a sphere as a ball lit like the model's faces: its colour's own shading ramp, brightest at the colour itself in full
 // light; the radius is in the geometry (a scaled mesh would shrink its normals for the game's own light)
 function litSphereGeo(r, c, t) {
-  const sg = new THREE.SphereGeometry(1, 18, 14).toNonIndexed(), sp = sg.attributes.position.array, N = sp.length / 3, top = Math.max(c & 15, t || 0, 2) / 15 * 16384;
+  const sp = litSphereGeo.unit || (litSphereGeo.unit = new THREE.SphereGeometry(1, 18, 14).toNonIndexed().attributes.position.array), N = sp.length / 3, top = Math.max(c & 15, t || 0, 2) / 15 * 16384;
   const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3);
   for (let i = 0; i < N * 3; i++) { pos[i] = sp[i] * r; nor[i] = sp[i] * top; }
-  sg.dispose();
   const g = new THREE.BufferGeometry(), z = k => new THREE.Float32BufferAttribute(new Float32Array(N * k), k);
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('aUV', z(2)); g.setAttribute('aTex', z(3));

@@ -239,8 +239,29 @@ function copyToTray(bytes, sel, name, isleName, pose) {
   return t;
 }
 const trayThumbs = new Map();
+// a part's picture now if it is made, else a blank one, and it is made soon: one at a time, when its picture is on screen
+// (the tray, the build menu, the kits list), so a load or a hidden tray never waits for them
+const TRAY_BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const trayQ = { want: new Map(), t: 0 };
 function trayThumb(t) {
   if (!state.isleShown || state.mode !== 'isle') return '';
+  const u = trayThumbs.get(t.own); if (u !== undefined) return u;
+  trayQ.want.set(t.own, t); trayQPump(30); return TRAY_BLANK;
+}
+function trayQPump(ms) { if (!trayQ.t && trayQ.want.size) trayQ.t = setTimeout(trayQStep, ms); }
+function trayQStep() {
+  trayQ.t = 0; if (!state.isleShown || state.mode !== 'isle') { trayQPump(800); return; }
+  const imgs = [...document.querySelectorAll('img[data-thumb]')];
+  let made = false, waiting = false;
+  for (const [own, t] of trayQ.want) {
+    const mine = imgs.filter(i => i.dataset.thumb === own);
+    if (!mine.length) { trayQ.want.delete(own); continue; }   // nothing shows it any more
+    if (!mine.some(i => i.offsetParent !== null)) { waiting = true; continue; }   // on no open panel: later
+    trayQ.want.delete(own); const url = trayThumbMake(t); for (const i of mine) i.src = url || TRAY_BLANK; made = true; break;
+  }
+  if (trayQ.want.size) trayQPump(made ? 16 : waiting ? 700 : 30);
+}
+function trayThumbMake(t) {
   if (trayThumbs.has(t.own)) return trayThumbs.get(t.own);
   let url = '';
   try {
@@ -274,7 +295,7 @@ function renderTray() {
   const el = opt('trayGrid'); if (!el) return;
   const T = kitStore.tray; opt('trayCount').textContent = T.length ? `${T.length}` : '';
   el.innerHTML = T.map(t => `<div class="tr-cell${kitEdit.placingPart === t.id ? ' on' : ''}" data-id="${t.id}" title="${esc(t.name)} · ${t.faces} face${t.faces === 1 ? '' : 's'}${t.lines ? ` · ${t.lines} line${t.lines === 1 ? '' : 's'}` : ''} · from ${esc(t.isle)}${state.isleShown && t.isle !== state.isleShown.name && t.textured ? ` (its textures are copied into ${esc(state.isleShown.name)}'s page when you place it)` : ''}. Click, then click where it goes.">`
-    + `<img src="${trayThumb(t)}" alt=""><span class="tr-n">${esc(t.name)}</span><span class="tr-x" data-del="${t.id}" title="Take it out of the tray">×</span></div>`).join('')
+    + `<img src="${trayThumb(t)}" data-thumb="${esc(t.own)}" alt=""><span class="tr-n">${esc(t.name)}</span><span class="tr-x" data-del="${t.id}" title="Take it out of the tray">×</span></div>`).join('')
     || '<div class="muted" style="font-size:11px; padding:2px 0">Empty. Edit any model (right-click → Edit the model), pick pieces, then "Copy to builder".</div>';
 }
 opt('trayGrid').addEventListener('click', e => {

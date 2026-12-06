@@ -74,24 +74,26 @@ async function journalOffer() {
   if (diskBoot.on && !diskBoot.test && diskProj.writer !== false) for (const x of all) if (x.id !== journal.id) { try { await journalOp('readwrite', st => st.delete(x.id)); } catch { } }   // done with: the project and this page's entry hold it all now
   try { diskProj.pending = false; } catch { }
 }
+const nextTask = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 async function journalRestore(snap) {
-  const back = state.isleShown ? state.isleShown.name : null, backMode = state.mode, wait = ms => new Promise(r => setTimeout(r, ms));
+  const back = state.isleShown ? state.isleShown.name : null, backMode = state.mode;
+  const until = async (ok, ms) => { const t0 = performance.now(); while (!ok() && performance.now() - t0 < ms) await nextTask(); };
   for (const r of snap.texts || []) {   // dialogue
     const [l, f] = r.key.split('/').map(Number), tf = state.text ? textFile(l, f) : null; if (!tf) continue;
     tf.order = r.order.slice(); tf.texts = r.texts.map(t => ({ flag: t.flag, str: t.str })); dialEdit.changed.add(r.key); if (state.textCache) state.textCache.delete(r.key);
   }
   for (const b of snap.bodies) {
     const i = state.list.findIndex(it => it.isBody && it.archive && it.archive.name === b.arch && it.entry.index === b.index);
-    if (i >= 0) { select(i); await wait(200); commitModel('as you had it (from the project)', jUn64(b.data)); }
+    if (i >= 0) { select(i); await nextTask(); commitModel('as you had it (from the project)', jUn64(b.data)); }
   }
   for (const r of snap.rooms) { state.roomEdits.set(r.n, jUn64(r.data)); state.unsaved = true; }
   for (const a of snap.anims || []) { try { animSet(a.index, jUn64(a.data)); } catch (e) { console.warn('animation from the journal', a.index, e); } }
   for (const r of snap.scenes || []) { if (!state.scenes) break; try { const sc = parseScene(jUn64(r.data), r.n); if (sc) { state.scenes[r.n] = sc; sceneEdit.changed.add(r.n); sceneEdit.unsaved = true; } } catch (e) { console.warn('scene from the journal', r.n, e); } }
   for (const data of snap.isles) {
     if (!state.isles.has(data.isle)) continue;
-    if (!state.isleShown || state.isleShown.name !== data.isle) { selectIsland(data.isle); await wait(1200); }
-    let isle = state.isleShown;
-    for (let k = 0; k < 60 && data.models.length && !(isle && isle.obl && isle.obl.length); k++) { await wait(250); isle = state.isleShown; }   // its .OBL (models) may still be loading
+    if (!state.isleShown || state.isleShown.name !== data.isle) { selectIsland(data.isle); await nextTask(); }
+    await until(() => state.isleShown && state.isleShown.name === data.isle && (!data.models.length || (state.isleShown.obl && state.isleShown.obl.length)), 15000);   // its .OBL (models) may still be loading
+    const isle = state.isleShown;
     const h = isleHist(isle);
     for (const m of data.models) { if (!isle.obl || !isle.obl[m.n]) { (isle.heldModels = isle.heldModels || new Map()).set(m.n, m.data); console.warn(`model ${m.n} of ${data.isle}: kept for later (its models aren't loaded)`); continue; } const before = hqrEntryData(isle.obl[m.n]).slice(); h.redo.push({ label: `model ${m.n} as you had it (from the project)`, model: { n: m.n, before, after: jUn64(m.data) } }); isleUndo(true); }
     const oblAdds = data.added.sort((a, b) => a.n - b.n).map(a => { const d = jUn64(a.data); return { n: a.n, entry: { index: a.n, added: true, data: d, size: d.length, method: 2 } }; });

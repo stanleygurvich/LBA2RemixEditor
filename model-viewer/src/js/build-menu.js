@@ -26,9 +26,9 @@ function bbItems(c) {
   }
   if (c === 'kits') return kitStore.kits.filter(k => k.isle === isle.name).map(k => {
     const own = k.parts.length === 1 && k.parts[0].own, t = own ? (kitStore.tray || []).find(x => x.own === own) : null;
-    return { c, id: k.id, name: k.name, sub: `${k.parts.length} part${k.parts.length === 1 ? '' : 's'}`, pic: t ? `<img src="${trayThumb(t)}" alt="">` : '<span class="bb-ic">❖</span>', del: true };
+    return { c, id: k.id, name: k.name, sub: `${k.parts.length} part${k.parts.length === 1 ? '' : 's'}`, pic: t ? `<img src="${trayThumb(t)}" data-thumb="${esc(t.own)}" alt="">` : '<span class="bb-ic">❖</span>', del: true };
   });
-  if (c === 'parts') return (kitStore.tray || []).map(t => ({ c, id: t.id, name: t.name, sub: `${t.faces} faces`, pic: `<img src="${trayThumb(t)}" alt="">`, del: true }));
+  if (c === 'parts') return (kitStore.tray || []).map(t => ({ c, id: t.id, name: t.name, sub: `${t.faces} faces`, pic: `<img src="${trayThumb(t)}" data-thumb="${esc(t.own)}" alt="">`, del: true }));
   if (c === 'lights') return BB_LIGHTS.map(([m, n, ic, tip]) => ({ c, id: m, name: n, sub: '', tip, pic: `<span class="bb-ic">${ic}</span>` }));
   if (c === 'effects') return Object.entries(EMITTER_KINDS).map(([k, K]) => ({ c, id: k, name: K.name, sub: 'emitter', pic: `<span class="bb-ic">${K.icon}</span>` }));
   return [];

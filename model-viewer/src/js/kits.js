@@ -552,7 +552,7 @@ function renderKitLib() {
   const row = k => {
     const n = placed.filter(p => p.kit === k.id).length, on = kitEdit.sel && kitEdit.sel.kit === k.id;
     const own = k.parts.length === 1 && k.parts[0].own, pic = own ? (kitStore.tray || []).find(t => t.own === own) : null;
-    return `<div class="kit-row${on ? ' on' : ''}${kitEdit.placing === k.id ? ' placing' : ''}" data-id="${k.id}">${pic ? `<img class="kit-pic" src="${trayThumb(pic)}" alt="">` : '<span class="kit-pic">&#10070;</span>'}<span class="kit-name" title="${esc(k.name)}">${esc(k.name)}</span>`
+    return `<div class="kit-row${on ? ' on' : ''}${kitEdit.placing === k.id ? ' placing' : ''}" data-id="${k.id}">${pic ? `<img class="kit-pic" src="${trayThumb(pic)}" data-thumb="${esc(pic.own)}" alt="">` : '<span class="kit-pic">&#10070;</span>'}<span class="kit-name" title="${esc(k.name)}">${esc(k.name)}</span>`
       + `<span class="ly-n">${k.parts.length} part${k.parts.length === 1 ? '' : 's'}${n ? ` · ${n} here` : ''}</span>`
       + (k.isle === isle.name ? `<button data-act="place" title="Put one on the island (click where)">Place</button>` : '')
       + `<button data-act="del" title="Delete this kit (and take it off every island)">×</button></div>`;

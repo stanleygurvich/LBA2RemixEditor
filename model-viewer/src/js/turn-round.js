@@ -123,9 +123,19 @@ function describePick(hit) {
     ['Diagonal', (w >>> 16) & 1 ? 'Sens 1' : 'Sens 0']];
 }
 
+// the shaders an island needs, built in the background (KHR_parallel_shader_compile): the page stays free meanwhile, and the
+// view is drawn once they are ready (at most 10 s later, whatever happens)
+const warm = { busy: false, t0: 0 };
+function warmShaders() {
+  if (warm.busy || typeof renderer.compileAsync !== 'function') return;
+  warm.busy = true; warm.t0 = performance.now();
+  const done = () => { warm.busy = false; };
+  try { renderer.compileAsync(scene, camera).then(done, done); } catch { done(); }
+  setTimeout(done, 10000);
+}
 function selectIsland(name) {
   const isle = state.isles.get(name); if (!isle || !isle.ile) return;
-  try { showIsland(isle); } catch (err) { status(`${name}: ${err.message}`, true); }
+  try { showIsland(isle); warmShaders(); } catch (err) { status(`${name}: ${err.message}`, true); }
   if (typeof renderEntries === 'function') renderEntries();
 }
 
