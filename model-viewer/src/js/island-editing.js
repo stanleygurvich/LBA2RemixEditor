@@ -27,8 +27,31 @@ function isleAddSection(isle, cx, cz, like) {
   const sec = { id, cx, cz, info: { ...src.info, nbDecors: 0 }, decors: [], grd: new Uint32Array(8192), txd: new Uint16Array(6), y: new Int16Array(4225), lum: new Uint8Array(4225), added: true };
   sec.lightFit = { ...lightFitOf(P, src) };   // (its light curve: the neighbour's, as it has no baked light to learn from)
   P.sections.push(sec); P.map = P.map.slice(); P.map[cz * 16 + cx] = id; P.byCell = null;
-  isleHist(isle).dirty.add(sec); isle.unsaved = true;
+  isleHist(isle).dirty.add(sec); isle.unsaved = true; (isle.newSecs || (isle.newSecs = [])).push(sec);   // (the next step it is committed with owns it)
   rebuildSectionMesh(sec); return sec;
+}
+// a section taken off the island (undoing the step that made it, or dropping an empty one), and put back
+function secRemove(isle, sec) {
+  const P = isle.parsed, i = P.sections.indexOf(sec); if (i < 0) return;
+  P.sections.splice(i, 1); P.map = P.map.slice(); if ((P.map[sec.cz * 16 + sec.cx] & 127) === sec.id) P.map[sec.cz * 16 + sec.cx] = 0; P.byCell = null;
+  isleHist(isle).dirty.delete(sec); isle.unsaved = true;
+  const m = isleLayers.terrain && isleLayers.terrain.children.find(c => c.userData.section === sec);
+  if (m) { isleLayers.terrain.remove(m); if (m.userData.wire && isleLayers.wire) isleLayers.wire.remove(m.userData.wire); m.geometry.dispose(); }
+  if (typeof seaRebuildSoon === 'function') seaRebuildSoon();
+}
+function secRestore(isle, sec) {
+  const P = isle.parsed; if (P.sections.includes(sec) || sectionAt(P, sec.cx, sec.cz)) return;
+  P.sections.push(sec); P.map = P.map.slice(); P.map[sec.cz * 16 + sec.cx] = sec.id; P.byCell = null;
+  isleHist(isle).dirty.add(sec); isle.unsaved = true; rebuildSectionMesh(sec); if (typeof seaRebuildSoon === 'function') seaRebuildSoon();
+}
+// sections made here that hold nothing (open water, no objects): taken off, as one undo step (they count toward the 127)
+function dropEmptySections(isle = state.isleShown) {
+  if (!isle || !isle.parsed) return 0;
+  const P = isle.parsed, empty = P.sections.filter(s => s.added && !s.decors.length && !s.grd.some(w => w) && s.y.every(v => v <= -12));
+  if (!empty.length) return 0;
+  for (const s of empty) secRemove(isle, s);
+  const h = isleHist(isle); h.undo.push({ label: `dropped ${empty.length} empty section${empty.length > 1 ? 's' : ''}`, list: [], removedSecs: empty }); h.redo.length = 0; markDirty(true); updateIsleUi();
+  return empty.length;
 }
 // the ground's height at a world point, on the same two triangles per square the game draws
 function groundHeight(P, wx, wz) {
@@ -65,7 +88,7 @@ function snapSection(touch, sec, what) {
 }
 function commitIsleEdit(touch, label) {
   if (!touch.size) return;
-  const isle = state.isleShown, h = isleHist(isle), list = [];
+  const isle = state.isleShown, h = isleHist(isle), list = [], kitsMoved = keepOnGround(isle, touch);
   for (const [sec, b] of touch) {
     const a = {}; if (b.decors) a.decors = sec.decors.map(cloneDecor);
     for (const k of ['y', 'grd', 'txd', 'lum']) if (b[k]) a[k] = sec[k].slice();
@@ -74,6 +97,8 @@ function commitIsleEdit(touch, label) {
   const gb = groupsState(isle); groupsSync(isle); const ga = groupsState(isle);   // groups follow their objects (other sections, new numbers)
   const lk0 = lookState(), lkMoved = keysFollow(isle);   // and so do their lights and looks
   const entry = ga !== gb ? { label, list, groups: { before: gb, after: ga } } : { label, list }; if (lkMoved) entry.lk = { before: lk0, after: lookState() };
+  if (isle.newSecs && isle.newSecs.length) { entry.addedSecs = isle.newSecs.filter(s => isle.parsed.sections.includes(s)); isle.newSecs = []; }   // sections this step made
+  if (kitsMoved) entry.kits = kitsMoved;
   h.undo.push(entry); h.redo.length = 0; isle.unsaved = true; markDirty(true);
   updateIsleUi(); status(`${label[0].toUpperCase()}${label.slice(1)}`);
 }
@@ -92,6 +117,8 @@ function isleUndoStep(redo) {   // this island's own newest step
   if (redo) for (const a of adds) if (isle.obl.length === a.n) { isle.obl.push(a.entry); (isle.oblDirty || (isle.oblDirty = new Set())).add(a.n); }
   if (e.model) setOblModel(isle, e.model.n, redo ? e.model.after : e.model.before);   // a model of the .OBL (every copy of it)
   if (e.kits) restoreKitState(redo ? e.kits.after : e.kits.before);   // kits (kept in the editor)
+  if (e.addedSecs) for (const s of e.addedSecs) if (redo) secRestore(isle, s);   // sections the step made: back before their ground is
+  if (e.removedSecs) for (const s of e.removedSecs) if (!redo) secRestore(isle, s);
   if ((e.model || e.kits) && !e.list) { (redo ? h.undo : h.redo).push(e); objEditRefresh(); updateIsleUi(); status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`); return; }
   let objs = false;
   for (const { sec, before, after } of e.list) {
@@ -103,6 +130,8 @@ function isleUndoStep(redo) {   // this island's own newest step
     if (v.lum) sec.lum.set(v.lum);
     if (v.grd || v.txd || v.lum) rebuildSectionMesh(sec); else if (v.y) refreshTerrainHeights(sec);
   }
+  if (e.addedSecs && !redo) for (const s of e.addedSecs) secRemove(isle, s);   // (and gone again once their ground is undone)
+  if (e.removedSecs && redo) for (const s of e.removedSecs) secRemove(isle, s);
   (redo ? h.undo : h.redo).push(e); isle.unsaved = true; isleEdit.sel = null;
   if (!redo) for (const a of [...adds].reverse()) if (isle.obl.length - 1 === a.n) { isle.obl.pop(); if (isle.oblDirty) isle.oblDirty.delete(a.n); if (isle.bodies) isle.bodies.delete(a.n); }
   if (objs) buildIsleObjects(isle);
@@ -383,6 +412,36 @@ function encodeDecors(decors) {
     for (let j = 0; j < 12; j++) dv.setInt32(k * 48 + j * 4, r[j], true);
   });
   return out;
+}
+/* Things stay on the ground: when an edit changes heights, every object and placed kit that stood on the ground there
+   (within a little of its old height: not one on a roof, a pier or a ship) moves up or down with it. Called by
+   commitIsleEdit for every ground tool, from the heights each touched section kept for undo; the objects' move is part of
+   the same step (their section's objects are kept too), the kits' as its kit state. Returns { before, after } of the
+   kits when any moved. */
+const GROUND_HOLD = 48;   // how far above or below its ground a thing may sit and still count as standing on it
+function keepOnGround(isle, touch) {
+  const P = isle && isle.parsed; if (!P) return null;
+  const ys = [...touch].filter(([s, b]) => b.y && P.sections.includes(s)); if (!ys.length) return null;
+  const swap = () => { for (const [s, b] of ys) { const t = s.y; s.y = b.y; b.y = t; } };
+  const near = new Set(ys.map(([s]) => s)), cands = [];
+  for (const s of near) for (const d of s.decors) cands.push({ d, s, x: s.cx * SECTION + d.x, z: s.cz * SECTION + d.z, y: d.y });
+  const inTouched = (x, z) => near.has(sectionAt(P, Math.floor(x / SECTION), Math.floor(z / SECTION)));
+  for (const p of kitPlaced(isle)) if (inTouched(p.x, p.z)) cands.push({ p, x: p.x, z: p.z, y: p.y });
+  for (const c of cands) c.gNew = groundHeight(P, c.x, c.z);
+  swap(); for (const c of cands) c.gOld = groundHeight(P, c.x, c.z); swap();
+  let kit0 = null, objs = false;
+  for (const c of cands) {
+    if (c.gOld === null || c.gNew === null) continue;
+    const above = c.y >= -12, eOld = above ? Math.max(c.gOld, 0) : c.gOld, eNew = above ? Math.max(c.gNew, 0) : c.gNew;   // (above the water: on the ground, or on the water's top over it)
+    const dy = Math.round(eNew - eOld); if (!dy) continue;
+    if (Math.abs(c.y - eNew) <= 2) continue;   // already where it belongs (the sculpt brush carries things as it goes)
+    if (Math.abs(c.y - eOld) > GROUND_HOLD) continue;   // not standing on it (a roof, a pier, a ship's deck)
+    if (c.d) { snapSection(touch, c.s, 'decors'); c.d.y += dy; rebox(isle, c.d); objs = true; }
+    else { if (!kit0) kit0 = kitState(isle); c.p.y += dy; }
+  }
+  if (objs) buildIsleObjects(isle);
+  if (!kit0) return null;
+  kitSave(); buildKitLayer(); return { before: kit0, after: kitState(isle) };
 }
 function buildEditedIle(isle) {
   const P = isle.parsed, E = isle.ile, replace = new Map(), touched = [], warn = [];

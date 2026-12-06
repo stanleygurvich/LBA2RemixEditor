@@ -342,7 +342,8 @@ function ctxSeaOpen(x, y, cx, cz, sp) {
   ctxm.hit = { sea: { cx, cz }, ground: sp ? { x: sp.x, y: Y_SEA, z: sp.z } : null };
   ctxShow(x, y, { title: 'Open water', sub: `section ${cx},${cz} of the island's map`, groups: [
     [CM('newsec', 'New section here', { icon: '◭', tip: 'A new section of ground for the island here: open water to start, and the land brush on to paint its land (wheel: size, Alt: back to water, Esc: done)' }),
-     CM('gen', 'Generate land here…', { icon: '⛰', tip: 'A whole island piece made from a seed, centred here: terraces, needles, a lagoon, a path' })],
+     CM('gen', 'Generate land here…', { icon: '⛰', tip: 'A whole island piece made from a seed, centred here: terraces, needles, a lagoon, a path' }),
+     state.isleShown && state.isleShown.parsed.sections.some(s => s.added && !s.decors.length && !s.grd.some(w => w) && s.y.every(v => v <= -12)) ? CM('dropsecs', 'Drop the empty sections', { icon: '✕', tip: 'Sections made here that hold only open water and no objects: taken off the island (they count toward its 127; Ctrl+Z puts them back)' }) : null],
     sp ? ctxPasteItems(true) : null] });
 }
 // pasting ground: the copied ground and your stamps (as items; inline: no family around them)

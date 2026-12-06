@@ -104,7 +104,7 @@ async function journalRestore(snap) {
       return { sec, before, after };
     }).filter(Boolean);
     if (lst.length || oblAdds.length) { h.redo.push({ label: 'your object edits (from the project)', list: lst, oblAdds }); isleUndoStep(true); for (const s of lst) h.dirty.add(s.sec); isle.unsaved = true; }
-    h.undo.length = 0; h.redo.length = 0;   // (the project is where this page starts: Ctrl+Z can't take it away, only what you do here)
+    h.undo.length = 0; h.redo.length = 0; isle.newSecs = [];   // (the project is where this page starts: Ctrl+Z can't take it away, only what you do here)
   }
   if (back && (!state.isleShown || state.isleShown.name !== back || (backMode === 'isle' && state.mode !== 'isle'))) selectIsland(back);
   status(`Your edits are back: ${journalWords(snap)}.`);

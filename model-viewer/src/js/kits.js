@@ -18,9 +18,18 @@ function kitKeepModel(bytes) { const h = kitHash(bytes); if (!kitStore.models.ha
 function kitOwnFor(isle, n) { const e = isle.obl && isle.obl[n]; if (!e || e.empty || e.error) return null; const b = oblBytes(isle, n); return e.added || !sameBytes(b, oblOriginal(isle, n)) ? kitKeepModel(b) : null; }
 const partBytes = (isle, p) => p.own ? kitStore.models.get(p.own) || null : (isle.obl && isle.obl[p.from] ? oblBytes(isle, p.from) : null);
 // the kits as they are now, for undo (models are kept by their hash and never change, so a step holds only this)
-const kitState = () => JSON.stringify({ kits: kitStore.kits, placed: Object.fromEntries(kitStore.placed) });
+// (one island's: its kits and where they stand; a kit made before kits knew their island counts for every island)
+const kitState = (isle = state.isleShown) => {
+  if (!isle) return JSON.stringify({ kits: kitStore.kits, placed: Object.fromEntries(kitStore.placed) });
+  return JSON.stringify({ isle: isle.name, kits: kitStore.kits.filter(k => !k.isle || k.isle === isle.name), placed: kitStore.placed.get(isle.name) || [] });
+};
 function restoreKitState(s) {
-  const j = JSON.parse(s); kitStore.kits = j.kits; kitStore.placed = new Map(Object.entries(j.placed));
+  const j = JSON.parse(s);
+  if (j.isle) {   // one island's kits back, the others' left as they are (each kept in its place in the list)
+    const mine = k => !k.isle || k.isle === j.isle, back = new Map(j.kits.map(k => [k.id, k])), out = [];
+    for (const k of kitStore.kits) { if (!mine(k)) out.push(k); else if (back.has(k.id)) { out.push(back.get(k.id)); back.delete(k.id); } }
+    kitStore.kits = out.concat([...back.values()]); kitStore.placed.set(j.isle, j.placed);
+  } else { kitStore.kits = j.kits; kitStore.placed = new Map(Object.entries(j.placed)); }
   const isle = state.isleShown, list = isle ? kitPlaced(isle) : [];
   if (kitEdit.sel) kitEdit.sel = list.find(p => p.id === kitEdit.sel.id) || null;
   if (kitEdit.open) kitEdit.open = list.find(p => p.id === kitEdit.open.id) || null;

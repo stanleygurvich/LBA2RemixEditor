@@ -96,6 +96,7 @@ opt('ctxMenu').addEventListener('click', e => {
   if (c.kitHit) { ctxClose(); kitMenuAct(b.dataset.a, c.kitHit); return; }
   if (c.actorHit) { ctxClose(); actorMenuAct(b.dataset.a, c.actorHit); return; }
   if (b.dataset.a === 'newsec' && c.sea) { ctxClose(); newSectionAt(c.sea.cx, c.sea.cz); return; }   // a new section of ground
+  if (b.dataset.a === 'dropsecs') { ctxClose(); const n = dropEmptySections(); status(n ? `Dropped ${n} empty section${n > 1 ? 's' : ''} (Ctrl+Z puts them back).` : 'No empty sections to drop.'); return; }
   if (b.dataset.a === 'gen' && c.sea) { ctxClose(); genOpen(c.ground || { x: (c.sea.cx + 0.5) * SECTION, z: (c.sea.cz + 0.5) * SECTION }); return; }   // generate land there
   if (/^sc:/.test(b.dataset.a) && c.ground) { ctxClose(); sculptMenuAct(b.dataset.a, c.ground); return; }   // the ground tools
   if (/^hero/.test(b.dataset.a) && (c.ground || c.heroSpotHit || c.hit)) { ctxClose(); heroMenuAct(b.dataset.a, c); return; }   // Twinsen's spot
