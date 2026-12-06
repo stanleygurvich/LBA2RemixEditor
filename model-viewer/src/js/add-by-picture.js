@@ -30,24 +30,6 @@ function openModelPick(forKit) {   // (the build menu is the one picker now)
   mpState.forKit = !!forKit; mpState.swap = false;
   bbPick(forKit && kitEdit.open ? 'Pick a model: it goes into the kit where you click' : 'Pick a model: then click where it goes', ['models'], it => startAdding(it.id));
 }
-function placeModelPick() {   // above the Objects bar (its button is there), or in the middle of the view
-  const m = opt('modelPick'), b = opt('objBar').getBoundingClientRect(), v = view.getBoundingClientRect(), w = m.offsetWidth || 430, h = m.offsetHeight || 400;
-  const left = (b.width ? b.left + b.width / 2 : v.left + v.width / 2) - w / 2, top = b.width ? b.top - h - 8 : v.top + 60;
-  m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, left)) + 'px'; m.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, top)) + 'px';
-}
-function renderModelPick() {
-  const isle = state.isleShown; if (!isle || !isle.obl) return;
-  const f = opt('mpFilter').value.trim(), counts = new Map();
-  for (const s of isle.parsed.sections) for (const d of s.decors) counts.set(d.body, (counts.get(d.body) || 0) + 1);
-  const ns = []; for (let n = 0; n < isle.obl.length; n++) if ((!f || String(n).startsWith(f)) && isleBody(isle, n)) ns.push(n);
-  modelThumbs(isle, ns);
-  opt('mpTitle').textContent = mpState.forKit ? 'Add a part to the kit' : `Add an object · ${ns.length} model${ns.length === 1 ? '' : 's'}`;
-  opt('mpGrid').innerHTML = ns.map(n => {
-    const bm = isleBody(isle, n), c = counts.get(n) || 0, added = isle.obl[n].added;
-    return `<div class="mp-cell${isleEdit.adding && n === isleEdit.addModel ? ' on' : ''}" data-n="${n}" title="Model ${n}${added ? ' (added here)' : ''} · ${bm.body.header.nb_points} points · ${bm.body.polys.length} faces · ${c ? c + ' on the island' : 'not on the island'}">`
-      + `<img src="${mThumbs.url.get(n) || ''}" alt=""><div>#${n}${c ? ` <span class="mp-n">×${c}</span>` : ''}${added ? ' <span class="mp-n">new</span>' : ''}</div></div>`;
-  }).join('') || '<div class="muted" style="padding:8px">No model starts with that number.</div>';
-}
 function startAdding(n) {
   opt('modelPick').hidden = true;
   if (isleEdit.tool !== 'objects') setIsleTool('objects');
@@ -61,12 +43,5 @@ function kitAddAt(e) {
   addKitPart(p, isleEdit.addModel, null, placeBeta(), null);
   if (!e.shiftKey) { isleEdit.adding = false; removeGhost(); updateIsleUi(); }
 }
-opt('mpGrid').addEventListener('click', e => { const c = e.target.closest('.mp-cell'); if (c) startAdding(+c.dataset.n); });
-opt('mpFilter').addEventListener('input', renderModelPick);
-opt('mpFilter').addEventListener('keydown', e => { if (e.key === 'Enter') { const c = opt('mpGrid').querySelector('.mp-cell'); if (c) startAdding(+c.dataset.n); } });
-opt('mpClose').addEventListener('click', () => { opt('modelPick').hidden = true; });
-opt('modelPick').addEventListener('keydown', e => { if (e.key === 'Escape') { opt('modelPick').hidden = true; e.stopPropagation(); } });
-document.addEventListener('pointerdown', e => { const m = opt('modelPick'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('#ipAdd, #kpAdd')) m.hidden = true; });
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && !opt('modelPick').hidden) opt('modelPick').hidden = true; });
 opt('kpAdd').addEventListener('click', () => openModelPick(true));
 

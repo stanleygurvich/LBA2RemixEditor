@@ -1,4 +1,4 @@
-/* --- Lights as a tool of their own (the top bar's Lights): the game's lamps, objects and actors made lights, lights you
+/* --- Lights as a tool of their own (the World menu's Lights): the game's lamps, objects and actors made lights, lights you
    put down, mood lights (unseen: no glow, no bulb; they only light the place around them) and glowing faces (a window
    or a sign that glows and lights what is in front of it). Each light has a colour, intensity, reach and place, and
    whether it casts shadows, has a glow around it and shines by day too. The panel lists the lights nearest the view. --- */
@@ -147,7 +147,6 @@ function setLightAdding(m) {
 }
 function updateLightsUi() {
   if (!opt('ipLights')) return;
-  for (const [id, m] of [['liAddLight', 'light'], ['liAddMood', 'mood'], ['liAddFace', 'face']]) opt(id).classList.toggle('on', lightEdit.adding === m);
   const a = opt('liAdding'); a.hidden = !lightEdit.adding;
   a.textContent = { light: 'Click where the light goes: on the ground it stands above it, on a wall just in front. Shift+click puts more; Esc stops.',
     mood: 'Click where the mood light goes: unseen, it lights the place around it. Shift+click puts more; Esc stops.',
@@ -172,9 +171,6 @@ opt('liList').addEventListener('click', e => {
   const q = lightsAll.find(x => x[8] === r.dataset.k); grabLight(r.dataset.k);
   if (q) { const d = controls.target.clone().sub(camera.position); controls.target.set(q[0], q[1], q[2]); camera.position.copy(controls.target).sub(d); controls.update(); }
 });
-opt('liAddLight').addEventListener('click', () => setLightAdding('light'));
-opt('liAddMood').addEventListener('click', () => setLightAdding('mood'));
-opt('liAddFace').addEventListener('click', () => setLightAdding('face'));
 { // colours to pick from at a click
   const chips = [['Warm', [1, 0.74, 0.4]], ['Candle', [1, 0.55, 0.22]], ['Fire', [1, 0.38, 0.12]], ['White', [1, 0.96, 0.9]], ['Cold', [0.7, 0.85, 1]],
     ['Moon', [0.5, 0.6, 1]], ['Teal', [0.3, 1, 0.85]], ['Green', [0.45, 1, 0.4]], ['Pink', [1, 0.4, 0.8]], ['Violet', [0.65, 0.4, 1]]];

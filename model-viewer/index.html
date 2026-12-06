@@ -1300,14 +1300,6 @@
     </div>
     <div id="objBar" class="tool-bar" hidden>
       <span class="tb-group"><button class="tb-btn" id="bbOpen" title="The build menu: every piece by kind (B)"><span class="ic">&#9638;</span>Build<span class="k">B</span></button><span id="bbHot" title="The last nine pieces you used: keys 1 to 9"></span><span class="tb-sep"></span></span>
-      <span class="tb-group" id="ipAddBar">
-        <button class="tb-btn" id="ipAdd" title="Add an object: pick a model from pictures, then click where it goes"><span class="ic">&#11042;</span><span class="lb">Object</span></button>
-        <button class="tb-btn" id="liAddLight" title="Put down a light: click where it goes (on the ground it stands above it, on a wall just in front)"><span class="ic">&#10022;</span>Light</button>
-        <button class="tb-btn" id="liAddMood" title="A mood light: unseen (no glow, no bulb), it only lights the place around it, by day too"><span class="ic">&#9676;</span>Mood</button>
-        <button class="tb-btn" id="liAddFace" title="A glowing face: click a face of an object (a window, a sign); it glows and lights what is in front of it"><span class="ic">&#9635;</span>Glow</button>
-        <button class="tb-btn" id="ipAddKit" title="A new empty kit (a container of objects kept in the editor), open where you look"><span class="ic">&#10070;</span>Kitbash</button>
-        <span class="tb-sep"></span>
-      </span>
       
     </div>
     <div id="terrainBar" hidden>
@@ -1385,10 +1377,9 @@
     </section>
     </div>
     <div id="islePanel" hidden>
-      <div id="ipHead" hidden><span id="ipTitle">Objects</span><button id="ipHelp">?</button><button id="ipFold">–</button></div>
+      <span id="ipTitle" hidden>Objects</span>
       <div id="ipBody">
       <div id="ipObjects">
-        <div id="ipView" class="seg"><button data-view="scene" title="Everything on the island, and what is picked">Scene</button><button data-view="lib" title="Your kitbash and the parts tray: things to place">Library</button></div>
         
         <div id="ipAddNote" class="me-picked on" hidden></div>
         <div id="liAdding" class="me-picked on" hidden></div>
@@ -1400,7 +1391,6 @@
           
         </div>
         <div id="libBox">
-          <input id="libFind" type="search" placeholder="Find a kit or a part…" autocomplete="off">
           <section id="kitSec" class="only-isle" hidden>
             <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:nowrap"><h2 style="margin:0" title="Containers of objects kept in the editor, not in the game's files">Your kitbash</h2>
               <span class="row" style="flex-wrap:nowrap"><button id="kitNew" title="A new empty kit, placed and opened where you look">New</button><button id="kitExport" title="Save every kit to a file (a backup, or to share)">Export</button><label class="btn" title="Load kits from a file you exported">Import<input id="kitImport" type="file" accept=".json,application/json"></label></span></div>
@@ -1410,7 +1400,6 @@
             <div id="trayGrid"></div>
           </section>
         </div>
-        <div id="libSel" hidden><span>Picked: <b id="libSelName"></b></span><button id="libSelGo" title="Back to the scene's list and what is picked">Inspect</button></div>
         <div id="ipKitBlock" hidden>
           <div id="kpPlaced">
             <h2>Kitbash</h2>
@@ -1431,7 +1420,7 @@
             <div class="row"><button id="kpPartModel" title="Edit this part's model piece by piece: the kit's own copy, the island's .OBL (models) is left alone">Edit its model…</button><button id="kpPartDel" title="Delete">Remove part</button></div>
             <div id="kpMatHome"></div>
             <div class="row" style="margin-top:6px"><button id="kpAdd" title="Pick a model from pictures, then click where it goes in the kit">+ Add a part…</button><button id="kpBar" title="A bar (the game's line piece, as the sign bars): click where it starts, then where it ends. It takes the colour you start on.">+ Bar</button></div>
-            <div class="me-tips" style="margin-top:4px"><div><b>T</b> turns the picked part: drag any of the three rings (the game turns objects only around Y, so other turns are built into the part's model when you write the kit in). With Grid on, turns go by 22.5°.</div><div>Parts from the <b>tray</b> (under Your kits): click one, then click where it goes.</div></div>
+            <div class="me-tips" style="margin-top:4px"><div><b>T</b> turns the picked part: drag any of the three rings (the game turns objects only around Y, so other turns are built into the part's model when you write the kit in). With Grid on, turns go by 22.5°.</div><div>Parts from the <b>tray</b> (the build menu's Parts, B): click one, then click where it goes.</div></div>
             <div class="me-tips" style="margin-top:6px">
               <div><b>Click</b> a part to pick it; <b>drag the arrows</b> to move it (<b>T</b>: turn), or the arrow keys, PageUp/PageDown and <b>Z/X</b>.</div>
               <div><b>Ctrl+V</b> adds an object you copied (Ctrl+C) under the mouse; <b>Ctrl+C</b> on a part copies it.</div>
@@ -1509,7 +1498,7 @@
         </div>
         </div>
         </div>
-        <div class="hint ip-help">Click picks an object, a light (or its icon) or an actor; the list does too (double-click goes to it, the eye hides it while you work). The gizmo moves, turns or scales what is picked (the top bar: Move, Turn, Scale; Free or Grid). Arrow keys move it as the view faces (Shift: further), PageUp/PageDown raise and lower, Z/X turn, + and − scale its model, T turns, G or a double-click puts it on the ground, Delete removes it. Ctrl+C copies, Ctrl+V pastes under the mouse.</div>
+        <div class="hint ip-help">Click picks an object, a light (or its icon) or an actor; the list does too (double-click goes to it, the eye hides it while you work). The gizmo moves, turns or scales what is picked (the shelf on the left of the view: Move, Turn, Scale; Free or Grid). Arrow keys move it as the view faces (Shift: further), PageUp/PageDown raise and lower, Z/X turn, + and − scale its model, T turns, G or a double-click puts it on the ground, Delete removes it. Ctrl+C copies, Ctrl+V pastes under the mouse.</div>
       </div>
       <div id="ipSculpt">
         <h2>Sculpt</h2>
@@ -5065,8 +5054,6 @@ function updateIsleUi() {
     const set = (id, v) => { const el = opt(id); if (document.activeElement !== el) el.value = v; };
     set('ipModel', d.body); set('ipX', d.x); set('ipY', d.y); set('ipZ', d.z); set('ipBeta', d.beta); set('ipCode', d.codeJeu); set('ipVar', d.numvar);
   } else opt('ipSel').textContent = 'Click an object to pick it.';
-  opt('ipAdd').classList.toggle('on', isleEdit.adding);
-  opt('ipAdd').querySelector('.lb').textContent = isleEdit.adding ? 'Stop' : 'Object'; opt('ipAdd').classList.toggle('on', !!isleEdit.adding);
   opt('ipAddNote').hidden = !isleEdit.adding; if (isleEdit.adding) opt('ipAddNote').textContent = kitEdit && kitEdit.open ? `Click where model ${isleEdit.addModel} goes in the kit. Shift+click keeps adding; Esc stops.` : `Click the ground where model ${isleEdit.addModel} goes. Shift+click keeps adding; Esc stops.`;
   opt('ipModelSec').hidden = !d && !(objEdit && objEdit.on);
   if (d) opt('ipModelH').textContent = modelName(state.isleShown, d.body);
@@ -5247,7 +5234,6 @@ opt('isleSave').addEventListener('click', saveIle);
 opt('ipRadius').addEventListener('input', e => { isleEdit.sculpt.radius = +e.target.value; opt('ipRadiusVal').textContent = e.target.value; });
 opt('ipStrength').addEventListener('input', e => { isleEdit.sculpt.strength = +e.target.value; opt('ipStrengthVal').textContent = e.target.value; });
 opt('ipFollow').addEventListener('change', e => { isleEdit.sculpt.follow = e.target.checked; });
-opt('ipAdd').addEventListener('click', () => { if (isleEdit.adding) { isleEdit.adding = false; removeGhost(); updateIsleUi(); return; } openModelPick(false); });
 opt('ipGround').addEventListener('click', groundSelected);
 // double-click an object to edit its parts; while editing, double-click off the model to leave (as Done); double-click
 // the gizmo's arrows to put the object on the ground under it
@@ -9877,7 +9863,7 @@ try { const a = JSON.parse(localStorage.getItem('lba2.art') || 'null'); if (a &&
 // time of day for the islands (the sky block further on fills it in)
 const atmo = { preset: 'original', saved: null, dome: null, graded: false, live: null, time: 7, playing: false, speed: 1, last: 0 };
 const lampCfg = { on: true, picking: false, pow: 1, reach: 4, main: 1, defs: new Map(Object.entries(DEFAULT_LAMPS)), isle: new Map(), inst: new Map(), free: new Map() };   // inst: per light; free: lights put down
-const lampPow = () => lampCfg.on ? lampCfg.pow : 0;   // the top bar's Lights toggle
+const lampPow = () => lampCfg.on ? lampCfg.pow : 0;   // the Lights switch (World menu)
 const lightEdit = { on: false, sel: null, marker: null };   // editing lights one by one (island)
 try { const saved = JSON.parse(localStorage.getItem('lba2.lamps') || 'null'); if (saved && typeof saved === 'object') lampCfg.defs = new Map(Object.entries(saved).filter(([, v]) => Number.isInteger(v))); } catch { }
 function saveLampDefs() { try { localStorage.setItem('lba2.lamps', JSON.stringify(Object.fromEntries(lampCfg.defs))); } catch { } }
@@ -10548,11 +10534,6 @@ function boxFace(X, Y) {
   const x = X + 0.5, y = Y + 0.5;
   if (Math.abs(x - 24) / 24 + Math.abs(y - 12) / 12 <= 1) return 0;
   return x < 24 ? (y > 12 + x / 2 && y < 26 + x / 2 ? 1 : -1) : (y > 36 - x / 2 && y < 50 - x / 2 ? 2 : -1);
-}
-// a box pixel inside the cube's outline by at least m (its edges have slope ½: the distance is the height over √1.25)
-function insideHex(X, Y, m) {
-  const x = X + 0.5, y = Y + 0.5, k = m * 1.118;
-  return x >= m && x <= 48 - m && y >= 12 - x / 2 + k && y >= (x - 24) / 2 + k && y <= 26 + x / 2 - k && y <= 50 - x / 2 - k;
 }
 const bakeTiles = new WeakMap();
 // what a brick's picture is, from its outline alone (kept per library): which faces of its cell it covers, and so its kind
@@ -11550,41 +11531,6 @@ window.addEventListener('keydown', e => {
 let roomFlickLast = 0;
 const FLK_STEPS = [0.5, 0.625, 0.75, 0.875, 1.125, 1.25, 1.375, 1.5];   // the lamps' share, from half to one and a half
 const BAYER16 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
-// the pixels a lamp reaches (not under an actor), each with its lamp and its nine colours
-function roomFlickBuild(r, img, ctx, pal, pre) {
-  const { V, VE, F, w, h } = roomLight.flkRaw, [x0, y0] = r.box, D = img.data, E = roomLight.lit ? roomLight.lit.E : null, pos = [], vals = [], evals = [];
-  const LT = roomLight.lit, IN = roomLight.inTex.image.data, TN = roomLight.tone.image.data, lamp = [], tints = [], pids = [], RPD = roomLight.recolPid;
-  let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const k = (y + y0) * ISO_W + x + x0; if (r.who[k] < 0 || (r.ghost && r.ghost[k])) continue;
-    const i = y * w + x, o = i * 4; if (F[o + 2] < 1 || F[o] + F[o + 1] < 1) continue;   // no lamp light here
-    if (pre && (D[o] !== pre[o] || D[o + 1] !== pre[o + 1] || D[o + 2] !== pre[o + 2])) continue;   // an actor drawn over it
-    let moves = false; const N = r.idx[k], E0 = E ? E[i] : 0;
-    for (let q = 0; q < 8 && !moves; q++) moves = V[i * 8 + q] !== N || VE[i * 8 + q] !== E0;
-    if (!moves && LT) {   // the same colour at every step: only its tint can move; leave it when that's too faint to see
-      const t0 = TN[IN[o]] / 255, share = (F[o] + F[o + 1] / 255) / 255 * 4; if (LT.k * (0.35 + 2.6 * t0 * (1 - t0)) * share / 12 * LT.tint * 0.5 < 0.012) continue;
-    }
-    pos.push(i); lamp.push(F[o + 2] - 1); pids.push(RPD ? RPD[i] : 0);
-    { const t0 = TN[IN[o]] / 255, share = (F[o] + F[o + 1] / 255) / 255 * 4; tints.push(LT ? Math.min(1, LT.k * (0.35 + 2.6 * t0 * (1 - t0)) * share / 12) * LT.tint : 0); }
-    for (let q = 0; q < 4; q++) { vals.push(V[i * 8 + q]); evals.push(VE[i * 8 + q]); }
-    vals.push(r.idx[k]); evals.push(E ? E[i] : 0);
-    for (let q = 4; q < 8; q++) { vals.push(V[i * 8 + q]); evals.push(VE[i * 8 + q]); }
-    if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
-  }
-  if (pos.length) roomLight.flk = { pos: Int32Array.from(pos), lamp: Uint8Array.from(lamp), tint: Float32Array.from(tints), v: Uint8Array.from(vals), e: Uint8Array.from(evals), pid: Uint8Array.from(pids), luts: roomLight.recolLuts, img, ctx, pal, w, box: [bx0, by0, bx1 + 1, by1 + 1] };
-}
-// a pixel in a lamp's light: the palette's colour, tinted toward the lamp's colour by the lamp's share of its light, and
-// brightened past the drawn colour (what the palette can't do evenly) in the lamp's colour. s: the lamp's share, scaled (flicker)
-function lampLitRGB(D, o, pal, c3, i, s, eB) {
-  const lt = roomLight.lit, F = lt && lt.F; let R = pal[c3], G = pal[c3 + 1], B = pal[c3 + 2];
-  const li = F ? F[i * 4 + 2] - 1 : -1, col = li >= 0 ? lt.cols[li] : null;
-  if (col) {
-    const IN = roomLight.inTex.image.data, TN = roomLight.tone.image.data, t0 = TN[IN[i * 4]] / 255, wt = 0.35 + 2.6 * t0 * (1 - t0);
-    const share = (F[i * 4] + F[i * 4 + 1] / 255) / 255 * 4 * s, t = Math.min(1, lt.k * wt * share / 12) * lt.tint, over = eB / 382.5;
-    R *= (1 - t + t * col[0]) * (1 + over * col[0]); G *= (1 - t + t * col[1]) * (1 + over * col[1]); B *= (1 - t + t * col[2]) * (1 + over * col[2]);
-  } else if (eB) { const f = 1 + eB / 382.5; R *= f; G *= f; B *= f; }
-  D[o] = R > 255 ? 255 : R; D[o + 1] = G > 255 ? 255 : G; D[o + 2] = B > 255 ? 255 : B;
-}
 // this moment's flicker: each lamp's step (-4 ... 4), and the pixels it reaches in that step's colours
 function roomFlickPaint(t) {
   if (!roomLight.lamps) return;
@@ -13954,24 +13900,6 @@ function fadeGizmo(tc, k) {   // the handle under the pointer still lights up fu
 }
 /* Slim gizmos: the arrows keep one small head each (no backward heads, no plane squares), a small middle handle, and
    narrower grab zones; the turn gizmo keeps only its axis rings (no screen ring, no ball), small, just outside the middle. */
-function slimGizmo(tc) {
-  const G = tc._gizmo; if (!G) return;
-  const geoAt = (m, f) => { const g = m.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); f(g, c); g.translate(c.x, c.y, c.z); m.geometry = g; };
-  const drop = (grp, names) => { for (const o of [...grp.children]) if (names.includes(o.name)) grp.remove(o); };
-  const T = G.gizmo.translate, TP = G.picker.translate;
-  drop(T, ['XY', 'YZ', 'XZ']); drop(TP, ['XY', 'YZ', 'XZ']);
-  const axisOf = n => n === 'X' ? 0 : n === 'Y' ? 1 : 2;
-  for (const grp of [T, TP]) for (const o of [...grp.children]) {
-    if (!['X', 'Y', 'Z', 'XYZ'].includes(o.name) || !o.geometry) continue;
-    o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
-    if (o.name === 'XYZ') { o.geometry = o.geometry.clone(); o.geometry.scale(grp === T ? 0.55 : 0.6, grp === T ? 0.55 : 0.6, grp === T ? 0.55 : 0.6); continue; }
-    const a = axisOf(o.name), along = c.getComponent(a);
-    if (along < -0.05) { grp.remove(o); continue; }   // the backward head (and its grab zone)
-    if (grp === T && sz.getComponent(a) < 0.2) geoAt(o, g => g.scale(0.62, 0.62, 0.62));   // the head: smaller
-    if (grp === TP) { const s = [0.45, 0.45, 0.45]; s[a] = 1; geoAt(o, g => g.scale(...s)); }   // the grab zone: narrower
-  }
-  drop(G.gizmo.rotate, ['E', 'XYZE']); drop(G.picker.rotate, ['E', 'XYZE']);
-}
 // the gizmos' colours: X orange, Y teal, Z violet (a plane handle in the colour of the axis it faces along)
 const GIZMO_COL = { X: 0xf29a4a, Y: 0x2bb8a8, Z: 0x9b7bea, YZ: 0xf29a4a, XZ: 0x2bb8a8, XY: 0x9b7bea };
 function recolorGizmo(tc) {
@@ -15412,13 +15340,14 @@ opt('kpWriteOne').addEventListener('click', () => { if (kitEdit.sel) writeKit(ki
 opt('kpDone').addEventListener('click', closeKit);
 opt('kpPartModel').addEventListener('click', editKitPart);
 opt('kpPartDel').addEventListener('click', removeKitPart);
-opt('kitNew').addEventListener('click', () => {
+function kitNewHere() {   // a new empty kit, placed and opened where you look
   const isle = state.isleShown; if (!isle) return;
   const t = controls.target, gy = groundHeight(isle.parsed, t.x, t.z); let pl = null;
   kitStep('made a new kit', () => { const kit = newKit(isle); pl = { id: kitUid(), kit: kit.id, x: Math.round(t.x), y: Math.round(gy ?? t.y), z: Math.round(t.z), beta: 0 }; kitPlaced(isle).push(pl); });
   if (pl) openKit(kitPlaced(isle).find(x => x.id === pl.id));
   status('A new empty kit, open where you look: add models with "Add model", or Ctrl+V an object you copied.');
-});
+}
+opt('kitNew').addEventListener('click', kitNewHere);
 opt('kitExport').addEventListener('click', exportKits);
 opt('kitImport').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importKits(f); });
 opt('kitList').addEventListener('click', e => {
@@ -15549,26 +15478,8 @@ window.addEventListener('keydown', e => {   // before the other keys: + / = grow
   if (scaleStep(grow ? 1.1 : 1 / 1.1)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
-/* --- The Objects panel: dragged by its bar (double-click puts it back), folded to it, its help shown or not --- */
-const ipPos = { x: null, y: null, fold: false, help: false };
-try { Object.assign(ipPos, JSON.parse(localStorage.getItem('lba2.panel') || '{}')); } catch { }
-function placeIslePanel() { const p = opt('islePanel'); p.style.left = p.style.top = p.style.right = p.style.maxHeight = ''; }   // (it lives in the dock: see The shell)
-const saveIp = () => { try { localStorage.setItem('lba2.panel', JSON.stringify(ipPos)); } catch { } };
-new ResizeObserver(() => { if (ipPos.x !== null) placeIslePanel(); }).observe(view);   // a narrower window keeps it on screen
-opt('ipHead').addEventListener('pointerdown', e => {
-  if (e.button !== 0 || e.target.closest('button')) return;
-  const head = opt('ipHead'), r = opt('islePanel').getBoundingClientRect(), v = view.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-  e.preventDefault(); head.setPointerCapture(e.pointerId); head.classList.add('dragging');
-  const move = ev => { ipPos.x = Math.round(ev.clientX - v.left - dx); ipPos.y = Math.round(ev.clientY - v.top - dy); placeIslePanel(); };
-  const up = () => { head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.classList.remove('dragging'); saveIp(); };
-  head.addEventListener('pointermove', move); head.addEventListener('pointerup', up);
-});
-opt('ipHead').addEventListener('dblclick', e => { if (e.target.closest('button')) return; ipPos.x = ipPos.y = null; placeIslePanel(); saveIp(); });
-opt('ipFold').addEventListener('click', () => { ipPos.fold = !ipPos.fold; placeIslePanel(); saveIp(); });
-opt('ipHelp').addEventListener('click', () => { ipPos.help = !ipPos.help; placeIslePanel(); saveIp(); });
-new ResizeObserver(() => placeIslePanel()).observe(view);
-placeIslePanel();
-
+/* --- The Objects panel lives in the dock (see The shell): nothing to place by hand any more --- */
+function placeIslePanel() { const p = opt('islePanel'); p.style.left = p.style.top = p.style.right = p.style.maxHeight = ''; }
 /* --- Adding by picture: every model of the island's .OBL drawn small (in the game's own shading, as the file has it),
    with how many are already on the island. Pick one, then click where it goes (on the island, or in the open kit). --- */
 var mThumbs = { isle: null, url: new Map(), rt: null };
@@ -15601,24 +15512,6 @@ function openModelPick(forKit) {   // (the build menu is the one picker now)
   mpState.forKit = !!forKit; mpState.swap = false;
   bbPick(forKit && kitEdit.open ? 'Pick a model: it goes into the kit where you click' : 'Pick a model: then click where it goes', ['models'], it => startAdding(it.id));
 }
-function placeModelPick() {   // above the Objects bar (its button is there), or in the middle of the view
-  const m = opt('modelPick'), b = opt('objBar').getBoundingClientRect(), v = view.getBoundingClientRect(), w = m.offsetWidth || 430, h = m.offsetHeight || 400;
-  const left = (b.width ? b.left + b.width / 2 : v.left + v.width / 2) - w / 2, top = b.width ? b.top - h - 8 : v.top + 60;
-  m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, left)) + 'px'; m.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, top)) + 'px';
-}
-function renderModelPick() {
-  const isle = state.isleShown; if (!isle || !isle.obl) return;
-  const f = opt('mpFilter').value.trim(), counts = new Map();
-  for (const s of isle.parsed.sections) for (const d of s.decors) counts.set(d.body, (counts.get(d.body) || 0) + 1);
-  const ns = []; for (let n = 0; n < isle.obl.length; n++) if ((!f || String(n).startsWith(f)) && isleBody(isle, n)) ns.push(n);
-  modelThumbs(isle, ns);
-  opt('mpTitle').textContent = mpState.forKit ? 'Add a part to the kit' : `Add an object · ${ns.length} model${ns.length === 1 ? '' : 's'}`;
-  opt('mpGrid').innerHTML = ns.map(n => {
-    const bm = isleBody(isle, n), c = counts.get(n) || 0, added = isle.obl[n].added;
-    return `<div class="mp-cell${isleEdit.adding && n === isleEdit.addModel ? ' on' : ''}" data-n="${n}" title="Model ${n}${added ? ' (added here)' : ''} · ${bm.body.header.nb_points} points · ${bm.body.polys.length} faces · ${c ? c + ' on the island' : 'not on the island'}">`
-      + `<img src="${mThumbs.url.get(n) || ''}" alt=""><div>#${n}${c ? ` <span class="mp-n">×${c}</span>` : ''}${added ? ' <span class="mp-n">new</span>' : ''}</div></div>`;
-  }).join('') || '<div class="muted" style="padding:8px">No model starts with that number.</div>';
-}
 function startAdding(n) {
   opt('modelPick').hidden = true;
   if (isleEdit.tool !== 'objects') setIsleTool('objects');
@@ -15632,16 +15525,9 @@ function kitAddAt(e) {
   addKitPart(p, isleEdit.addModel, null, placeBeta(), null);
   if (!e.shiftKey) { isleEdit.adding = false; removeGhost(); updateIsleUi(); }
 }
-opt('mpGrid').addEventListener('click', e => { const c = e.target.closest('.mp-cell'); if (c) startAdding(+c.dataset.n); });
-opt('mpFilter').addEventListener('input', renderModelPick);
-opt('mpFilter').addEventListener('keydown', e => { if (e.key === 'Enter') { const c = opt('mpGrid').querySelector('.mp-cell'); if (c) startAdding(+c.dataset.n); } });
-opt('mpClose').addEventListener('click', () => { opt('modelPick').hidden = true; });
-opt('modelPick').addEventListener('keydown', e => { if (e.key === 'Escape') { opt('modelPick').hidden = true; e.stopPropagation(); } });
-document.addEventListener('pointerdown', e => { const m = opt('modelPick'); if (!m.hidden && !m.contains(e.target) && !e.target.closest('#ipAdd, #kpAdd')) m.hidden = true; });
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && !opt('modelPick').hidden) opt('modelPick').hidden = true; });
 opt('kpAdd').addEventListener('click', () => openModelPick(true));
 
-/* --- Lights as a tool of their own (the top bar's Lights): the game's lamps, objects and actors made lights, lights you
+/* --- Lights as a tool of their own (the World menu's Lights): the game's lamps, objects and actors made lights, lights you
    put down, mood lights (unseen: no glow, no bulb; they only light the place around them) and glowing faces (a window
    or a sign that glows and lights what is in front of it). Each light has a colour, intensity, reach and place, and
    whether it casts shadows, has a glow around it and shines by day too. The panel lists the lights nearest the view. --- */
@@ -15790,7 +15676,6 @@ function setLightAdding(m) {
 }
 function updateLightsUi() {
   if (!opt('ipLights')) return;
-  for (const [id, m] of [['liAddLight', 'light'], ['liAddMood', 'mood'], ['liAddFace', 'face']]) opt(id).classList.toggle('on', lightEdit.adding === m);
   const a = opt('liAdding'); a.hidden = !lightEdit.adding;
   a.textContent = { light: 'Click where the light goes: on the ground it stands above it, on a wall just in front. Shift+click puts more; Esc stops.',
     mood: 'Click where the mood light goes: unseen, it lights the place around it. Shift+click puts more; Esc stops.',
@@ -15815,9 +15700,6 @@ opt('liList').addEventListener('click', e => {
   const q = lightsAll.find(x => x[8] === r.dataset.k); grabLight(r.dataset.k);
   if (q) { const d = controls.target.clone().sub(camera.position); controls.target.set(q[0], q[1], q[2]); camera.position.copy(controls.target).sub(d); controls.update(); }
 });
-opt('liAddLight').addEventListener('click', () => setLightAdding('light'));
-opt('liAddMood').addEventListener('click', () => setLightAdding('mood'));
-opt('liAddFace').addEventListener('click', () => setLightAdding('face'));
 { // colours to pick from at a click
   const chips = [['Warm', [1, 0.74, 0.4]], ['Candle', [1, 0.55, 0.22]], ['Fire', [1, 0.38, 0.12]], ['White', [1, 0.96, 0.9]], ['Cold', [0.7, 0.85, 1]],
     ['Moon', [0.5, 0.6, 1]], ['Teal', [0.3, 1, 0.85]], ['Green', [0.45, 1, 0.4]], ['Pink', [1, 0.4, 0.8]], ['Violet', [0.65, 0.4, 1]]];
@@ -16440,7 +16322,6 @@ opt('lsNow').addEventListener('click', e => {
   updateInspector();
 });
 opt('lsMakeFace').addEventListener('click', () => { setLightAdding('face'); status('Click the face of it that should glow (a window, a sign).'); });
-opt('ipAddKit').addEventListener('click', () => opt('kitNew').click());
 // the picker can also swap the picked object's model
 const startAdding0 = startAdding;
 startAdding = function (n) {
@@ -16453,7 +16334,6 @@ startAdding = function (n) {
   startAdding0(n);
 };
 opt('ipSwap').addEventListener('click', () => { if (!isleEdit.sel) return; const d = isleEdit.sel; bbPick(`Change model ${d.body} to…`, ['models'], it => { if (isleEdit.sel !== d) return; opt('ipModel').value = it.id; opt('ipModel').dispatchEvent(new Event('change')); }); });
-opt('ipAdd').addEventListener('click', () => { mpState.swap = false; if (lightEdit.adding) { lightEdit.adding = null; updateLightsUi(); } }, true);
 opt('ipPic').addEventListener('click', () => opt('ipSwap').click());
 
 /* --- The world's look: presets for the whole island in one click (time of day, weather, lamps), your own looks
@@ -18710,20 +18590,6 @@ window.addEventListener('pointerup', e => {
   if (!LAND.on || !LAND.down) return; LAND.down = false;
   if (LAND.touch && LAND.touch.size) commitIsleEdit(LAND.touch, LAND.sink ? 'sank land (land brush)' : 'painted land (land brush)'); LAND.touch = null;
 }, true);
-function landLift(p, dir) {
-  const isle = state.isleShown, P = isle.parsed, R = (LAND.r = isleEdit.sculpt.radius), gx0 = p.x / SQUARE, gz0 = p.z / SQUARE, touched = new Set();
-  if (!LAND.touch) LAND.touch = new Map();
-  for (let gz = Math.floor(gz0 - R) - 1; gz <= Math.ceil(gz0 + R) + 1; gz++) for (let gx = Math.floor(gx0 - R) - 1; gx <= Math.ceil(gx0 + R) + 1; gx++) {
-    const d = Math.hypot(gx - gx0, gz - gz0); if (d > R) continue;
-    const vs = vertexSections(P, gx, gz); if (!vs.length || vs.some(([s]) => !s.added)) continue;
-    const t = 1 - d / R, k = t * t * (3 - 2 * t);
-    for (const [s, i] of vs) { snapSection(LAND.touch, s, 'y'); s.y[i] = Math.max(-2000, Math.min(12000, Math.round(s.y[i] + dir * 70 * k))); touched.add(s); }
-  }
-  if (!touched.size) return;
-  landRefresh(gx0, gz0, R, touched);
-  const fl = () => { pendingCommits.delete('land'); clearTimeout(LAND.liftT); if (LAND.touch && LAND.touch.size && !LAND.down) { commitIsleEdit(LAND.touch, dir > 0 ? 'raised ground (land brush)' : 'lowered ground (land brush)'); LAND.touch = null; } };
-  clearTimeout(LAND.liftT); LAND.liftT = setTimeout(fl, 500); pendingCommits.set('land', fl);
-}
 // (the wheel: the terrain bar's own handler below — the wheel zooms, Shift+wheel sizes the brush)
 window.addEventListener('keydown', e => {
   if (LAND.on && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); isleEdit.sculpt.mode = 'raise'; updateIsleUi(); sculptModeSync(); return; }
@@ -20059,7 +19925,7 @@ function ctxKitOpen(x, y, k) {
     [CM('kopen', 'Open the kitbash', { icon: '❖', key: 'Enter', tip: 'Move, turn, add and remove its parts' }), p ? CM('kedit', 'Edit this part…', { icon: '✎', tip: "The kit's own copy of its model" }) : null,
       p ? CM('klight', p.emits && p.emits.length ? 'Its glow…' : 'Make this part glow', { icon: '✺', tip: 'The part glows and lights the place' }) : null],
     [CM('kground', 'On the ground', { icon: '⤓', key: 'G' })],
-    [CM('kdel', 'Take it off the island', { icon: '✕', key: 'Del', danger: true, tip: 'It stays in the Library' })]] });
+    [CM('kdel', 'Take it off the island', { icon: '✕', key: 'Del', danger: true, tip: 'The kit itself stays in the build menu (B > Kits)' })]] });
 }
 function kitMenuAct(a, k) {
   if (a === 'kedit' || a === 'klight' || a === 'kopen') dockShow();
@@ -22895,151 +22761,6 @@ function updateGrassUi() {
 
 opt('optTexHD').checked = uniforms.uHD.value > 1;
 opt('optTexHD').addEventListener('change', e => { uniforms.uHD.value = e.target.checked ? 2 : 1; try { localStorage.setItem('lba2.texHD', e.target.checked ? '1' : '0'); } catch { } });
-/* --- Twinsen's medallion as a proper model: the game draws it as a flat octagon of eight unlit textured triangles (bone 18
-   of BODY.HQR #1, hanging from point 179). This gives it a body: the face lit (textured gouraud, so it catches the sun,
-   lamps and gloss), a rim with thickness behind it, a raised bevel round the front edge stepping down onto the face, and a
-   back; in the medallion's own colour ramp (96), smooth per-corner light. All in bone 18, so it swings as before. --- */
-function medallionModel(bytes, opt = {}) {
-  const B = bodyParts(bytes), b = parseBody(bytes);
-  const onBone = p => p.words.slice(0, 3).some(v => b.pointGroup[v] === 18);
-  if (B.polys.some(p => (p.type & 0x7fff) === 10 && onBone(p))) return bytes;   // already made
-  const med = B.polys.filter(p => (p.type & 0x7fff) === 8 && onBone(p));
-  if (med.length < 6) throw new Error('no medallion here (bone 18, textured faces)');
-  const g = 18, G = B.groups, nb0 = B.points.length / 4;
-  if (G.length / 4 - 1 !== g) throw new Error('the medallion bone is not the last one');
-  if (nb0 - G[g * 4 + 2] !== 180) throw new Error('this old rebuild works only on the unedited body (points 179-187): use parts/medallion.js (medallionModel2)');
-  // its rim (in the bone's own frame; the hanging point 179 is the bone's origin), clockwise seen from the front
-  const P = k => k === 179 ? [0, 0, 0] : [B.points[k * 4], B.points[k * 4 + 1], B.points[k * 4 + 2]];
-  const rimK = [179, 183, 185, 186, 181, 187, 184, 182], rim = rimK.map(P);
-  const sub = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]], add = (a, c) => [a[0] + c[0], a[1] + c[1], a[2] + c[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-  const cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
-  const norm = a => { const l = Math.hypot(...a) || 1; return mul(a, 1 / l); };
-  const c = mul(rim.reduce((s, v) => add(s, v), [0, 0, 0]), 1 / rim.length);
-  let n = norm(cross(sub(rim[2], rim[6]), sub(rim[4], rim[0]))); if (n[2] < 0) n = mul(n, -1);   // the front: out of his chest (+z)
-  const T = opt.thick ?? 12, bev = opt.bevel ?? 6;
-  const back = rim.map(v => sub(v, mul(n, T)));
-  const ring = rim.map(v => add(add(v, mul(sub(c, v), 0.14)), mul(n, bev)));
-  const inner = rim.map(v => add(add(v, mul(sub(c, v), 0.2)), mul(n, 1.5)));
-  const bc = sub(c, mul(n, T));
-  // the new points (with their normals), after the last
-  const pts = [], nrm = [], idx = {};
-  const put = (name, v, nv) => { idx[name] = nb0 + pts.length; pts.push(v); nrm.push(norm(nv)); };
-  rim.forEach((v, i) => { const r = norm(sub(v, c)); put('r' + i, v, add(mul(r, 0.8), mul(n, 0.6))); });
-  back.forEach((v, i) => { const r = norm(sub(rim[i], c)); put('b' + i, v, add(mul(r, 0.8), mul(n, -0.6))); });
-  ring.forEach((v, i) => { const r = norm(sub(rim[i], c)); put('g' + i, v, add(mul(n, 0.85), mul(r, 0.5))); });
-  inner.forEach((v, i) => { const r = norm(sub(rim[i], c)); put('i' + i, v, add(mul(n, 0.8), mul(r, -0.4))); });
-  put('bc', bc, mul(n, -1));
-  const allP = new Int16Array((nb0 + pts.length) * 4); allP.set(B.points);
-  pts.forEach((v, i) => { allP.set([Math.round(v[0]), Math.round(v[1]), Math.round(v[2]), g], (nb0 + i) * 4); });
-  const allN = new Int16Array((nb0 + pts.length) * 4); allN.set(B.normals);
-  nrm.forEach((v, i) => { allN.set([Math.round(v[0] * 16384), Math.round(v[1] * 16384), Math.round(v[2] * 16384), g], (nb0 + i) * 4); });
-  B.points = allP; B.normals = allN; G[g * 4 + 2] += pts.length;
-  // faces: each turned to face out (the game's and ours: counter-clockwise seen from outside)
-  const at = k => k < nb0 ? (k === 179 ? [0, 0, 0] : P(k)) : pts[k - nb0];
-  const colour = ((opt.colour ?? 96) & 0xff) | 0x0600, polys = [];
-  const face = (vs, out) => {
-    const A = at(vs[0]), Bq = at(vs[1]), C = at(vs[2]); let w = vs;
-    if (dot(cross(sub(Bq, A), sub(C, A)), out) < 0) w = [...vs].reverse();
-    const words = vs.length === 4 ? [w[0], w[1], w[2], w[3], colour, w[0]] : [w[0], w[1], w[2], 0, colour, w[0]];
-    polys.push({ type: (vs.length === 4 ? 0x8000 : 0) | 4, words: Uint16Array.from(words), blk: 1000, tag: 'med' });
-  };
-  for (let i = 0; i < 8; i++) {
-    const j = (i + 1) % 8, r = norm(sub(add(rim[i], rim[j]), mul(c, 2)));
-    face([idx['r' + i], idx['r' + j], idx['b' + j], idx['b' + i]], r);                                   // the rim's thickness
-    face([idx['r' + i], idx['r' + j], idx['g' + j], idx['g' + i]], add(mul(n, 0.6), mul(r, 0.8)));    // the bevel, out
-    face([idx['g' + i], idx['g' + j], idx['i' + j], idx['i' + i]], add(mul(n, 0.6), mul(r, -0.8)));   // and its inner step
-    face([idx.bc, idx['b' + i], idx['b' + j]], mul(n, -1));                                                 // the back
-  }
-  // the face itself, lit: textured gouraud (10) instead of the unlit textured type (8)
-  for (const p of med) p.type = (p.type & 0x8000) | 10;
-  B.polys = B.polys.concat(polys.filter(p => (p.type & 0x8000) === 0x8000), polys.filter(p => !(p.type & 0x8000)));
-  return encodeBody(B);
-}
-
-/* --- Twinsen's eyes, oval: his body draws each eye as a small flat square (two dark quads of colour 197 on the head
-   bone, ringed by skin triangles). Each becomes a smooth oval (a 12-sided fan, a little taller than wide, in the same
-   colour, a unit in front of where the square was), and the square takes the skin's colour under it. The new points go
-   into the head bone itself (so the head carries them; the bones after it, and every face, line and ball pointing past
-   them, are renumbered); the face normals stay as they were. Done once: a body that has its ovals is left alone. --- */
-function ovalEyes(bytes, opt = {}) {
-  const B = bodyParts(bytes), b = parseBody(bytes), pg = b.pointGroup, G = B.groups, ng = G.length / 4;
-  const isEye = p => (p.type & 0x7fff) === 0 && (p.type & 0x8000) && (p.words[4] & 0xff) === 197;
-  const eyes = B.polys.map((p, i) => [p, i]).filter(([p]) => isEye(p) && [0, 1, 2, 3].every(k => pg[p.words[k]] === 14));
-  if (B.polys.some(p => p.tag === 'oval' || ((p.type & 0x7fff) === 0 && !(p.type & 0x8000) && (p.words[4] & 0xff) === 197))) return bytes;   // has them already
-  if (eyes.length !== 2) throw new Error(`his eyes are not where they were expected (found ${eyes.length})`);
-  // where the head bone's points end: the new ones go there
-  let start = 0; for (let g = 0; g < 14; g++) start += G[g * 4 + 2];
-  const E = start + G[14 * 4 + 2], seg = opt.seg || 12, wide = opt.wide ?? 0.85, tall = opt.tall ?? 1.15;
-  const L = k => [B.points[k * 4], B.points[k * 4 + 1], B.points[k * 4 + 2]];
-  const sub = (a, c) => a.map((v, i) => v - c[i]), add = (a, c) => a.map((v, i) => v + c[i]), mul = (a, k) => a.map(v => v * k);
-  const cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
-  const norm = a => { const l = Math.hypot(...a) || 1; return mul(a, 1 / l); };
-  const newPts = [], newPolys = [], skinLow = 218;
-  for (const [p] of eyes) {
-    const V = [0, 1, 2, 3].map(k => L(p.words[k])), c = mul(V.reduce((s2, v) => add(s2, v), [0, 0, 0]), 0.25);
-    // its own across (the edge nearest the x axis) and up (nearest y), and its face (out of his head: toward +z)
-    const edges = [sub(V[1], V[0]), sub(V[2], V[1]), sub(V[3], V[2]), sub(V[0], V[3])];
-    const across = norm(edges.reduce((best, e) => Math.abs(e[0]) > Math.abs(best[0]) ? e : best)), upE = edges.reduce((best, e) => Math.abs(e[1]) > Math.abs(best[1]) ? e : best);
-    let n = norm(cross(across, upE)); if (n[2] < 0) n = mul(n, -1);
-    const up = norm(cross(n, across)), u = norm(cross(up, n));
-    const hw = Math.max(...V.map(v => Math.abs(dot(sub(v, c), u)))), hh = Math.max(...V.map(v => Math.abs(dot(sub(v, c), up))));
-    const a = hw * wide, h = hh * tall, front = add(c, n);
-    const ci = E + newPts.length; newPts.push(front);
-    const rim = []; for (let i = 0; i < seg; i++) { const t = i / seg * Math.PI * 2; rim.push(E + newPts.length); newPts.push(add(front, add(mul(u, a * Math.cos(t)), mul(up, h * Math.sin(t))))); }
-    for (let i = 0; i < seg; i++) {
-      const A = ci, B2 = rim[i], C = rim[(i + 1) % seg], pa = newPts[A - E], pb = newPts[B2 - E], pc = newPts[C - E];
-      const w = dot(cross(sub(pb, pa), sub(pc, pa)), n) >= 0 ? [A, B2, C] : [A, C, B2];   // facing out
-      newPolys.push({ type: p.type & 0x7fff, words: Uint16Array.from([w[0], w[1], w[2], 0, p.words[4], p.words[5]]), blk: p.blk, tag: 'oval' });
-    }
-    // the square under it: drawn as the white round it (the whites' own type and colour), hidden under the oval
-    const wp = B.polys.find(q => (q.words[4] & 0xff) === skinLow && (q.type & 0x7fff) >= 1 && (q.type & 0x7fff) <= 7);
-    if (wp) { p.type = (p.type & 0x8000) | (wp.type & 0x7fff); p.words[4] = wp.words[4]; } else p.words[4] = (p.words[4] & 0xff00) | skinLow;
-    // the white of the eye: its rim points (shared with the skin round it) put on an oval round the eye, each keeping
-    // its angle round the middle and its depth, so the eye's outline is a smooth oval instead of an angular one
-    const own = new Set(), shared = new Set();
-    B.polys.forEach(q => { const nvx = (q.type & 0x8000) ? 4 : 3, vs = [...q.words.subarray(0, nvx)]; const white = (q.words[4] & 0xff) === skinLow || (q.words[4] & 0xff) === 197;
-      const near = vs.every(v => pg[v] === 14 && Math.hypot(...sub(L(v), c).slice(0, 2)) < 45); for (const v of vs) ((white && near) ? own : shared).add(v); });
-    const rimPts = [...own].filter(v => shared.has(v));
-    if (rimPts.length >= 5) {
-      const du = rimPts.map(v => dot(sub(L(v), c), u)), dv = rimPts.map(v => dot(sub(L(v), c), up));
-      const rx = Math.max(...du.map(Math.abs)) * (opt.whiteW ?? 0.92), ry = Math.max(...dv.map(Math.abs)) * (opt.whiteH ?? 0.95);
-      rimPts.forEach((v, j) => { const ang = Math.atan2(dv[j] / ry, du[j] / rx), depth = dot(sub(L(v), c), n);
-        const q = add(c, add(add(mul(u, rx * Math.cos(ang)), mul(up, ry * Math.sin(ang))), mul(n, depth)));
-        B.points[v * 4] = Math.round(q[0]); B.points[v * 4 + 1] = Math.round(q[1]); B.points[v * 4 + 2] = Math.round(q[2]); });
-    }
-  }
-  const k = newPts.length;
-  // the points: into the head bone, after its own; everything pointing past them moves on by k
-  const shift = v => v >= E ? v + k : v;
-  const P2 = new Int16Array(B.points.length + k * 4); P2.set(B.points.subarray(0, E * 4));
-  newPts.forEach((v, i) => P2.set([Math.round(v[0]), Math.round(v[1]), Math.round(v[2]), B.points[start * 4 + 3]], (E + i) * 4));
-  P2.set(B.points.subarray(E * 4), (E + k) * 4);
-  const N2 = new Int16Array(B.normals.length + k * 4); N2.set(B.normals.subarray(0, E * 4));
-  const nv = eyes[0][0].words[0]; for (let i = 0; i < k; i++) N2.set(B.normals.subarray(nv * 4, nv * 4 + 4), (E + i) * 4);
-  N2.set(B.normals.subarray(E * 4), (E + k) * 4);
-  // the normals' own grouping (each bone turns a run of them): the run that holds index E takes the k new ones
-  let acc = 0; for (let g = 0; g < ng; g++) { const nn = G[g * 4 + 3]; if (E <= acc + nn || g === ng - 1) { G[g * 4 + 3] = nn + k; break; } acc += nn; }
-  G[14 * 4 + 2] += k;
-  for (let g = 1; g < ng; g++) G[g * 4 + 1] = shift(G[g * 4 + 1]);
-  for (const q of B.polys) { const nvx = (q.type & 0x8000) ? 4 : 3; for (let i = 0; i < nvx; i++) q.words[i] = shift(q.words[i]); }
-  for (const q of newPolys) for (let i = 0; i < 3; i++) if (q.words[i] >= E + k) q.words[i] = shift(q.words[i]);
-  for (let i = 0; i < B.lines.length; i += 4) { B.lines[i + 2] = shift(B.lines[i + 2]); B.lines[i + 3] = shift(B.lines[i + 3]); }
-  for (let i = 0; i < B.spheres.length; i += 4) B.spheres[i + 2] = shift(B.spheres[i + 2]);
-  B.points = P2; B.normals = N2;
-  // the ovals drawn right after the squares they cover
-  const at = Math.max(...eyes.map(([, i]) => i)) + 1; B.polys.splice(at, 0, ...newPolys);
-  return encodeBody(B);
-}
-
-// the frame cost readout times these on their own (inside the frame's logic)
-renderLampShadows = profWrap('lamp shadows (4 maps)', renderLampShadows); bakeGroundShade = profWrap('shade bake: broad', bakeGroundShade); bakeFineAO = profWrap('shade bake: sharp', bakeFineAO);
-selfAOFrame = profWrap('self shade bake', selfAOFrame); grassFrame = profWrap('grass (placing, wind)', grassFrame); playFrame = profWrap('play (Twinsen, actors)', playFrame);
-emittersFrame = profWrap('emitters', emittersFrame); atmoFrame = profWrap('sky and time of day', atmoFrame); rainFrame = profWrap('rain', rainFrame); sandFrame = profWrap('sand (footprints)', sandFrame);
-heroSpotSync = profWrap('placed Twinsen', heroSpotSync); isleLampFrame = profWrap('lamps (choosing, lights)', isleLampFrame);
-opt('profGo').addEventListener('click', async () => { if (prof.running) return; opt('profGo').disabled = true; profShow(null); try { profShow(await measureFrames()); } finally { opt('profGo').disabled = false; } });
-opt('profBtn').addEventListener('click', () => { const p = opt('profPanel'); p.hidden = !p.hidden; const vm = opt('viewMenu'); if (vm) vm.open = false; });
-opt('profClose').addEventListener('click', () => { opt('profPanel').hidden = true; });
-
 /* --- Sendell's light: a faint blue light hovering over the ground where the mouse points (as if Sendell were helping
    Twinsen see), drifting after it, a soft glow round it and now and then a wisp. Kept in this browser (lba2.sendell). --- */
 var sendellCfg = { on: false, pow: 0.55, reach: 0.4 };
@@ -23224,41 +22945,6 @@ function lagSolidMat(kind) {
         col += vC * cst * 0.9 + vec3(0.9, 1.0, 1.0) * cst * 0.18;
         col = mix(col, col * vec3(0.6, 0.88, 0.96), 1.0 - exp(-depth / 1500.0));   // the water takes the reds first
         gl_FragColor = vec4(lgFog(col, vW), 1.0);
-      }` });
-}
-// the water: its floor's depth in a small map; the paint (the sea map's second channel) says where it is
-function lagWaterMat(tex, box, C, seaAvg) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-    uniforms: { ...lagShare(), uDepth: { value: tex }, uBox: { value: new THREE.Vector4(...box) }, uSeaMap: seaU.uSeaMap, uSeaGrid: seaU.uSeaGrid, uVis: { value: C.vis ?? 1100 }, uSeaAvg: { value: new THREE.Vector3(...seaAvg) } },
-    vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: LAG_GLSL + `uniform sampler2D uDepth, uSeaMap; uniform vec4 uBox; uniform vec3 uSeaGrid, uSeaAvg; uniform float uSeaY, uVis; varying vec3 vW;
-      float lagM(vec2 p) { ivec2 sz = textureSize(uSeaMap, 0); vec2 g0 = (p - uSeaGrid.xy) / uSeaGrid.z, g = clamp(g0, vec2(0.0), vec2(sz - 1) - 0.001); ivec2 i = ivec2(floor(g)); vec2 f = g - vec2(i);
-    float edge = smoothstep(0.0, 6.0, min(min(g0.x, g0.y), min(float(sz.x - 1) - g0.x, float(sz.y - 1) - g0.y)));   // (fading out over the map's last cells, none past it: else its edge row ran on to the horizon)
-        return edge * mix(mix(texelFetch(uSeaMap, i, 0).g, texelFetch(uSeaMap, i + ivec2(1, 0), 0).g, f.x), mix(texelFetch(uSeaMap, i + ivec2(0, 1), 0).g, texelFetch(uSeaMap, i + ivec2(1, 1), 0).g, f.x), f.y); }
-      void main() {
-        float m = lagM(vW.xz); if (m < 0.02) discard;
-        float t = uRainTime, depth = max(texture(uDepth, (vW.xz - uBox.xy) / uBox.zw).r, 0.0);
-        // ripples: three drifting swells and a fine chop
-        vec2 p = vW.xz; float e = 6.0;
-        float h0 = lgN(p / 300.0 + vec2(t * 0.25, t * 0.1)) + 0.5 * lgN(p / 110.0 - vec2(t * 0.4, -t * 0.3)) + 0.25 * lgN(p / 45.0 + t * 0.6);
-        float hx = lgN((p + vec2(e, 0.0)) / 300.0 + vec2(t * 0.25, t * 0.1)) + 0.5 * lgN((p + vec2(e, 0.0)) / 110.0 - vec2(t * 0.4, -t * 0.3)) + 0.25 * lgN((p + vec2(e, 0.0)) / 45.0 + t * 0.6);
-        float hz = lgN((p + vec2(0.0, e)) / 300.0 + vec2(t * 0.25, t * 0.1)) + 0.5 * lgN((p + vec2(0.0, e)) / 110.0 - vec2(t * 0.4, -t * 0.3)) + 0.25 * lgN((p + vec2(0.0, e)) / 45.0 + t * 0.6);
-        vec3 N = normalize(vec3((h0 - hx) * 2.2, 1.0, (h0 - hz) * 2.2)), V = normalize(cameraPosition - vW), L = lgSun();
-        float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-        vec3 refl = lgSky(reflect(-V, N)) * (uEnh == 1 ? 1.0 : 0.9), lit = lgLight(vec3(0.0, 1.0, 0.0));
-        // seen into: turquoise shallow, deep blue deeper; past "clear to" no bottom shows (opaque, the open sea's own colour)
-        float vis = smoothstep(0.0, uVis, depth), k = 1.0 - exp(-depth / (uVis * 0.4));
-        vec3 shallow = vec3(0.32, 0.86, 0.78), deep = vec3(0.03, 0.24, 0.40);
-        vec3 wc = mix(mix(shallow, deep, k) * lit, uSeaAvg, smoothstep(0.35, 1.0, vis) * smoothstep(0.45, 0.1, m));
-        float a = mix(0.12, 1.0, pow(vis, 0.8));
-        vec3 col = mix(wc, refl, fres * 0.85);
-        float spec = pow(max(dot(reflect(-L, N), V), 0.0), 220.0) * max(L.y, 0.0) * lgSunK();
-        col += (uEnh == 1 && uAtmo == 1 ? uSunCol + 0.3 : vec3(1.0)) * spec * 1.6 * (1.0 - uRainFx); a = max(a, min(spec * 2.0, 1.0));
-        // surf: waves breaking where the floor comes up near the surface (the rim, the shores), in bands that roll in
-        float shoal = smoothstep(90.0, 15.0, depth), band = 0.5 + 0.5 * sin(t * 1.7 - m * 30.0 + lgN(p / 700.0) * 6.0);
-        float foam = max(shoal * smoothstep(0.75, 0.3, m), smoothstep(30.0, 4.0, depth)) * smoothstep(0.35, 0.9, band * 0.7 + lgN(p / 90.0 + t * 0.3) * 0.5);
-        col = mix(col, vec3(0.95, 0.98, 1.0) * lit, foam * 0.85); a = max(a, foam * 0.9);
-        gl_FragColor = vec4(lgFog(col, vW), a);
       }` });
 }
 // shapes, each from 0 up (unit size): brain coral, branching coral, a fan, tube sponges, a rock, a fish
@@ -23557,7 +23243,7 @@ function lagoonUi() {
     opt(id).addEventListener('input', e => { opt(id + 'V').textContent = k === 'rim' || k === 'surf' || k === 'tint' || k === 'flow' || k === 'glow' || k === 'diff' ? (+e.target.value).toFixed(2) : k === 'coral' || k === 'fish' ? (+e.target.value).toFixed(1) : e.target.value; if (k === 'brush') { const isle = state.isleShown; if (isle) lagoonCfgOf(isle).brush = +e.target.value; } if (k === 'tint') seaU.uLagoonTint.value = +e.target.value; if (k === 'diff') lagDiffU.value = +e.target.value; if (k === 'glow') seaU.uLagoonGlow.value = +e.target.value; if (k === 'flow') { const isle = state.isleShown; if (isle) lagoonCfgOf(isle).flow = +e.target.value; } if (k === 'surf') seaU.uLagoonSurf.value = +e.target.value; if (k === 'vis') seaU.uLagoonVis.value = +e.target.value; });
   }
 }
-window.lba2 = { animEdit, encodeAnim, animSet, work, markDirty, undoOrder, undoNext, flushPendingEdits, dropEmptySections, secRemove, secRestore, keepOnGround, settingsAll, exportGameFiles, shoreDiagonalsAround, groundCopy, groundPasteAt, GCLIP, stampsLoad, grassEdgesAround, grassEdgeSquare, sqClass, paintKindSquare, groundKinds, newSectionAt, landBrushOn, isleAddSection, squareLook, snapSection, rebox, isleBody, renumber, cloneDecor, isleHist, sectionAt, buildIsleObjects, refreshCharacters, setUndo, settingsSnap, isleUndo, lightning, bodyFix, kitKeepModel, kitSave, trayAdd, skyU, artCfg, applyArt, lagMaskOf, lagBrush, lagDab, lagUpload, sendell, sendellCfg, sendellToggle, sendellFrame, sendellAim, playCycleWorld, lagoon, lagoonCfg, lagoonBuild, lagoonQ, lagoonBed, lagoonUi, headEd, headOpen, headBuild, entryOriginal, headSwap, encodeBody, headBone, headSwapFrom, commitModel, eyeMouse, eyeMouseAim, eyeDataFor, eyeTick, eyeRole, measureFrames, prof, sandFrame, sandCfg, sandU, trail, trailStamp, trailFollow, trailClear, sandSoundsOf, sandSyncUi, buildEyes, findEyeFaces, eyeEd, eyeOpen, eyeApply, eyeRigs, saveEyeRigs, u8b64, b64u8, eyeHash, EYE_STYLES, setModelEdit, modelEdit, ovalEyes, heroThrowDemo, saveLooks, rayOf, rayBeams, motion, motionCfg, heroMotionGroups, saveLights, spinFrame, grassAO, grassBakeAO, commitModelEdit, ssao, ssaoPass, shadeWatch: () => shadeWatch, bakeGroundShade, bakeSelfAO, selfAOFrame, emitters: () => emitters, EMITTER_KINDS, emitterAdd, emitterSelect, fineAO: () => fineAO, bakeFineAO, heroSpot: () => heroSpot, medallionModel, pageHD, sway, swayPrep, isleObjUniforms, trample, grassCfg, grass, grassU, buildGrass, photo, setPhoto, photoOverlays, projectHolds, actorTwin, hideActorTwins, ctxShow, ctxActorOpen, actorMenuAct, diskBoot, diskProj, diskSave, seaU, project, projectGather, projectWrite, projectOpenText, journal, journalTick, journalOffer, journalSnap, journalRestore, journalOp, beaconSetFor, toggleBeacons, beaconMeshes, RAG, roomActorLayer, isoProject, brickBake, brickInfo, blockBakeCtx, roomField, bakeSmooth, roomBrick, boxFace, magicShock, actorHit, actorTestHit, playActorAtRay, actorDie, deathCfg, ragFrame, starsLive: () => stars, magicWispBurst, magicWisps, parseHqr, hqrEntryData, parseBody, lzDecode, lzEncode, buildHqr, selfTest, state, addArchive, select, texAnim, parseAnim, poseBody, animGroupsAt, player, setAnim, tickAnim,
+window.lba2 = { animEdit, encodeAnim, animSet, work, markDirty, undoOrder, undoNext, flushPendingEdits, dropEmptySections, secRemove, secRestore, keepOnGround, settingsAll, exportGameFiles, shoreDiagonalsAround, groundCopy, groundPasteAt, GCLIP, stampsLoad, grassEdgesAround, grassEdgeSquare, sqClass, paintKindSquare, groundKinds, newSectionAt, landBrushOn, isleAddSection, squareLook, snapSection, rebox, isleBody, renumber, cloneDecor, isleHist, sectionAt, buildIsleObjects, refreshCharacters, setUndo, settingsSnap, isleUndo, lightning, bodyFix, kitKeepModel, kitSave, trayAdd, skyU, artCfg, applyArt, lagMaskOf, lagBrush, lagDab, lagUpload, sendell, sendellCfg, sendellToggle, sendellFrame, sendellAim, playCycleWorld, lagoon, lagoonCfg, lagoonBuild, lagoonQ, lagoonBed, lagoonUi, headEd, headOpen, headBuild, entryOriginal, headSwap, encodeBody, headBone, headSwapFrom, commitModel, eyeMouse, eyeMouseAim, eyeDataFor, eyeTick, eyeRole, measureFrames, prof, sandFrame, sandCfg, sandU, trail, trailStamp, trailFollow, trailClear, sandSoundsOf, sandSyncUi, buildEyes, findEyeFaces, eyeEd, eyeOpen, eyeApply, eyeRigs, saveEyeRigs, u8b64, b64u8, eyeHash, EYE_STYLES, setModelEdit, modelEdit, heroThrowDemo, saveLooks, rayOf, rayBeams, motion, motionCfg, heroMotionGroups, saveLights, spinFrame, grassAO, grassBakeAO, commitModelEdit, ssao, ssaoPass, shadeWatch: () => shadeWatch, bakeGroundShade, bakeSelfAO, selfAOFrame, emitters: () => emitters, EMITTER_KINDS, emitterAdd, emitterSelect, fineAO: () => fineAO, bakeFineAO, heroSpot: () => heroSpot, pageHD, sway, swayPrep, isleObjUniforms, trample, grassCfg, grass, grassU, buildGrass, photo, setPhoto, photoOverlays, projectHolds, actorTwin, hideActorTwins, ctxShow, ctxActorOpen, actorMenuAct, diskBoot, diskProj, diskSave, seaU, project, projectGather, projectWrite, projectOpenText, journal, journalTick, journalOffer, journalSnap, journalRestore, journalOp, beaconSetFor, toggleBeacons, beaconMeshes, RAG, roomActorLayer, isoProject, brickBake, brickInfo, blockBakeCtx, roomField, bakeSmooth, roomBrick, boxFace, magicShock, actorHit, actorTestHit, playActorAtRay, actorDie, deathCfg, ragFrame, starsLive: () => stars, magicWispBurst, magicWisps, parseHqr, hqrEntryData, parseBody, lzDecode, lzEncode, buildHqr, selfTest, state, addArchive, select, texAnim, parseAnim, poseBody, animGroupsAt, player, setAnim, tickAnim,
   parseIsland, buildTerrainGeometry, selectIsland, isleLayers, betaMatrix, camera, controls,
   parseBkg, parseRoomGrid, roomLibrary, roomBrick, renderRoom, showRoom, isoView, parseScene, loadScenes, actorModel, drawRoom, decodeRawSprite, actorSprite,
   roomEdit, applyEdit, undoRedo, setTool, roomTarget, editClick, blockCells, blockInstance, encodeRoomGrid, encodeColumn, rebuildHqr, buildEditedBkg,
@@ -23571,7 +23257,7 @@ window.lba2 = { animEdit, encodeAnim, animSet, work, markDirty, undoOrder, undoN
   textFile, encodeTextFile, buildEditedText, openDialogue, setDialText, addDialText, dialEdit, dialUndo, findInGame, openScenePlace,
   modelEdit, moveBodyPoints, commitModel, modelUndo, setModelEdit, refreshModel, changedModels, saveModels,
   uniqObjs, recKey, makeUnique, shareToAll, shareAgain, decorKey, secOfDecor, scopeObj, selRK,
-  lightCfg, lampCfg, lampPow, isleGizmo, gizmoPivot, isleGizmoFrame, lightBase, keepOrbitAhead, setLook, lightIcons, lightIconAt, grabLight, lightSelOf, objEdit, enterObjEdit, exitObjEdit, selectLayer, setPicked, togglePicked, objLayers, objPieces, makeModelUnique, discardObjEdit, revertObjEdit, updateEditPanel, editHit, setHover, oblOriginal, islandModelSrc, startObjEdit, bodyParts, encodeBody, detachParts, flickAt, flickSeed, roomLamps, get roomLampSel() { return roomLampSel; }, roomLampPick, updateRoomLampUi, paintLampGlow, roomView, roomFx, syncRoomFx, roomLightSwap, roomFlickPaint, roomCtxOpen, roomMenuAct, lampFlameSpot, get roomProf() { return roomProf; }, roomObjectCells, roomMoveStart, roomMoveStep, roomMoveEnd, roomLightAt, roomActorLightFn, roomRecolor, recolorLut, recolorOpen, recolorSource, toOklab, roomLooks, roomLook, roomLookEnter, lampDefaults, roomHiBuild, paintRoomHighlights, roomGlowBuild, roomGlowColour, lampSpots, roomFree, lampMove, get roomLightCfg() { return roomLightCfg; }, lightVals, brickIsThing, litSphereGeo, msel, grpCfg, grpLive, isleGroups, groupsResolve, mselSet, mselToggle, mselGroup, mselUngroup, mselCopy, mselPaste, mselDelete, mselNudge, mselApply, mselSnap, pickGroup, mselMulti, mselCenter, freeListOf, mselClick, mselClear, mselBar, keysFollow, keysSnapshot, get keySnapSize() { return keySnap.size; }, get multiClip() { return multiClip; }, skyU, isleShade, bakeGroundShade, scheduleGroundShade, buildHeightMap, copyTextures, pageNow, pageUsed, pageSource, palMap, texFaces, freeRect, trayPartBytes, applyPagePatches, magnetStart, magnetAdjust, magnetEnd, magnetGuide, deletePicked, gz, matCopy, matPaste, matCopyObject, matPasteObject, get matClip() { return matClip; }, kitMatTarget, kitPartMaterial, kitGlow, kitMatSet, kitCarryLooks, placeMatBox, editPreview, objBadges, updateBadges, copyBodyToTray, currentPose, editKey, selOfEdited, editPickLight, updateMeLights, ctxEditOpen, editMenuAct, emitFrame, lookFrame, setPicked, editHit, extractBody, flattenBody, barBody, extraMeshes, partQuat, tilted, trayAdd, copyToTray, renderTray, trayStartPlacing, trayStopPlacing, trayPlaceClick, barStart, barClick, barStop, surfacePoint, addKitPart, kitById, kitPlaced, kitDragStart, kitDragMove, kitDragEnd, kitTarget, modelLookKey, meMatTarget, updateMeMat, glowPolys, ctxOpen, ctxClose, ctxm, play, playStart, playStop, playStep, playKeys, heroAnim, heroBodyNum, groundWord, standable, supportAt, heroTryMove, sfx, sfxPlay, file3dActions, heroAnimRec, sfxBuf, imaWav, playTalk, dialogNext, playActorsFrame, playSceneOf, musicName, gameCamCut, footSound, actorLines, zoneLines, omItems, omRender, omPick, scenePick, lightFocused, pickLightSel, updateInspector, worldApply, worldApplyId, worldSnap, WORLD_PRESETS, worldUi, renderWorldMenu, dirtyFiles, editorHidden, applyHidden, emitFrame, emitView, addGlowFace, addFreeLight, setLightAdding, lightName, selKey, collectLights, lightsAll: () => lightsAll, selRecord, setIsleTool, scaleBodyPoints, scaleStep, setGizmoMode, openModelPick, modelThumbs, mThumbs, startAdding, placeIslePanel, ipPos, kitAddAt, kitEdit, kitStore, putInKit, openKit, closeKit, writeKit, mergeKitModel, kitStartPlacing, kitClick, kitPaste, kitCopy, kitGround, kitNudge, editKitPart, addKitPart, restoreKitState, kitState, buildKitLayer, renderKitLib, deleteKit, exportKits, importKits, kitTarget, kitPartGroup, kitToWorld, kitKey, updateKitPanel, kitHash, rebuildHqr, packEntry, placeBodyPoints, partNudge, saveObl, objEditClick, refreshIsleModel, partPivot, objLook, lookEdit, lookState, copySelected, pasteAtMouse, moveCfg, wasd, wasdFrame, actorGroups, actorKey, thingLight, thingOf, showLpTab, updateLookBlock, lookFrame, glowNow, removeSelLight, updateLightSel, saveLampDefs, artCfg, applyArt, rimU, contactFrame, openGameFolder, lightEdit, editLightClick, decorLight, atmo, lampGlow, lampShadow, puddle, renderPuddleReflection, rainCfg, rainMesh, rainFrame, paintIso, glowSpot, lampSpot, isleLampFrame, isleEdit, setSkyPreset, atmoFrame, cyclePreset, clockLight, applyCycle, gradeColour, skyDome, enhU, renderShadowMap, updateLightPanel, terrainNormals, sunVector, renderer, scene, roomLight, relightRoom, roomShapeH, drawRoom, isoView, showRoom };
+  lightCfg, lampCfg, lampPow, isleGizmo, gizmoPivot, isleGizmoFrame, lightBase, keepOrbitAhead, setLook, lightIcons, lightIconAt, grabLight, lightSelOf, objEdit, enterObjEdit, exitObjEdit, selectLayer, setPicked, togglePicked, objLayers, objPieces, makeModelUnique, discardObjEdit, revertObjEdit, updateEditPanel, editHit, setHover, oblOriginal, islandModelSrc, startObjEdit, bodyParts, encodeBody, detachParts, flickAt, flickSeed, roomLamps, get roomLampSel() { return roomLampSel; }, roomLampPick, updateRoomLampUi, paintLampGlow, roomView, roomFx, syncRoomFx, roomLightSwap, roomFlickPaint, roomCtxOpen, roomMenuAct, lampFlameSpot, get roomProf() { return roomProf; }, roomObjectCells, roomMoveStart, roomMoveStep, roomMoveEnd, roomLightAt, roomActorLightFn, roomRecolor, recolorLut, recolorOpen, recolorSource, toOklab, roomLooks, roomLook, roomLookEnter, lampDefaults, roomHiBuild, paintRoomHighlights, roomGlowBuild, roomGlowColour, lampSpots, roomFree, lampMove, get roomLightCfg() { return roomLightCfg; }, lightVals, brickIsThing, litSphereGeo, msel, grpCfg, grpLive, isleGroups, groupsResolve, mselSet, mselToggle, mselGroup, mselUngroup, mselCopy, mselPaste, mselDelete, mselNudge, mselApply, mselSnap, pickGroup, mselMulti, mselCenter, freeListOf, mselClick, mselClear, mselBar, keysFollow, keysSnapshot, get keySnapSize() { return keySnap.size; }, get multiClip() { return multiClip; }, skyU, isleShade, bakeGroundShade, scheduleGroundShade, buildHeightMap, copyTextures, pageNow, pageUsed, pageSource, palMap, texFaces, freeRect, trayPartBytes, applyPagePatches, magnetStart, magnetAdjust, magnetEnd, magnetGuide, deletePicked, gz, matCopy, matPaste, matCopyObject, matPasteObject, get matClip() { return matClip; }, kitMatTarget, kitPartMaterial, kitGlow, kitMatSet, kitCarryLooks, placeMatBox, editPreview, objBadges, updateBadges, copyBodyToTray, currentPose, editKey, selOfEdited, editPickLight, updateMeLights, ctxEditOpen, editMenuAct, emitFrame, lookFrame, setPicked, editHit, extractBody, flattenBody, barBody, extraMeshes, partQuat, tilted, trayAdd, copyToTray, renderTray, trayStartPlacing, trayStopPlacing, trayPlaceClick, barStart, barClick, barStop, surfacePoint, addKitPart, kitById, kitPlaced, kitDragStart, kitDragMove, kitDragEnd, kitTarget, modelLookKey, meMatTarget, updateMeMat, glowPolys, ctxOpen, ctxClose, ctxm, play, playStart, playStop, playStep, playKeys, heroAnim, heroBodyNum, groundWord, standable, supportAt, heroTryMove, sfx, sfxPlay, file3dActions, heroAnimRec, sfxBuf, imaWav, playTalk, dialogNext, playActorsFrame, playSceneOf, musicName, gameCamCut, footSound, actorLines, zoneLines, omItems, omRender, omPick, scenePick, lightFocused, pickLightSel, updateInspector, worldApply, worldApplyId, worldSnap, WORLD_PRESETS, worldUi, renderWorldMenu, dirtyFiles, editorHidden, applyHidden, emitFrame, emitView, addGlowFace, addFreeLight, setLightAdding, lightName, selKey, collectLights, lightsAll: () => lightsAll, selRecord, setIsleTool, scaleBodyPoints, scaleStep, setGizmoMode, openModelPick, modelThumbs, mThumbs, startAdding, placeIslePanel, kitAddAt, kitEdit, kitStore, putInKit, openKit, closeKit, writeKit, mergeKitModel, kitStartPlacing, kitClick, kitPaste, kitCopy, kitGround, kitNudge, editKitPart, addKitPart, restoreKitState, kitState, buildKitLayer, renderKitLib, deleteKit, exportKits, importKits, kitTarget, kitPartGroup, kitToWorld, kitKey, updateKitPanel, kitHash, rebuildHqr, packEntry, placeBodyPoints, partNudge, saveObl, objEditClick, refreshIsleModel, partPivot, objLook, lookEdit, lookState, copySelected, pasteAtMouse, moveCfg, wasd, wasdFrame, actorGroups, actorKey, thingLight, thingOf, showLpTab, updateLookBlock, lookFrame, glowNow, removeSelLight, updateLightSel, saveLampDefs, artCfg, applyArt, rimU, contactFrame, openGameFolder, lightEdit, editLightClick, decorLight, atmo, lampGlow, lampShadow, puddle, renderPuddleReflection, rainCfg, rainMesh, rainFrame, paintIso, glowSpot, lampSpot, isleLampFrame, isleEdit, setSkyPreset, atmoFrame, cyclePreset, clockLight, applyCycle, gradeColour, skyDome, enhU, renderShadowMap, updateLightPanel, terrainNormals, sunVector, renderer, scene, roomLight, relightRoom, roomShapeH, drawRoom, isoView, showRoom };
 setMode('body');
 renderFileList();
 
@@ -23606,11 +23292,7 @@ function uiSync() {
   opt('ipInsp').classList.toggle('lit', !!(typeof lightEdit !== 'undefined' && lightEdit && lightEdit.sel));   // a light is picked: its settings first
   // the bar of the Objects tool: what you add, how the gizmo moves it
   setHid(opt('objBar'), !(!ip.hidden && !opt('ipObjects').hidden));
-  // the Objects panel: the scene, or the Library
-  const io = opt('ipObjects'), view = uiCfg.view === 'lib' ? 'lib' : 'scene';
-  if (io.dataset.view !== view) io.dataset.view = view;
-  opt('ipView').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
-  if (view === 'lib') { const kit = !opt('ipKitBlock').hidden, any = kit || !/^Nothing picked/.test(opt('ipObjH').textContent); setHid(opt('libSel'), !any); if (any && opt('libSelName').textContent !== (kit ? (opt('kpName').value || 'A kitbash') : opt('ipObjH').textContent)) opt('libSelName').textContent = kit ? (opt('kpName').value || 'A kitbash') : opt('ipObjH').textContent; }
+  const io = opt('ipObjects'); if (io.dataset.view !== 'scene') io.dataset.view = 'scene';   // (the kits and parts are in the build menu)
 }
 function uiSyncSoon() { if (uiShell.queued) return; uiShell.queued = true; queueMicrotask(uiSync); }
 new MutationObserver(uiSyncSoon).observe(opt('dock'), { attributes: true, subtree: true, attributeFilter: ['hidden', 'class'] });
@@ -23637,17 +23319,6 @@ opt('dockGrip').addEventListener('pointerdown', e => {
 });
 opt('dockGrip').addEventListener('dblclick', () => { uiCfg.dockW = 324; applyDockW(); saveUi(); });
 applyDockW();
-// the Objects panel: Scene or Library; the Library's search (kits by name, parts by name)
-opt('ipView').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (!b) return; uiCfg.view = b.dataset.view; saveUi(); uiSync(); });
-opt('libSelGo').addEventListener('click', () => { uiCfg.view = 'scene'; saveUi(); uiSync(); });
-function libFilter() {
-  const q = opt('libFind').value.trim().toLowerCase();
-  for (const el of opt('kitList').children) el.classList.toggle('lib-hide', !!q && !el.classList.contains('ly-h') && !el.textContent.toLowerCase().includes(q));
-  for (const el of opt('trayGrid').children) el.classList.toggle('lib-hide', !!q && !((el.textContent || '') + ' ' + (el.title || '')).toLowerCase().includes(q));
-}
-opt('libFind').addEventListener('input', libFilter);
-new MutationObserver(() => { if (opt('libFind').value) libFilter(); }).observe(opt('kitList'), { childList: true });
-new MutationObserver(() => { if (opt('libFind').value) libFilter(); }).observe(opt('trayGrid'), { childList: true });
 // the status line's whole text on hover (the bar shows one line of it)
 new MutationObserver(() => { statusEl.title = statusEl.textContent; }).observe(statusEl, { childList: true, characterData: true, subtree: true });
 uiSync();
@@ -23862,7 +23533,7 @@ const dockShow = () => { if (uiCfg.dockOff) setDockOff(false); };   // a menu it
    ========================================================================================================== */
 const bld = { cat: 'models', open: false, emit: null, beta: 0, mouse: null, q: '' };
 uiCfg.hot = uiCfg.hot && typeof uiCfg.hot === 'object' && !Array.isArray(uiCfg.hot) ? uiCfg.hot : {};
-uiCfg.view = 'scene';   // (the Library's kits and parts are in the build menu now)
+uiCfg.view = 'scene';   // (kits and parts are in the build menu)
 const BB_CATS = [['models', 'Models', '⬢'], ['kits', 'Kits', '❖'], ['parts', 'Parts', '⧉'], ['lights', 'Lights', '✦'], ['effects', 'Effects', '✺']];
 const BB_LIGHTS = [['light', 'Light', '✦', 'A light: on the ground it stands above it, on a wall just in front'], ['mood', 'Mood light', '◌', 'Unseen: no glow, no bulb; it only lights the place around it, by day too'], ['face', 'Glowing face', '▣', 'Click a face of an object (a window, a sign): it glows and lights what is in front of it']];
 const placeBeta = () => ((Math.round(bld.beta) % 4096) + 4096) % 4096;
@@ -24002,7 +23673,8 @@ function trayRemove(id) {
   const isle = state.isleShown; if (isle) { const h = isleHist(isle); h.undo.push({ label: `took part "${item.name}" out of the parts`, tray: { item, at } }); h.redo.length = 0; markDirty(); updateIsleUi(); }
   status(`Took "${item.name}" out of the parts (Ctrl+Z puts it back).`);
 }
-for (const [b, id] of [['bbKitNew', 'kitNew'], ['bbKitExport', 'kitExport']]) opt(b).addEventListener('click', () => { opt(id).click(); setTimeout(bbMenuRender, 100); });
+opt('bbKitNew').addEventListener('click', () => { kitNewHere(); setTimeout(bbMenuRender, 100); });
+opt('bbKitExport').addEventListener('click', () => exportKits());
 opt('bbKitImport').addEventListener('change', e => { const f = e.target.files[0]; if (f) importKits(f).then(() => { bbMenuRender(); bbHotRender(); }); e.target.value = ''; });
 document.addEventListener('pointerdown', e => { if (bld.open && !opt('buildMenu').contains(e.target) && !opt('bbOpen').contains(e.target) && !opt('ctxMenu').contains(e.target) && !opt('bbHot').contains(e.target)) bbMenu(false); }, true);
 // ---- effects: put down where you click

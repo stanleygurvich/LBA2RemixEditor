@@ -111,8 +111,6 @@ js/export-glb.js
 js/demo-selftest.js
 js/grass.js
 js/grass-shade.js
-js/medallion.js
-js/oval-eyes.js
 js/sendell.js
 js/lagoons.js
 js/shell.js

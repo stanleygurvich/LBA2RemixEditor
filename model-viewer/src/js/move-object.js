@@ -109,41 +109,6 @@ window.addEventListener('keydown', e => {
 let roomFlickLast = 0;
 const FLK_STEPS = [0.5, 0.625, 0.75, 0.875, 1.125, 1.25, 1.375, 1.5];   // the lamps' share, from half to one and a half
 const BAYER16 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
-// the pixels a lamp reaches (not under an actor), each with its lamp and its nine colours
-function roomFlickBuild(r, img, ctx, pal, pre) {
-  const { V, VE, F, w, h } = roomLight.flkRaw, [x0, y0] = r.box, D = img.data, E = roomLight.lit ? roomLight.lit.E : null, pos = [], vals = [], evals = [];
-  const LT = roomLight.lit, IN = roomLight.inTex.image.data, TN = roomLight.tone.image.data, lamp = [], tints = [], pids = [], RPD = roomLight.recolPid;
-  let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const k = (y + y0) * ISO_W + x + x0; if (r.who[k] < 0 || (r.ghost && r.ghost[k])) continue;
-    const i = y * w + x, o = i * 4; if (F[o + 2] < 1 || F[o] + F[o + 1] < 1) continue;   // no lamp light here
-    if (pre && (D[o] !== pre[o] || D[o + 1] !== pre[o + 1] || D[o + 2] !== pre[o + 2])) continue;   // an actor drawn over it
-    let moves = false; const N = r.idx[k], E0 = E ? E[i] : 0;
-    for (let q = 0; q < 8 && !moves; q++) moves = V[i * 8 + q] !== N || VE[i * 8 + q] !== E0;
-    if (!moves && LT) {   // the same colour at every step: only its tint can move; leave it when that's too faint to see
-      const t0 = TN[IN[o]] / 255, share = (F[o] + F[o + 1] / 255) / 255 * 4; if (LT.k * (0.35 + 2.6 * t0 * (1 - t0)) * share / 12 * LT.tint * 0.5 < 0.012) continue;
-    }
-    pos.push(i); lamp.push(F[o + 2] - 1); pids.push(RPD ? RPD[i] : 0);
-    { const t0 = TN[IN[o]] / 255, share = (F[o] + F[o + 1] / 255) / 255 * 4; tints.push(LT ? Math.min(1, LT.k * (0.35 + 2.6 * t0 * (1 - t0)) * share / 12) * LT.tint : 0); }
-    for (let q = 0; q < 4; q++) { vals.push(V[i * 8 + q]); evals.push(VE[i * 8 + q]); }
-    vals.push(r.idx[k]); evals.push(E ? E[i] : 0);
-    for (let q = 4; q < 8; q++) { vals.push(V[i * 8 + q]); evals.push(VE[i * 8 + q]); }
-    if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
-  }
-  if (pos.length) roomLight.flk = { pos: Int32Array.from(pos), lamp: Uint8Array.from(lamp), tint: Float32Array.from(tints), v: Uint8Array.from(vals), e: Uint8Array.from(evals), pid: Uint8Array.from(pids), luts: roomLight.recolLuts, img, ctx, pal, w, box: [bx0, by0, bx1 + 1, by1 + 1] };
-}
-// a pixel in a lamp's light: the palette's colour, tinted toward the lamp's colour by the lamp's share of its light, and
-// brightened past the drawn colour (what the palette can't do evenly) in the lamp's colour. s: the lamp's share, scaled (flicker)
-function lampLitRGB(D, o, pal, c3, i, s, eB) {
-  const lt = roomLight.lit, F = lt && lt.F; let R = pal[c3], G = pal[c3 + 1], B = pal[c3 + 2];
-  const li = F ? F[i * 4 + 2] - 1 : -1, col = li >= 0 ? lt.cols[li] : null;
-  if (col) {
-    const IN = roomLight.inTex.image.data, TN = roomLight.tone.image.data, t0 = TN[IN[i * 4]] / 255, wt = 0.35 + 2.6 * t0 * (1 - t0);
-    const share = (F[i * 4] + F[i * 4 + 1] / 255) / 255 * 4 * s, t = Math.min(1, lt.k * wt * share / 12) * lt.tint, over = eB / 382.5;
-    R *= (1 - t + t * col[0]) * (1 + over * col[0]); G *= (1 - t + t * col[1]) * (1 + over * col[1]); B *= (1 - t + t * col[2]) * (1 + over * col[2]);
-  } else if (eB) { const f = 1 + eB / 382.5; R *= f; G *= f; B *= f; }
-  D[o] = R > 255 ? 255 : R; D[o + 1] = G > 255 ? 255 : G; D[o + 2] = B > 255 ? 255 : B;
-}
 // this moment's flicker: each lamp's step (-4 ... 4), and the pixels it reaches in that step's colours
 function roomFlickPaint(t) {
   if (!roomLight.lamps) return;

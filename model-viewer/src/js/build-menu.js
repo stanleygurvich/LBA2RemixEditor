@@ -10,7 +10,7 @@
    ========================================================================================================== */
 const bld = { cat: 'models', open: false, emit: null, beta: 0, mouse: null, q: '' };
 uiCfg.hot = uiCfg.hot && typeof uiCfg.hot === 'object' && !Array.isArray(uiCfg.hot) ? uiCfg.hot : {};
-uiCfg.view = 'scene';   // (the Library's kits and parts are in the build menu now)
+uiCfg.view = 'scene';   // (kits and parts are in the build menu)
 const BB_CATS = [['models', 'Models', '⬢'], ['kits', 'Kits', '❖'], ['parts', 'Parts', '⧉'], ['lights', 'Lights', '✦'], ['effects', 'Effects', '✺']];
 const BB_LIGHTS = [['light', 'Light', '✦', 'A light: on the ground it stands above it, on a wall just in front'], ['mood', 'Mood light', '◌', 'Unseen: no glow, no bulb; it only lights the place around it, by day too'], ['face', 'Glowing face', '▣', 'Click a face of an object (a window, a sign): it glows and lights what is in front of it']];
 const placeBeta = () => ((Math.round(bld.beta) % 4096) + 4096) % 4096;
@@ -150,7 +150,8 @@ function trayRemove(id) {
   const isle = state.isleShown; if (isle) { const h = isleHist(isle); h.undo.push({ label: `took part "${item.name}" out of the parts`, tray: { item, at } }); h.redo.length = 0; markDirty(); updateIsleUi(); }
   status(`Took "${item.name}" out of the parts (Ctrl+Z puts it back).`);
 }
-for (const [b, id] of [['bbKitNew', 'kitNew'], ['bbKitExport', 'kitExport']]) opt(b).addEventListener('click', () => { opt(id).click(); setTimeout(bbMenuRender, 100); });
+opt('bbKitNew').addEventListener('click', () => { kitNewHere(); setTimeout(bbMenuRender, 100); });
+opt('bbKitExport').addEventListener('click', () => exportKits());
 opt('bbKitImport').addEventListener('change', e => { const f = e.target.files[0]; if (f) importKits(f).then(() => { bbMenuRender(); bbHotRender(); }); e.target.value = ''; });
 document.addEventListener('pointerdown', e => { if (bld.open && !opt('buildMenu').contains(e.target) && !opt('bbOpen').contains(e.target) && !opt('ctxMenu').contains(e.target) && !opt('bbHot').contains(e.target)) bbMenu(false); }, true);
 // ---- effects: put down where you click

@@ -76,20 +76,6 @@ window.addEventListener('pointerup', e => {
   if (!LAND.on || !LAND.down) return; LAND.down = false;
   if (LAND.touch && LAND.touch.size) commitIsleEdit(LAND.touch, LAND.sink ? 'sank land (land brush)' : 'painted land (land brush)'); LAND.touch = null;
 }, true);
-function landLift(p, dir) {
-  const isle = state.isleShown, P = isle.parsed, R = (LAND.r = isleEdit.sculpt.radius), gx0 = p.x / SQUARE, gz0 = p.z / SQUARE, touched = new Set();
-  if (!LAND.touch) LAND.touch = new Map();
-  for (let gz = Math.floor(gz0 - R) - 1; gz <= Math.ceil(gz0 + R) + 1; gz++) for (let gx = Math.floor(gx0 - R) - 1; gx <= Math.ceil(gx0 + R) + 1; gx++) {
-    const d = Math.hypot(gx - gx0, gz - gz0); if (d > R) continue;
-    const vs = vertexSections(P, gx, gz); if (!vs.length || vs.some(([s]) => !s.added)) continue;
-    const t = 1 - d / R, k = t * t * (3 - 2 * t);
-    for (const [s, i] of vs) { snapSection(LAND.touch, s, 'y'); s.y[i] = Math.max(-2000, Math.min(12000, Math.round(s.y[i] + dir * 70 * k))); touched.add(s); }
-  }
-  if (!touched.size) return;
-  landRefresh(gx0, gz0, R, touched);
-  const fl = () => { pendingCommits.delete('land'); clearTimeout(LAND.liftT); if (LAND.touch && LAND.touch.size && !LAND.down) { commitIsleEdit(LAND.touch, dir > 0 ? 'raised ground (land brush)' : 'lowered ground (land brush)'); LAND.touch = null; } };
-  clearTimeout(LAND.liftT); LAND.liftT = setTimeout(fl, 500); pendingCommits.set('land', fl);
-}
 // (the wheel: the terrain bar's own handler below — the wheel zooms, Shift+wheel sizes the brush)
 window.addEventListener('keydown', e => {
   if (LAND.on && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); isleEdit.sculpt.mode = 'raise'; updateIsleUi(); sculptModeSync(); return; }

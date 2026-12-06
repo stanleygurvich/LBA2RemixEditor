@@ -630,13 +630,14 @@ opt('kpWriteOne').addEventListener('click', () => { if (kitEdit.sel) writeKit(ki
 opt('kpDone').addEventListener('click', closeKit);
 opt('kpPartModel').addEventListener('click', editKitPart);
 opt('kpPartDel').addEventListener('click', removeKitPart);
-opt('kitNew').addEventListener('click', () => {
+function kitNewHere() {   // a new empty kit, placed and opened where you look
   const isle = state.isleShown; if (!isle) return;
   const t = controls.target, gy = groundHeight(isle.parsed, t.x, t.z); let pl = null;
   kitStep('made a new kit', () => { const kit = newKit(isle); pl = { id: kitUid(), kit: kit.id, x: Math.round(t.x), y: Math.round(gy ?? t.y), z: Math.round(t.z), beta: 0 }; kitPlaced(isle).push(pl); });
   if (pl) openKit(kitPlaced(isle).find(x => x.id === pl.id));
   status('A new empty kit, open where you look: add models with "Add model", or Ctrl+V an object you copied.');
-});
+}
+opt('kitNew').addEventListener('click', kitNewHere);
 opt('kitExport').addEventListener('click', exportKits);
 opt('kitImport').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importKits(f); });
 opt('kitList').addEventListener('click', e => {

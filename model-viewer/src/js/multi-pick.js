@@ -408,7 +408,6 @@ opt('lsNow').addEventListener('click', e => {
   updateInspector();
 });
 opt('lsMakeFace').addEventListener('click', () => { setLightAdding('face'); status('Click the face of it that should glow (a window, a sign).'); });
-opt('ipAddKit').addEventListener('click', () => opt('kitNew').click());
 // the picker can also swap the picked object's model
 const startAdding0 = startAdding;
 startAdding = function (n) {
@@ -421,6 +420,5 @@ startAdding = function (n) {
   startAdding0(n);
 };
 opt('ipSwap').addEventListener('click', () => { if (!isleEdit.sel) return; const d = isleEdit.sel; bbPick(`Change model ${d.body} to…`, ['models'], it => { if (isleEdit.sel !== d) return; opt('ipModel').value = it.id; opt('ipModel').dispatchEvent(new Event('change')); }); });
-opt('ipAdd').addEventListener('click', () => { mpState.swap = false; if (lightEdit.adding) { lightEdit.adding = null; updateLightsUi(); } }, true);
 opt('ipPic').addEventListener('click', () => opt('ipSwap').click());
 

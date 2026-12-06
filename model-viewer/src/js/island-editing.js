@@ -411,8 +411,6 @@ function updateIsleUi() {
     const set = (id, v) => { const el = opt(id); if (document.activeElement !== el) el.value = v; };
     set('ipModel', d.body); set('ipX', d.x); set('ipY', d.y); set('ipZ', d.z); set('ipBeta', d.beta); set('ipCode', d.codeJeu); set('ipVar', d.numvar);
   } else opt('ipSel').textContent = 'Click an object to pick it.';
-  opt('ipAdd').classList.toggle('on', isleEdit.adding);
-  opt('ipAdd').querySelector('.lb').textContent = isleEdit.adding ? 'Stop' : 'Object'; opt('ipAdd').classList.toggle('on', !!isleEdit.adding);
   opt('ipAddNote').hidden = !isleEdit.adding; if (isleEdit.adding) opt('ipAddNote').textContent = kitEdit && kitEdit.open ? `Click where model ${isleEdit.addModel} goes in the kit. Shift+click keeps adding; Esc stops.` : `Click the ground where model ${isleEdit.addModel} goes. Shift+click keeps adding; Esc stops.`;
   opt('ipModelSec').hidden = !d && !(objEdit && objEdit.on);
   if (d) opt('ipModelH').textContent = modelName(state.isleShown, d.body);
@@ -593,7 +591,6 @@ opt('isleSave').addEventListener('click', saveIle);
 opt('ipRadius').addEventListener('input', e => { isleEdit.sculpt.radius = +e.target.value; opt('ipRadiusVal').textContent = e.target.value; });
 opt('ipStrength').addEventListener('input', e => { isleEdit.sculpt.strength = +e.target.value; opt('ipStrengthVal').textContent = e.target.value; });
 opt('ipFollow').addEventListener('change', e => { isleEdit.sculpt.follow = e.target.checked; });
-opt('ipAdd').addEventListener('click', () => { if (isleEdit.adding) { isleEdit.adding = false; removeGhost(); updateIsleUi(); return; } openModelPick(false); });
 opt('ipGround').addEventListener('click', groundSelected);
 // double-click an object to edit its parts; while editing, double-click off the model to leave (as Done); double-click
 // the gizmo's arrows to put the object on the ground under it

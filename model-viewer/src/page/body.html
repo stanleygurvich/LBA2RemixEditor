@@ -212,14 +212,6 @@
     </div>
     <div id="objBar" class="tool-bar" hidden>
       <span class="tb-group"><button class="tb-btn" id="bbOpen" title="The build menu: every piece by kind (B)"><span class="ic">&#9638;</span>Build<span class="k">B</span></button><span id="bbHot" title="The last nine pieces you used: keys 1 to 9"></span><span class="tb-sep"></span></span>
-      <span class="tb-group" id="ipAddBar">
-        <button class="tb-btn" id="ipAdd" title="Add an object: pick a model from pictures, then click where it goes"><span class="ic">&#11042;</span><span class="lb">Object</span></button>
-        <button class="tb-btn" id="liAddLight" title="Put down a light: click where it goes (on the ground it stands above it, on a wall just in front)"><span class="ic">&#10022;</span>Light</button>
-        <button class="tb-btn" id="liAddMood" title="A mood light: unseen (no glow, no bulb), it only lights the place around it, by day too"><span class="ic">&#9676;</span>Mood</button>
-        <button class="tb-btn" id="liAddFace" title="A glowing face: click a face of an object (a window, a sign); it glows and lights what is in front of it"><span class="ic">&#9635;</span>Glow</button>
-        <button class="tb-btn" id="ipAddKit" title="A new empty kit (a container of objects kept in the editor), open where you look"><span class="ic">&#10070;</span>Kitbash</button>
-        <span class="tb-sep"></span>
-      </span>
       
     </div>
     <div id="terrainBar" hidden>
@@ -297,10 +289,9 @@
     </section>
     </div>
     <div id="islePanel" hidden>
-      <div id="ipHead" hidden><span id="ipTitle">Objects</span><button id="ipHelp">?</button><button id="ipFold">–</button></div>
+      <span id="ipTitle" hidden>Objects</span>
       <div id="ipBody">
       <div id="ipObjects">
-        <div id="ipView" class="seg"><button data-view="scene" title="Everything on the island, and what is picked">Scene</button><button data-view="lib" title="Your kitbash and the parts tray: things to place">Library</button></div>
         
         <div id="ipAddNote" class="me-picked on" hidden></div>
         <div id="liAdding" class="me-picked on" hidden></div>
@@ -312,7 +303,6 @@
           
         </div>
         <div id="libBox">
-          <input id="libFind" type="search" placeholder="Find a kit or a part…" autocomplete="off">
           <section id="kitSec" class="only-isle" hidden>
             <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:nowrap"><h2 style="margin:0" title="Containers of objects kept in the editor, not in the game's files">Your kitbash</h2>
               <span class="row" style="flex-wrap:nowrap"><button id="kitNew" title="A new empty kit, placed and opened where you look">New</button><button id="kitExport" title="Save every kit to a file (a backup, or to share)">Export</button><label class="btn" title="Load kits from a file you exported">Import<input id="kitImport" type="file" accept=".json,application/json"></label></span></div>
@@ -322,7 +312,6 @@
             <div id="trayGrid"></div>
           </section>
         </div>
-        <div id="libSel" hidden><span>Picked: <b id="libSelName"></b></span><button id="libSelGo" title="Back to the scene's list and what is picked">Inspect</button></div>
         <div id="ipKitBlock" hidden>
           <div id="kpPlaced">
             <h2>Kitbash</h2>
@@ -343,7 +332,7 @@
             <div class="row"><button id="kpPartModel" title="Edit this part's model piece by piece: the kit's own copy, the island's .OBL (models) is left alone">Edit its model…</button><button id="kpPartDel" title="Delete">Remove part</button></div>
             <div id="kpMatHome"></div>
             <div class="row" style="margin-top:6px"><button id="kpAdd" title="Pick a model from pictures, then click where it goes in the kit">+ Add a part…</button><button id="kpBar" title="A bar (the game's line piece, as the sign bars): click where it starts, then where it ends. It takes the colour you start on.">+ Bar</button></div>
-            <div class="me-tips" style="margin-top:4px"><div><b>T</b> turns the picked part: drag any of the three rings (the game turns objects only around Y, so other turns are built into the part's model when you write the kit in). With Grid on, turns go by 22.5°.</div><div>Parts from the <b>tray</b> (under Your kits): click one, then click where it goes.</div></div>
+            <div class="me-tips" style="margin-top:4px"><div><b>T</b> turns the picked part: drag any of the three rings (the game turns objects only around Y, so other turns are built into the part's model when you write the kit in). With Grid on, turns go by 22.5°.</div><div>Parts from the <b>tray</b> (the build menu's Parts, B): click one, then click where it goes.</div></div>
             <div class="me-tips" style="margin-top:6px">
               <div><b>Click</b> a part to pick it; <b>drag the arrows</b> to move it (<b>T</b>: turn), or the arrow keys, PageUp/PageDown and <b>Z/X</b>.</div>
               <div><b>Ctrl+V</b> adds an object you copied (Ctrl+C) under the mouse; <b>Ctrl+C</b> on a part copies it.</div>
@@ -421,7 +410,7 @@
         </div>
         </div>
         </div>
-        <div class="hint ip-help">Click picks an object, a light (or its icon) or an actor; the list does too (double-click goes to it, the eye hides it while you work). The gizmo moves, turns or scales what is picked (the top bar: Move, Turn, Scale; Free or Grid). Arrow keys move it as the view faces (Shift: further), PageUp/PageDown raise and lower, Z/X turn, + and − scale its model, T turns, G or a double-click puts it on the ground, Delete removes it. Ctrl+C copies, Ctrl+V pastes under the mouse.</div>
+        <div class="hint ip-help">Click picks an object, a light (or its icon) or an actor; the list does too (double-click goes to it, the eye hides it while you work). The gizmo moves, turns or scales what is picked (the shelf on the left of the view: Move, Turn, Scale; Free or Grid). Arrow keys move it as the view faces (Shift: further), PageUp/PageDown raise and lower, Z/X turn, + and − scale its model, T turns, G or a double-click puts it on the ground, Delete removes it. Ctrl+C copies, Ctrl+V pastes under the mouse.</div>
       </div>
       <div id="ipSculpt">
         <h2>Sculpt</h2>

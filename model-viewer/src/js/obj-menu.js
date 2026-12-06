@@ -81,7 +81,7 @@ function ctxKitOpen(x, y, k) {
     [CM('kopen', 'Open the kitbash', { icon: '❖', key: 'Enter', tip: 'Move, turn, add and remove its parts' }), p ? CM('kedit', 'Edit this part…', { icon: '✎', tip: "The kit's own copy of its model" }) : null,
       p ? CM('klight', p.emits && p.emits.length ? 'Its glow…' : 'Make this part glow', { icon: '✺', tip: 'The part glows and lights the place' }) : null],
     [CM('kground', 'On the ground', { icon: '⤓', key: 'G' })],
-    [CM('kdel', 'Take it off the island', { icon: '✕', key: 'Del', danger: true, tip: 'It stays in the Library' })]] });
+    [CM('kdel', 'Take it off the island', { icon: '✕', key: 'Del', danger: true, tip: 'The kit itself stays in the build menu (B > Kits)' })]] });
 }
 function kitMenuAct(a, k) {
   if (a === 'kedit' || a === 'klight' || a === 'kopen') dockShow();

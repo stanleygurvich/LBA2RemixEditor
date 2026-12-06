@@ -53,24 +53,6 @@ function fadeGizmo(tc, k) {   // the handle under the pointer still lights up fu
 }
 /* Slim gizmos: the arrows keep one small head each (no backward heads, no plane squares), a small middle handle, and
    narrower grab zones; the turn gizmo keeps only its axis rings (no screen ring, no ball), small, just outside the middle. */
-function slimGizmo(tc) {
-  const G = tc._gizmo; if (!G) return;
-  const geoAt = (m, f) => { const g = m.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); f(g, c); g.translate(c.x, c.y, c.z); m.geometry = g; };
-  const drop = (grp, names) => { for (const o of [...grp.children]) if (names.includes(o.name)) grp.remove(o); };
-  const T = G.gizmo.translate, TP = G.picker.translate;
-  drop(T, ['XY', 'YZ', 'XZ']); drop(TP, ['XY', 'YZ', 'XZ']);
-  const axisOf = n => n === 'X' ? 0 : n === 'Y' ? 1 : 2;
-  for (const grp of [T, TP]) for (const o of [...grp.children]) {
-    if (!['X', 'Y', 'Z', 'XYZ'].includes(o.name) || !o.geometry) continue;
-    o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
-    if (o.name === 'XYZ') { o.geometry = o.geometry.clone(); o.geometry.scale(grp === T ? 0.55 : 0.6, grp === T ? 0.55 : 0.6, grp === T ? 0.55 : 0.6); continue; }
-    const a = axisOf(o.name), along = c.getComponent(a);
-    if (along < -0.05) { grp.remove(o); continue; }   // the backward head (and its grab zone)
-    if (grp === T && sz.getComponent(a) < 0.2) geoAt(o, g => g.scale(0.62, 0.62, 0.62));   // the head: smaller
-    if (grp === TP) { const s = [0.45, 0.45, 0.45]; s[a] = 1; geoAt(o, g => g.scale(...s)); }   // the grab zone: narrower
-  }
-  drop(G.gizmo.rotate, ['E', 'XYZE']); drop(G.picker.rotate, ['E', 'XYZE']);
-}
 // the gizmos' colours: X orange, Y teal, Z violet (a plane handle in the colour of the axis it faces along)
 const GIZMO_COL = { X: 0xf29a4a, Y: 0x2bb8a8, Z: 0x9b7bea, YZ: 0xf29a4a, XZ: 0x2bb8a8, XY: 0x9b7bea };
 function recolorGizmo(tc) {

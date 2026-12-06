@@ -21,11 +21,6 @@ function boxFace(X, Y) {
   if (Math.abs(x - 24) / 24 + Math.abs(y - 12) / 12 <= 1) return 0;
   return x < 24 ? (y > 12 + x / 2 && y < 26 + x / 2 ? 1 : -1) : (y > 36 - x / 2 && y < 50 - x / 2 ? 2 : -1);
 }
-// a box pixel inside the cube's outline by at least m (its edges have slope ½: the distance is the height over √1.25)
-function insideHex(X, Y, m) {
-  const x = X + 0.5, y = Y + 0.5, k = m * 1.118;
-  return x >= m && x <= 48 - m && y >= 12 - x / 2 + k && y >= (x - 24) / 2 + k && y <= 26 + x / 2 - k && y <= 50 - x / 2 - k;
-}
 const bakeTiles = new WeakMap();
 // what a brick's picture is, from its outline alone (kept per library): which faces of its cell it covers, and so its kind
 const bakeInfos = new WeakMap();

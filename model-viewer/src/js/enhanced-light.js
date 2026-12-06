@@ -30,7 +30,7 @@ try { const a = JSON.parse(localStorage.getItem('lba2.art') || 'null'); if (a &&
 // time of day for the islands (the sky block further on fills it in)
 const atmo = { preset: 'original', saved: null, dome: null, graded: false, live: null, time: 7, playing: false, speed: 1, last: 0 };
 const lampCfg = { on: true, picking: false, pow: 1, reach: 4, main: 1, defs: new Map(Object.entries(DEFAULT_LAMPS)), isle: new Map(), inst: new Map(), free: new Map() };   // inst: per light; free: lights put down
-const lampPow = () => lampCfg.on ? lampCfg.pow : 0;   // the top bar's Lights toggle
+const lampPow = () => lampCfg.on ? lampCfg.pow : 0;   // the Lights switch (World menu)
 const lightEdit = { on: false, sel: null, marker: null };   // editing lights one by one (island)
 try { const saved = JSON.parse(localStorage.getItem('lba2.lamps') || 'null'); if (saved && typeof saved === 'object') lampCfg.defs = new Map(Object.entries(saved).filter(([, v]) => Number.isInteger(v))); } catch { }
 function saveLampDefs() { try { localStorage.setItem('lba2.lamps', JSON.stringify(Object.fromEntries(lampCfg.defs))); } catch { } }

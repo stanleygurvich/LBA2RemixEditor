@@ -22,12 +22,12 @@ Test page: `http://127.0.0.1:8765/index.html?nodisk` (own storage), game from 87
 - #12 mirror every 3rd frame when still; lamp shadows every 6th when still; idle: every other frame after 4 s
 - #13 grass shade re-baked only round moved objects (objectsMoved); boxes' material disposed
 - #14 lightCarriers cache in collectLights; day cycle applyCycle 12 Hz; preserveDrawingBuffer off; View > Quality
+- #15 Edit its model (actor panel + menu) with ← Back; model names (Name this model…); actor types in characters list
+- #16 focusActor; scripts follow the pick in any tool; double-click a script line → editor at that line
+- #17 recolour a whole ramp (default) / only that part (bone)
+- #18 Play from the scene's start (right-click Play / Shift+click); animation editor (anim-edit.js, encodeAnim, ANIM.HQR export, journal); characters in objEdit ('body' source, actor menu > Edit its model > Here)
 
 ## To do (in order)
-- #15 "Edit its model" from an actor; model names in lists
-- #16 focusActor sync; double-click script line → edit there
-- #17 recolour a whole ramp; only picked part
-- #18 merge model editors (L), animation editor (L), Play from scene start
 - #19 delete dead Library/add-bar/floating code, medallionModel/ovalEyes, unused fns; fix stale help text
 - #20 key sheet from one table per mode; Escape double action; top bar wrap
 - #21 Generate panel into the dock; status fades

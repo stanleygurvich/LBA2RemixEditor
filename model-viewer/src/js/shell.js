@@ -29,11 +29,7 @@ function uiSync() {
   opt('ipInsp').classList.toggle('lit', !!(typeof lightEdit !== 'undefined' && lightEdit && lightEdit.sel));   // a light is picked: its settings first
   // the bar of the Objects tool: what you add, how the gizmo moves it
   setHid(opt('objBar'), !(!ip.hidden && !opt('ipObjects').hidden));
-  // the Objects panel: the scene, or the Library
-  const io = opt('ipObjects'), view = uiCfg.view === 'lib' ? 'lib' : 'scene';
-  if (io.dataset.view !== view) io.dataset.view = view;
-  opt('ipView').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
-  if (view === 'lib') { const kit = !opt('ipKitBlock').hidden, any = kit || !/^Nothing picked/.test(opt('ipObjH').textContent); setHid(opt('libSel'), !any); if (any && opt('libSelName').textContent !== (kit ? (opt('kpName').value || 'A kitbash') : opt('ipObjH').textContent)) opt('libSelName').textContent = kit ? (opt('kpName').value || 'A kitbash') : opt('ipObjH').textContent; }
+  const io = opt('ipObjects'); if (io.dataset.view !== 'scene') io.dataset.view = 'scene';   // (the kits and parts are in the build menu)
 }
 function uiSyncSoon() { if (uiShell.queued) return; uiShell.queued = true; queueMicrotask(uiSync); }
 new MutationObserver(uiSyncSoon).observe(opt('dock'), { attributes: true, subtree: true, attributeFilter: ['hidden', 'class'] });
@@ -60,17 +56,6 @@ opt('dockGrip').addEventListener('pointerdown', e => {
 });
 opt('dockGrip').addEventListener('dblclick', () => { uiCfg.dockW = 324; applyDockW(); saveUi(); });
 applyDockW();
-// the Objects panel: Scene or Library; the Library's search (kits by name, parts by name)
-opt('ipView').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (!b) return; uiCfg.view = b.dataset.view; saveUi(); uiSync(); });
-opt('libSelGo').addEventListener('click', () => { uiCfg.view = 'scene'; saveUi(); uiSync(); });
-function libFilter() {
-  const q = opt('libFind').value.trim().toLowerCase();
-  for (const el of opt('kitList').children) el.classList.toggle('lib-hide', !!q && !el.classList.contains('ly-h') && !el.textContent.toLowerCase().includes(q));
-  for (const el of opt('trayGrid').children) el.classList.toggle('lib-hide', !!q && !((el.textContent || '') + ' ' + (el.title || '')).toLowerCase().includes(q));
-}
-opt('libFind').addEventListener('input', libFilter);
-new MutationObserver(() => { if (opt('libFind').value) libFilter(); }).observe(opt('kitList'), { childList: true });
-new MutationObserver(() => { if (opt('libFind').value) libFilter(); }).observe(opt('trayGrid'), { childList: true });
 // the status line's whole text on hover (the bar shows one line of it)
 new MutationObserver(() => { statusEl.title = statusEl.textContent; }).observe(statusEl, { childList: true, characterData: true, subtree: true });
 uiSync();
