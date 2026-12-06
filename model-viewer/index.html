@@ -18009,7 +18009,7 @@ function playMouseAim() {
   const dx = p.x - play.x, dz = p.z - play.z; return Math.hypot(dx, dz) < 220 ? null : { x: dx, z: dz };
 }
 renderer.domElement.addEventListener('pointermove', e => { if (typeof play !== 'undefined' && play.on) play.mouse = { x: e.clientX, y: e.clientY }; });
-function playStart() {
+function playStart(fromScene) {   // fromScene: where the scene itself starts him (the scene of the section you look at)
   const isle = state.isleShown;
   if (state.mode !== 'isle' || !isle || !isle.parsed) return;
   if (!state.file3d) { status('Open RESS.HQR, BODY.HQR and ANIM.HQR too (File ▾ → Open game folder): Twinsen comes from them.', true); return; }
@@ -18017,7 +18017,14 @@ function playStart() {
   if (!H || !heroAnim(0, GEN.idle)) { status('Twinsen\'s model or animations are missing: open the game folder (BODY.HQR, ANIM.HQR, RESS.HQR).', true); return; }
   const P = isle.parsed;
   // where: his spot (right-click the ground: Twinsen here), else the ground you look at, else the nearest scene's start
-  const spot = heroSpotOf(isle);
+  let spot = heroSpotOf(isle);
+  if (fromScene) {   // the scene's own start (Twinsen's start in SCENE.HQR), of the scene where you look
+    const scs = isle.shownScenes || islandScenes(isle.name), cx = Math.floor(controls.target.x / SECTION), cz = Math.floor(controls.target.z / SECTION);
+    const sc = scs.find(s => s.cubeX === cx && s.cubeY === cz) || scs[0];
+    if (!sc) { status('No scene on this island to start from.', true); return; }
+    spot = { x: sc.cubeX * SECTION + sc.hero.x, z: sc.cubeY * SECTION + sc.hero.z, beta: sc.hero.beta || 0 };
+    status(`Playing from scene ${sc.num}'s own start.`);
+  }
   let x = spot ? spot.x : controls.target.x, z = spot ? spot.z : controls.target.z;
   if (!standable(P, x, z)) {
     const sc = (isle.shownScenes || islandScenes(isle.name))[0];
@@ -19749,7 +19756,13 @@ window.addEventListener('keyup', e => {
   playKeys.delete(k);
 }, true);
 window.addEventListener('blur', () => { playKeys.clear(); if (typeof rc === 'object' && rc.keys) rc.keys.clear(); heroLight.charging = false; if (play.on) { play.run = false; } });
-opt('playBtn').addEventListener('click', () => { if (play.on) playStop(); else playStart(); });
+opt('playBtn').addEventListener('click', e => { if (play.on) playStop(); else playStart(e.shiftKey); });
+opt('playBtn').addEventListener('contextmenu', e => {   // where to start: his spot (or where you look), or the scene's own start
+  if (play.on || state.mode !== 'isle') return; e.preventDefault(); e.stopPropagation();
+  ctxm.hit = { play: true };
+  ctxShow(e.clientX, e.clientY, { title: 'Play', sub: 'where Twinsen starts', groups: [[CM('play:here', 'From his spot', { icon: '▶', tip: 'Where you put him (right-click the ground: Twinsen here), else the ground you look at' }), CM('play:scene', "From the scene's start", { icon: '⚑', key: 'Shift+click', tip: "Where the scene itself starts him (its Twinsen's start), in the section you look at" })]] });
+});
+opt('ctxMenu').addEventListener('click', e => { const b = e.target.closest('button[data-a^="play:"]'); if (!b) return; e.stopImmediatePropagation(); ctxClose(); playStart(b.dataset.a === 'play:scene'); }, true);
 
 /* --- What a part is made of (the model editor's "Make it"): glass and see-through are looks on the part's colour, for
    every copy of the model (or this object only); glow is a glowing face of the picked faces. --- */

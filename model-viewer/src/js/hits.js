@@ -373,6 +373,7 @@ function playTalk() {
   }
   const lines = (best ? actorLines(best) : []).concat(best ? [] : zoneLines());
   if (!lines.length) { if (heroAnim(play.beh, GEN.action)) heroSetAnim(GEN.action, true, true); return; }   // nobody: he searches
+  if (best && !play.talkNoted) { play.talkNoted = true; status('A preview of what they say: the first texts their script names. The game picks by the script's conditions (Play does not run scripts).'); }
   play.dialog = { lines, i: 0, shown: 0, t0: performance.now() }; dialogShow();
 }
 function dialogShow() {
@@ -433,7 +434,7 @@ function playMouseAim() {
   const dx = p.x - play.x, dz = p.z - play.z; return Math.hypot(dx, dz) < 220 ? null : { x: dx, z: dz };
 }
 renderer.domElement.addEventListener('pointermove', e => { if (typeof play !== 'undefined' && play.on) play.mouse = { x: e.clientX, y: e.clientY }; });
-function playStart() {
+function playStart(fromScene) {   // fromScene: where the scene itself starts him (the scene of the section you look at)
   const isle = state.isleShown;
   if (state.mode !== 'isle' || !isle || !isle.parsed) return;
   if (!state.file3d) { status('Open RESS.HQR, BODY.HQR and ANIM.HQR too (File ▾ → Open game folder): Twinsen comes from them.', true); return; }
@@ -441,7 +442,14 @@ function playStart() {
   if (!H || !heroAnim(0, GEN.idle)) { status('Twinsen\'s model or animations are missing: open the game folder (BODY.HQR, ANIM.HQR, RESS.HQR).', true); return; }
   const P = isle.parsed;
   // where: his spot (right-click the ground: Twinsen here), else the ground you look at, else the nearest scene's start
-  const spot = heroSpotOf(isle);
+  let spot = heroSpotOf(isle);
+  if (fromScene) {   // the scene's own start (Twinsen's start in SCENE.HQR), of the scene where you look
+    const scs = isle.shownScenes || islandScenes(isle.name), cx = Math.floor(controls.target.x / SECTION), cz = Math.floor(controls.target.z / SECTION);
+    const sc = scs.find(s => s.cubeX === cx && s.cubeY === cz) || scs[0];
+    if (!sc) { status('No scene on this island to start from.', true); return; }
+    spot = { x: sc.cubeX * SECTION + sc.hero.x, z: sc.cubeY * SECTION + sc.hero.z, beta: sc.hero.beta || 0 };
+    status(`Playing from scene ${sc.num}'s own start.`);
+  }
   let x = spot ? spot.x : controls.target.x, z = spot ? spot.z : controls.target.z;
   if (!standable(P, x, z)) {
     const sc = (isle.shownScenes || islandScenes(isle.name))[0];

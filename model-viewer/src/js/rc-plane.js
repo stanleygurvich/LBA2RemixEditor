@@ -243,5 +243,11 @@ window.addEventListener('keyup', e => {
   playKeys.delete(k);
 }, true);
 window.addEventListener('blur', () => { playKeys.clear(); if (typeof rc === 'object' && rc.keys) rc.keys.clear(); heroLight.charging = false; if (play.on) { play.run = false; } });
-opt('playBtn').addEventListener('click', () => { if (play.on) playStop(); else playStart(); });
+opt('playBtn').addEventListener('click', e => { if (play.on) playStop(); else playStart(e.shiftKey); });
+opt('playBtn').addEventListener('contextmenu', e => {   // where to start: his spot (or where you look), or the scene's own start
+  if (play.on || state.mode !== 'isle') return; e.preventDefault(); e.stopPropagation();
+  ctxm.hit = { play: true };
+  ctxShow(e.clientX, e.clientY, { title: 'Play', sub: 'where Twinsen starts', groups: [[CM('play:here', 'From his spot', { icon: '▶', tip: 'Where you put him (right-click the ground: Twinsen here), else the ground you look at' }), CM('play:scene', "From the scene's start", { icon: '⚑', key: 'Shift+click', tip: "Where the scene itself starts him (its Twinsen's start), in the section you look at" })]] });
+});
+opt('ctxMenu').addEventListener('click', e => { const b = e.target.closest('button[data-a^="play:"]'); if (!b) return; e.stopImmediatePropagation(); ctxClose(); playStart(b.dataset.a === 'play:scene'); }, true);
 
