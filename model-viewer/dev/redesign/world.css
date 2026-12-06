@@ -1,0 +1,19 @@
+
+  /* ---- World look: eight tabs by what they change, sections that fold, a search across all of them */
+  #lpFindRow { display: flex; } #lpFind { flex: 1; }
+  #lpTabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; background: var(--panel); margin: 0 -10px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  #lpTabs button { padding: 3px 2px; flex: none; }
+  #lightPanel:not(.lp-room):not(:has(.lp-tab[data-tab="lamps"]:not([hidden]))) #lpScopeKey, #lightPanel.finding #lpScopeKey, #lightPanel.finding #lpTabs { display: none; }
+  .lp-sec { border-top: 1px solid var(--line); padding: 4px 0 1px; }
+  .lp-tab > .lp-sec:first-of-type { border-top: 0; }
+  #dock .lp-sec > summary { list-style: none; display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; user-select: none; min-height: 22px; }
+  .lp-sec > summary::-webkit-details-marker { display: none; }
+  .lp-sec > summary::before { content: '\25B8'; color: var(--muted); font-size: 10px; width: 9px; }
+  .lp-sec[open] > summary::before { content: '\25BE'; }
+  .lp-sec > summary:hover { color: var(--on-fg); }
+  .lp-body { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
+  #lightPanel:not(.lp-room) .room-only { display: none; }
+  #lightPanel .art-sub { padding-left: 14px; }
+  .lp-miss { display: none !important; }
+  #lightPanel.finding .lp-tab::before { content: attr(data-name); display: block; margin: 8px 0 2px; color: var(--text); font-weight: 600; font-size: 12px; }
+  #lightPanel.finding .lp-tab > :not(.lp-sec) { display: none !important; }

@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+# old hand-made copies of the editor (kept in G:/LBA2RT GIT/backups/, git keeps the history now)
+model-viewer/work.before-*.html
+model-viewer/work.backup-*.html
+model-viewer/work.with-*.html
+model-viewer/parts/*.before-*.js
+# game data and project files never live here (they are outside tools/), but just in case
+*.HQR
+*.hqr
+*.ILE
+*.OBL
+*.lba2.json

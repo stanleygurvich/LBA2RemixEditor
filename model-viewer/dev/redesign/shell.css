@@ -1,0 +1,162 @@
+
+  /* ==========================================================================================================
+     THE SHELL. One layout for every mode:
+       top      #toolbar    menus, the tools of the place you are in, undo and save, the world's look, Play
+       left     #browser    the game's islands, rooms, characters and objects
+       middle   #view       the picture; at its bottom #toolDock, the bar of the tool in hand
+       right    #dock       what you edit: the Edit pane (the panel of the tool in hand) and World look
+       bottom   #statusbar  the look strip (Normal / Enhanced, the hour), the status line
+     Everything below this line is the shell and its shared parts; rules above it are each panel's own insides.
+     ========================================================================================================== */
+  :root { --bar-h: 34px; --dock-w: 324px; --r: 6px; --r-s: 4px; --on-bg: #3a2f17; --on-fg: #ffd98a; --field: #15171b; --shadow: 0 6px 22px rgba(0,0,0,.4); }
+  [hidden] { display: none !important; }
+  #app { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+
+  /* ---- the top bar */
+  #toolbar { grid-column: 1 / -1; grid-row: 1; position: relative; inset: auto; z-index: 9; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 3px; min-height: var(--bar-h); padding: 3px 8px;
+    background: var(--panel); border-bottom: 1px solid var(--line); pointer-events: auto; font-size: 12px; }
+  #toolbar .tb-fill, #dockTabs .tb-fill { flex: 1 1 8px; }
+  #toolbar .tog { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 3px 8px; gap: 5px; white-space: nowrap; }
+  #toolbar .tog:hover { background: var(--panel2); }
+  #toolbar button.tog:disabled:hover { background: transparent; }
+  #toolbar .menu { padding: 0 !important; }
+  #toolbar .menu > summary { padding: 3px 8px; border-radius: 5px; }
+  #toolbar .menu[open] > summary { background: var(--panel2); color: var(--on-fg); }
+  #toolbar .menu-pop { top: calc(100% + 5px); box-shadow: var(--shadow); }
+  #toolbar .seg { background: var(--field); border: 1px solid var(--line); padding: 2px; gap: 1px; margin: 0 6px; }
+  #toolbar .seg:hover { background: var(--field); }
+  #toolbar .seg button { border: 0; padding: 3px 10px; border-radius: 4px; color: var(--muted); background: transparent; }
+  #toolbar .seg button:hover { color: var(--text); }
+  #toolbar .seg button.on { background: var(--on-bg); color: var(--on-fg); }
+  #toolbar select { padding: 1px 4px; }
+  #sideBtn, #dockBtn { font-size: 14px; line-height: 1; padding: 3px 7px !important; color: var(--muted); }
+  #sideBtn.on, #dockBtn.on { color: var(--on-fg); }
+  #saveAll { border-color: var(--line) !important; margin-left: 4px; }
+  #worldMenu > summary { border: 1px solid var(--line); }
+  #worldMenu .menu-pop { left: auto; right: 0; }
+  #playBtn { border: 1px solid #3d8a4f !important; margin: 0 4px; }
+
+  /* ---- the browser (left) and the view */
+  #browser { grid-column: 1; grid-row: 2; width: 264px; }
+  #app.side-off > #browser, #app.playing > #browser { display: none; }
+  #view { grid-column: 2; grid-row: 2; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  #sideEdge, #dockEdge { position: absolute; top: 50%; transform: translateY(-50%); z-index: 6; width: 14px; height: 52px; padding: 0; background: rgba(28,31,37,.9); color: var(--muted); opacity: .7; }
+  #sideEdge { left: 0; border-radius: 0 6px 6px 0; border-left: 0; }
+  #dockEdge { right: 0; border-radius: 6px 0 0 6px; border-right: 0; display: none; }
+  #dockEdge:hover { opacity: 1; color: var(--text); }
+  #app.dock-off:not(.dock-none) #dockEdge { display: block; }
+  #scriptPanel, #dialPanel { top: 10px !important; bottom: 10px; }
+  #dialPanel { inset: 10px !important; }
+
+  /* ---- the bar of the tool in hand, at the bottom of the view */
+  #toolDock { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 10px; pointer-events: none; }
+  #toolDock > * { pointer-events: auto; }
+  #toolDock #terrainBar, .tool-bar { position: static; transform: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; align-items: stretch; max-width: 100%;
+    background: rgba(20,22,26,.94); border: 1px solid var(--line); border-radius: 10px; padding: 5px 7px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+  .tb-group { display: flex; gap: 4px; align-items: stretch; }
+  .tool-bar .tb-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 50px; padding: 3px 6px; gap: 1px; font-size: 11px; line-height: 1.1; }
+  .tool-bar .tb-btn .ic { font-size: 17px; line-height: 1; }
+  .tool-bar .tb-btn .k { font-size: 9px; opacity: .5; }
+  .tool-bar .tb-btn.on { border-color: var(--accent); color: var(--on-fg); background: rgba(255,200,90,.1); }
+  .tool-bar .tb-sep { width: 1px; background: var(--line); margin: 0 3px; }
+  .tool-bar select { align-self: center; padding: 2px 4px; }
+  #app:has(#ipObjects.kitopen) #ipAddBar, #app:has(#ipObjects.editing) #ipAddBar { display: none; }
+  #objBar:not(:has(> .tb-group:not([hidden]) > :not([hidden]))) { display: none; }
+
+  /* ---- the dock (right): tabs, panes; the panels inside lose their own frames */
+  #dock { grid-column: 3; grid-row: 2; position: relative; width: var(--dock-w); min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); font-size: 12px; }
+  #app.dock-off #dock, #app.dock-none #dock, #app.playing #dock { display: none; }
+  #dockGrip { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 5; }
+  #dockGrip:hover, #dockGrip.drag { background: var(--accent); opacity: .45; }
+  #dockTabs { display: flex; align-items: flex-end; gap: 2px; padding: 4px 6px 0 8px; border-bottom: 1px solid var(--line); flex: none; }
+  #dockTabs button[data-pane] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 5px 9px 6px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
+  #dockTabs button[data-pane]:hover { color: var(--text); }
+  #dockTabs button[data-pane].on { color: var(--on-fg); border-bottom-color: var(--accent); }
+  #dockTabs #dockHelp, #dockTabs #dockFold { align-self: center; padding: 0 7px; line-height: 18px; min-width: 22px; margin-bottom: 3px; color: var(--muted); }
+  #dockTabs #dockHelp.on { background: var(--on-bg); color: var(--on-fg); border-color: var(--accent); }
+  .dock-pane { flex: 1; min-height: 0; overflow: auto; display: none; scrollbar-gutter: stable; }
+  #dock[data-pane="edit"] .dock-pane[data-pane="edit"] { display: flex; flex-direction: column; }
+  #dock[data-pane="world"] .dock-pane[data-pane="world"] { display: block; }
+  #dock #islePanel, #dock #actorPanel, #dock #zonePanel, #dock #modelPanel, #dock #blockPanel, #dock #lightPanel { position: static !important; inset: auto !important; width: auto !important; max-height: none !important;
+    background: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px; overflow: visible; font-size: 12px; z-index: auto; }
+  #dock #blockPanel { flex: 1; min-height: 0; }
+  #dockEmpty { padding: 14px 12px; }
+  .dock-pane[data-pane="edit"]:has(> div:not([hidden]):not(#dockEmpty)) > #dockEmpty { display: none; }
+  #dock:not(.help-on) .ip-help, #dock:not(.help-on) .me-tips, #dock:not(.help-on) .dock-tip { display: none !important; }
+  #dock.help-on .ip-help { display: block !important; }
+
+  /* ---- shared parts inside the dock: fields, buttons, rows, sections */
+  #dock h2 { margin: 10px 0 5px; }
+  #dock h2:first-child { margin-top: 0; }
+  #dock .hint, #dock .me-tips { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  #dock input[type=number], #dock input[type=text], #dock input[type=search], #dock input:not([type]), #dock select, #dock textarea {
+    background: var(--field); border: 1px solid var(--line); color: var(--text); border-radius: var(--r-s); padding: 3px 6px; font: inherit; min-width: 0; }
+  #dock input[type=number]:focus, #dock input[type=text]:focus, #dock input:not([type]):focus, #dock select:focus, #dock textarea:focus { outline: 0; border-color: var(--accent); }
+  #dock input[type=range] { accent-color: var(--accent); min-width: 0; }
+  #dock input[type=checkbox] { accent-color: var(--accent); }
+  #dock button { padding: 3px 9px; border-radius: var(--r-s); }
+  #dock button.on { background: var(--on-bg); color: var(--on-fg); border-color: var(--accent); }
+  #dock button.me-main { border-color: var(--accent); color: var(--on-fg); }
+  #dock .grid2, #dock .lp-grid { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr); gap: 5px 8px; align-items: center; }
+  #dock .grid2 > span:nth-child(odd), #dock .lp-grid > span:nth-child(odd), #dock .grid4 > span { color: var(--muted); }
+  #dock .lp-grid .row > span:last-child, #dock .grid2 .row > span:last-child { min-width: 34px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #dock .lp-row { display: flex; gap: 6px; align-items: center; }
+  #dock .seg { background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 2px; gap: 1px; display: inline-flex; }
+  #dock .seg button { border: 0; background: transparent; color: var(--muted); padding: 2px 8px; }
+  #dock .seg button:hover { color: var(--text); }
+  #dock .seg button.on { background: var(--on-bg); color: var(--on-fg); }
+  #dock details > summary { cursor: pointer; color: var(--muted); }
+  .ip-sec { border-top: 1px solid var(--line); padding-top: 6px; }
+  .ip-sec-h { font-weight: 600; }
+
+  /* ---- Objects and lights: the scene's list above what is picked; your kits and parts in the Library */
+  #dock #islePanel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  #ipBody { flex: 1; min-height: 0; gap: 8px; }
+  #ipObjects { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  #ipSculpt, #ipPaint { overflow: auto; padding-bottom: 10px; }
+  #ipView { display: flex; align-self: stretch; }
+  #ipView button { flex: 1; padding: 3px 8px; }
+  #ipObjects.editing #ipView { display: none; }
+  #ipObjects[data-view="lib"] > #omBox, #ipObjects[data-view="lib"] > #ipInsp, #ipObjects[data-view="lib"] > #ipKitBlock { display: none !important; }
+  #ipObjects:not([data-view="lib"]) > #libBox, #ipObjects:not([data-view="lib"]) > #libSel { display: none !important; }
+  #omBox { flex: none; }
+  #omList { max-height: min(26vh, 240px); }
+  #omChips button { padding: 1px 6px !important; }
+  #ipInsp, #ipKitBlock { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 2px 10px 0; margin-right: -4px; scrollbar-gutter: stable; }
+  #ipObjects.editing #ipInsp { padding-top: 0; }
+  #libBox { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 0 2px 10px 0; margin-right: -4px; scrollbar-gutter: stable; }
+  #libFind { width: 100%; }
+  #libBox #kitSec { padding: 0; border: 0; margin: 0; }
+  #libBox #kitList { max-height: 34vh; }
+  #libSel { flex: none; display: flex; gap: 6px; align-items: center; padding: 6px 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--field); font-size: 11px; }
+  #libSel span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ipAddNote, #liAdding { flex: none; }
+  .lib-hide { display: none !important; }
+
+  /* ---- the light of what is picked */
+  #lpLightSel { border-left: 0 !important; padding-left: 0 !important; margin-left: 0 !important; }
+  #lpLightSel .lp-grid + .lp-grid, #lpLightSel .ls-flags { border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 1px; }
+  #lpLightSel .ls-flags { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; font-size: 11px; }
+  #lpLightSel .ls-chips button { padding: 0 !important; }
+
+  /* ---- World look */
+  #dock #lightPanel { display: flex; flex-direction: column; gap: 6px; }
+  #dock #lightPanel.min { display: none; }
+  #lpTabs { position: sticky; top: 0; z-index: 2; background: var(--panel); margin: -10px -10px 0; padding: 8px 10px 6px; }
+  #lpTabs button { flex: 1 0 auto; }
+
+  /* ---- the bar along the bottom: the look strip, the status line */
+  #statusbar { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 2px 8px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; }
+  #app.playing #statusbar, #app.playing #toolDock { display: none !important; }
+  #statusbar #lpHead { position: static; margin: 0; padding: 0; background: none; border-radius: 0; flex: none; flex-wrap: nowrap; cursor: pointer; gap: 8px; }
+  #statusbar #lpHead #lpHeadName { flex: none; max-width: 150px; color: var(--muted); font-size: 11px; }
+  #statusbar #lpHead button { padding: 0 7px; line-height: 18px; }
+  #statusbar #lpHead button.on { background: var(--on-bg); color: var(--on-fg); border-color: var(--accent); }
+  #statusbar #lpHead input[type=range] { accent-color: var(--accent); }
+  #app:has(#lightPanel[hidden]) #lpHead { display: none; }
+  #status { position: static; flex: 1; min-width: 0; max-width: none; background: none; padding: 0; border-radius: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: auto; }
+  #sbInfo { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  /* ---- playing: only the picture and the way out */
+  #app.playing #toolbar { position: absolute; top: 6px; left: 6px; right: auto; min-height: 0; padding: 0; background: none; border: 0; }
+  #app.playing #playBtn { background: rgba(28,31,37,.9); }

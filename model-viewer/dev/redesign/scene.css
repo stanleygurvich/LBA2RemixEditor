@@ -1,0 +1,29 @@
+
+  /* ---- Actors and Zones: everyone and every zone of the place in a list, what is picked under it; the scripts */
+  #dock #actorPanel, #dock #zonePanel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-bottom: 0; }
+  .pl-box { flex: none; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); padding: 4px; }
+  .pl-box input[type=search] { width: 100%; font-size: 11px; }
+  .pl-list { max-height: min(26vh, 240px); min-height: 40px; overflow: auto; margin-top: 4px; font-size: 12px; }
+  .pl-list .ly-h { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; padding: 6px 4px 2px; position: sticky; top: 0; background: var(--bg); }
+  .pl-list .om-ic { width: 18px; height: 18px; color: var(--muted); font-size: 13px; }
+  .pl-list .om-row.on .om-ic { color: var(--on-fg); }
+  .pl-foot { display: flex; gap: 6px; font-size: 10.5px; color: var(--muted); padding: 2px 2px 0; }
+  .pl-new { flex: none; flex-wrap: nowrap; }
+  .pl-new select { flex: 1; min-width: 0; }
+  .pl-insp { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 0 2px 10px 0; margin-right: -4px; scrollbar-gutter: stable; }
+  .pl-insp > h2 { display: block !important; font-size: 13px; font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; margin: 0 !important; }
+  .pl-insp .grid4 { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 6px; align-items: center; }
+  .pl-insp .grid4 input, .pl-insp .grid2 input[type=number], .pl-insp .grid2 input[type=text], .pl-insp .grid2 select, .pl-insp .grid3 input { width: 100%; }
+  .pl-insp .grid3 { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 6px; align-items: center; }
+  .pl-insp .ap-checks { margin-top: 4px; }
+  .pl-insp .ip-acts button { flex: 1 1 auto; }
+  #scriptPanel { right: 0 !important; top: 0 !important; bottom: 0 !important; width: min(var(--sp-w, 600px), 86%) !important; border-radius: 0; border-width: 0 0 0 1px; padding: 8px 10px; z-index: 8; }
+  #spGrip { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+  #spGrip:hover, #spGrip.drag { background: var(--accent); opacity: .45; }
+  #spHead { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+  #spHead #spActor { flex: 1; min-width: 0; }
+  #spHead .mini { margin-left: 0; font-size: 11px; padding: 2px 8px; }
+  #spHead .seg { background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 2px; gap: 1px; }
+  #spHead .seg button { border: 0; padding: 1px 9px; color: var(--muted); }
+  #spHead .seg button.on { background: var(--on-bg); color: var(--on-fg); }
+  #apScripts.on { background: var(--on-bg); color: var(--on-fg); border-color: var(--accent); }
