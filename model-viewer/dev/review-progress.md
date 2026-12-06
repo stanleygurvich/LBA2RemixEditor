@@ -14,15 +14,16 @@ Test page: `http://127.0.0.1:8765/index.html?nodisk` (own storage), game from 87
 - #5 undo-order.js: one Ctrl+Z order across isle/room/scene/dial/model/settings; pendingCommits flushed; land brush snaps
 - #6 File > Export changed game files (exports/<stamp>/), Ctrl+S save now, Ctrl+Shift+S export
 
+- #7 keepOnGround in commitIsleEdit (objects + kits ride the ground; water top for floating things)
+- #8 sections made by a step: undo removes / redo restores (secRemove/secRestore); open water menu: Drop the empty sections
+- #9 kitState(isle) per island
+- #10 build menu pick mode (bbPick) for Add object / Add part / Change model; tray removal undoable
+- #11 one Ground button; [ ] size the brush; Remove on the bar
+- #12 mirror every 3rd frame when still; lamp shadows every 6th when still; idle: every other frame after 4 s
+- #13 grass shade re-baked only round moved objects (objectsMoved); boxes' material disposed
+- #14 lightCarriers cache in collectLights; day cycle applyCycle 12 Hz; preserveDrawingBuffer off; View > Quality
+
 ## To do (in order)
-- #7 keep objects/kits on the ground for every ground edit (in commitIsleEdit, from the y snapshots)
-- #8 new sections undoable; empty ones cleaned
-- #9 kit undo per island
-- #10 one picker (build menu), retire #modelPick / tray grid
-- #11 Sculpt + Paint → one Ground tool; `[` `]` fix
-- #12 throttle mirror + lamp shadows when still; idle cap
-- #13 grass shade bake scoped to the change; no whole-island rebake on a move
-- #14 collectLights cache, day-cycle UI throttle, preserveDrawingBuffer off, Quality preset
 - #15 "Edit its model" from an actor; model names in lists
 - #16 focusActor sync; double-click script line → edit there
 - #17 recolour a whole ramp; only picked part

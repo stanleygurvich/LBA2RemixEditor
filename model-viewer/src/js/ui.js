@@ -198,6 +198,12 @@ function sideCat(C) {
   return c;
 }
 const SIDE_PH = { isle: n => `Find among ${n} island${n === 1 ? '' : 's'}…`, room: n => `Find a room or scene number (${n} rooms)…`, char: n => `Find a model number (${n} characters)…`, obj: n => `Find a model number (${n} objects)…` };
+// the actor types (FILE3D) that use a model of BODY.HQR: what a character model is for
+function bodyActorTypes(idx) {
+  if (!state.file3d) return [];
+  if (!state.bodyTypes || state.bodyTypes.src !== state.file3d) { const m = new Map(); state.file3d.forEach((a, ai) => (a.bodies || []).forEach(b => { if (!m.has(b.body)) m.set(b.body, []); if (!m.get(b.body).includes(ai)) m.get(b.body).push(ai); })); state.bodyTypes = { src: state.file3d, m }; }
+  return state.bodyTypes.m.get(idx) || [];
+}
 function renderEntries() {
   const C = sideCounts(), cat = sideCat(C), q = document.getElementById('filter').value.trim(), ql = q.toLowerCase();
   const multi = state.archives.length > 1;
@@ -239,7 +245,8 @@ function renderEntries() {
       if (q && !String(it.entry.index).startsWith(q) && !it.archive.name.toLowerCase().includes(ql)) return;
       const d = document.createElement('div');
       d.className = 'entry' + (state.mode === 'body' && i === state.selected ? ' sel' : '');
-      d.innerHTML = `<span>${multi ? esc(it.archive.name) + ' ' : ''}#${it.entry.index}</span><span class="sub">${esc(it.note)}<span class="tr-add" data-tray="${i}" title="Copy to the builder's tray (to build with in kits)">+</span></span>`;
+      const ty = /^BODY/i.test(it.archive.name) ? bodyActorTypes(it.entry.index) : [];
+      d.innerHTML = `<span>${multi ? esc(it.archive.name) + ' ' : ''}#${it.entry.index}</span><span class="sub">${esc(it.note)}${ty.length ? ` · actor type${ty.length > 1 ? 's' : ''} ${ty.slice(0, 4).join(', ')}${ty.length > 4 ? '…' : ''}` : ''}<span class="tr-add" data-tray="${i}" title="Copy to the builder's tray (to build with in kits)">+</span></span>`;
       d.onclick = e => { if (e.target.closest('[data-tray]')) { e.stopPropagation(); copyBodyToTray(i, false); return; } select(i); };
       entriesEl.appendChild(d); shown++;
     });

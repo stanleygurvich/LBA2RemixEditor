@@ -105,7 +105,7 @@ function omItems() {
   if (f === 'all' || f === 'obj') for (const sec of isle.parsed.sections) for (const d of sec.decors) {
     const key = decorKey(isle, sec, d), un = uniqObjs.has(key), RK = un ? key : modelLookKey(isle, d.body), x = sec.cx * SECTION + d.x, z = sec.cz * SECTION + d.z, L = lit.get(key);
     const mk = [isle.obl && isle.obl[d.body] && (isle.obl[d.body].added || (isle.oblDirty && isle.oblDirty.has(d.body))) ? '✎' : '', objLook.has(RK) ? '◐' : '', (lampCfg.inst.get(RK) || {}).emits?.length ? '✦' : ''].join('');
-    out.push({ k: 'o:' + key, type: 'obj', d, sec, key, x, y: d.y, z, dd: dist(x, z), name: `Model ${d.body}${mk ? ' ' + mk : ''}`, sub: `section ${sec.cx},${sec.cz}${un ? ' · unique' : ''}${actorTwin.has(d) ? ` · later state of ${actorTwin.get(d)}` : ''}${grpTag(isle, groupOfDecor(d))}`, col: L ? L[5] : null, hidden: editorHidden.has(d), uniq: un });
+    out.push({ k: 'o:' + key, type: 'obj', d, sec, key, x, y: d.y, z, dd: dist(x, z), name: `${modelName(state.isleShown, d.body)}${mk ? ' ' + mk : ''}`, sub: `section ${sec.cx},${sec.cz}${un ? ' · unique' : ''}${actorTwin.has(d) ? ` · later state of ${actorTwin.get(d)}` : ''}${grpTag(isle, groupOfDecor(d))}`, col: L ? L[5] : null, hidden: editorHidden.has(d), uniq: un });
   }
   if (f === 'all' || f === 'light') for (const q of lights) {
     const kind = q[9].kind; if (kind === 'thing' && f === 'all') continue;

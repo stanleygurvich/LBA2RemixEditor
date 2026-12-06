@@ -58,6 +58,7 @@
         <div class="mi-sep"></div>
         <button class="mi" id="resetBtn">Reset view</button>
       </div></details>
+      <button class="tog" id="backToScene" hidden title="Back to the island or room you came from, with the actor you had picked">← Back</button>
       <span class="tog only-isle seg" id="isleToolSeg" hidden>
         <button data-tool="look" title="Turn the view and click to inspect (Esc)">Look</button>
         <button data-tool="objects" title="Objects and lights: add, pick, move, turn and scale them; every light and look is in the same panel">Objects</button>
@@ -476,7 +477,7 @@
             <div class="grid2"><span title="All of its flags as one number (hex); the boxes below set the common ones">As a number</span><input type="text" id="apFlags" title="Hex; the boxes below set the common ones"></div>
             <div id="apChecks" class="ap-checks"></div></div>
         </div>
-        <div id="apButtons" class="row ip-acts"><button id="apDup" title="Ctrl+D: a copy at the end of the list">Duplicate</button><button id="apDel" title="Delete: refused if a script names it">Delete</button><button id="apClear" title="Give it empty scripts: it stands still and does nothing">Clear scripts</button><button id="apScripts">Read scripts</button></div>
+        <div id="apButtons" class="row ip-acts"><button id="apModel" title="Its model (BODY.HQR) in the model editor, with editing on; ← Back brings you here again">Edit its model</button><button id="apDup" title="Ctrl+D: a copy at the end of the list">Duplicate</button><button id="apDel" title="Delete: refused if a script names it">Delete</button><button id="apClear" title="Give it empty scripts: it stands still and does nothing">Clear scripts</button><button id="apScripts">Read scripts</button></div>
         <div class="row"><button id="apUndo">Undo</button><button id="apRedo">Redo</button></div>
         <div class="hint dock-tip">Drag to move (in rooms it keeps its height; Shift drags without the 16-unit snap). Arrows move, PageUp/PageDown raise and lower, Q/E turn, Delete removes, Ctrl+Z undoes.</div>
       </div>

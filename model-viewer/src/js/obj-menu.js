@@ -30,11 +30,33 @@ function ctxActorOpen(x, y, g) {
   const isle = state.isleShown, key = actorKey(isle, g), a = g.userData.actor, sc = g.userData.scene, rec = lampCfg.inst.get(tk({ key })) || {}, has = !!rec.beacons, isLight = !!thingLight(isle, { key, g, actor: true });
   ctxm.hit = { actorHit: { key, g, actor: true, sc, index: a.index, hero: !!a.hero } };
   ctxShow(x, y, { title: a.hero ? "Twinsen's start" : `Actor ${a.index}`, sub: sc ? `scene ${sc.num}` : '', groups: [
-    [CM('apick', 'Pick it', { icon: '⌖', tip: 'Its place, body and moves in the Actors panel' }), sc && state.scenes ? CM('ascripts', 'Read its scripts', { icon: '☰', tip: 'Its Life and Track scripts beside the Actors panel' }) : null],
+    [CM('apick', 'Pick it', { icon: '⌖', tip: 'Its place, body and moves in the Actors panel' }), sc && state.scenes ? CM('ascripts', 'Read its scripts', { icon: '☰', tip: 'Its Life and Track scripts beside the Actors panel' }) : null,
+      sc && !a.hero ? CM('amodel', 'Edit its model', { icon: '✎', tip: 'Its model (BODY.HQR) in the model editor; ← Back returns here' }) : null],
     [CM('alight', isLight ? 'Light settings' : 'Make it a light', { icon: '✺', tip: isLight ? 'Its light, in the panel' : 'This actor gives light from now on' }), CM('beacons', 'Beacons', { on: has, tip: has ? 'Take its blinking beacon lights off' : 'Put blinking beacon lights on it' })]] });
 }
+// an actor's model in the model editor (editing on), and the way back to the place, the tool and the actor
+const modelBack = { at: null };
+function editActorModel(sel) {
+  const o = sel && sel.kind === 'actor' ? selActor(sel) : null, m = o && !(o.flags & SPRITE_3D) ? actorModel(o) : null;
+  if (!m) { status(o ? 'This actor is a sprite: it has no 3D model.' : 'Pick an actor first.', true); return; }
+  const i = state.list.findIndex(x => x.isBody && x.archive && /^BODY/i.test(x.archive.name) && x.entry.index === m.bodyNum);
+  if (i < 0) { status(`BODY.HQR #${m.bodyNum} is not open.`, true); return; }
+  modelBack.at = { mode: state.mode, isle: state.isleShown && state.isleShown.name, room: state.roomShown, tool: isleEdit.tool, sel, cam: [camera.position.clone(), controls.target.clone()] };
+  select(i); setModelEdit(true); if (opt('optModelEdit')) opt('optModelEdit').checked = true;
+  const b = opt('backToScene'); b.hidden = false; b.textContent = `← Back to ${selName(sel)}`;
+  status(`BODY.HQR #${m.bodyNum}, ${selName(sel)}'s model, editing on: every character using it changes. ← Back (top bar) returns to the scene.`);
+}
+function backToScene() {
+  const b = modelBack.at; modelBack.at = null; opt('backToScene').hidden = true; if (!b) return;
+  if (modelEdit.on) { setModelEdit(false); if (opt('optModelEdit')) opt('optModelEdit').checked = false; }
+  const after = () => { if (b.tool && state.mode === 'isle') setIsleTool(b.tool); if (b.sel) selectSceneThing(b.sel); if (b.cam) { camera.position.copy(b.cam[0]); controls.target.copy(b.cam[1]); controls.update(); } };
+  if (b.mode === 'isle' && b.isle) { selectIsland(b.isle); setTimeout(after, 500); }
+  else if (b.mode === 'room' && b.room !== undefined) { showRoom(b.room); setTimeout(after, 300); }
+}
+opt('backToScene').addEventListener('click', backToScene);
 function actorMenuAct(a, h) {
   if (a === 'beacons') { toggleBeacons(h); return; }
+  if (a === 'amodel' && h.sc && !h.hero) { editActorModel({ kind: 'actor', sc: h.sc, index: h.index }); return; }
   if ((a === 'apick' || a === 'ascripts') && h.sc) {   // the Actors tool, it picked there (and its scripts beside it)
     const sel = h.hero ? { kind: 'hero', sc: h.sc } : { kind: 'actor', sc: h.sc, index: h.index };
     if (state.mode === 'isle' && isleEdit.tool !== 'actors') setIsleTool('actors'); selectSceneThing(sel); dockShow();
@@ -80,8 +102,8 @@ function ctxOpen(x, y, g, hit) {
   const rec = lampCfg.inst.get(tk({ key, rk: recKey(isle, sec, d) })) || {}, isLight = !!decorLight(isle, sec, d), beacons = !!rec.beacons;
   const look = col !== null ? [CM('glass', 'Glass', { on: isGlass, tip: (isGlass ? `Make colour ${col} solid again` : `Make colour ${col} glass`) + W }), CM('see', 'See-through', { on: isSee, tip: `Colour ${col} see-through${W}` }),
       CM('mcopy', 'Copy its look', { icon: '⧉', tip: 'Copy its material' }), matClip ? CM('mpaste', 'Paste the look', { icon: '⎘', tip: `Paste the material on colour ${col}${W}` }) : null] : [CM('mcopy', 'Copy its look', { icon: '⧉', tip: 'Copy its material' })];
-  ctxShow(x, y, { title: `Model ${d.body}`, sub: [copies > 1 ? `${copies} copies` : '', un ? 'unique' : '', col !== null ? `colour ${col}` : ''].filter(Boolean).join(' · '), groups: [
-    [CM('edit', 'Edit the model', { icon: '✎', tip: 'Move, turn and scale its pieces' }), CM('swap', 'Change model…', { icon: '⇄' }), CM('dup', 'Duplicate', { icon: '❐', key: 'Ctrl+D' }), CM('ground', 'On the ground', { icon: '⤓', key: 'G' })],
+  ctxShow(x, y, { title: modelName(state.isleShown, d.body), sub: [copies > 1 ? `${copies} copies` : '', un ? 'unique' : '', col !== null ? `colour ${col}` : ''].filter(Boolean).join(' · '), groups: [
+    [CM('edit', 'Edit the model', { icon: '✎', tip: 'Move, turn and scale its pieces' }), CM('swap', 'Change model…', { icon: '⇄' }), CM('mname', 'Name this model…', { icon: '✎', tip: 'A name for it in every list (round tree, market stall…)' }), CM('dup', 'Duplicate', { icon: '❐', key: 'Ctrl+D' }), CM('ground', 'On the ground', { icon: '⤓', key: 'G' })],
     [CM('light', isLight ? 'Light settings' : 'Make it a light', { icon: '✺', tip: isLight ? 'Its light, in the panel' : 'This model gives light from now on' }), CM('glow', 'Glow this face', { icon: '▣', tip: 'The face you clicked glows (a window, a sign)' }),
       CM('beacons', 'Beacons', { on: beacons, tip: beacons ? 'Take its blinking beacon lights off' : 'Put blinking beacon lights on it' }), { label: col !== null ? `Look of colour ${col}` : 'Look', icon: '◐', sub: look }],
     [{ label: 'Copy to', icon: '⧉', sub: [CM('tray', "The builder's tray", { tip: 'To build with in kits' }), CM('kit', 'A kitbash', { tip: 'A copy into the kitbash: click where it goes' })] },
@@ -111,6 +133,7 @@ opt('ctxMenu').addEventListener('click', e => {
   else if (a === 'tray') copyToTray(oblBytes(isle, c.d.body), null, `${isle.name.slice(0, 4)} ${c.d.body}`, isle.name);
   else if (a === 'light') { if (opt('lsMake') && !opt('lsMake').hidden) opt('lsMake').click(); else status('It is a light already: its settings are in the Light section.'); }
   else if (a === 'swap') opt('ipSwap').click();
+  else if (a === 'mname') nameModel(state.isleShown, c.d.body);
   else if (a === 'unique') makeUnique(isle, c.sec, c.d);
   else if (a === 'share') shareAgain(isle, c.sec, c.d);
   else if (a === 'useall') shareToAll(isle, c.sec, c.d);

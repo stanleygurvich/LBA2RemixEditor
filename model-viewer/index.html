@@ -1139,6 +1139,7 @@
         <div class="mi-sep"></div>
         <button class="mi" id="resetBtn">Reset view</button>
       </div></details>
+      <button class="tog" id="backToScene" hidden title="Back to the island or room you came from, with the actor you had picked">← Back</button>
       <span class="tog only-isle seg" id="isleToolSeg" hidden>
         <button data-tool="look" title="Turn the view and click to inspect (Esc)">Look</button>
         <button data-tool="objects" title="Objects and lights: add, pick, move, turn and scale them; every light and look is in the same panel">Objects</button>
@@ -1557,7 +1558,7 @@
             <div class="grid2"><span title="All of its flags as one number (hex); the boxes below set the common ones">As a number</span><input type="text" id="apFlags" title="Hex; the boxes below set the common ones"></div>
             <div id="apChecks" class="ap-checks"></div></div>
         </div>
-        <div id="apButtons" class="row ip-acts"><button id="apDup" title="Ctrl+D: a copy at the end of the list">Duplicate</button><button id="apDel" title="Delete: refused if a script names it">Delete</button><button id="apClear" title="Give it empty scripts: it stands still and does nothing">Clear scripts</button><button id="apScripts">Read scripts</button></div>
+        <div id="apButtons" class="row ip-acts"><button id="apModel" title="Its model (BODY.HQR) in the model editor, with editing on; ← Back brings you here again">Edit its model</button><button id="apDup" title="Ctrl+D: a copy at the end of the list">Duplicate</button><button id="apDel" title="Delete: refused if a script names it">Delete</button><button id="apClear" title="Give it empty scripts: it stands still and does nothing">Clear scripts</button><button id="apScripts">Read scripts</button></div>
         <div class="row"><button id="apUndo">Undo</button><button id="apRedo">Redo</button></div>
         <div class="hint dock-tip">Drag to move (in rooms it keeps its height; Shift drags without the 16-unit snap). Arrows move, PageUp/PageDown raise and lower, Q/E turn, Delete removes, Ctrl+Z undoes.</div>
       </div>
@@ -4712,6 +4713,16 @@ const renumber = sec => sec.decors.forEach((d, k) => { d.index = k; });
 const secOfDecor = (P, d) => P.sections.find(x => x.decors.includes(d)) || null;
 function rebox(isle, d) { const bm = isleBody(isle, d.body); if (bm) d.box = decorBox(d, bm.body.header.bbox); }
 // undo steps hold the touched sections' objects and heights as they were before and after
+// your names for an island's models ("round tree" for model 0 of Citadel): kept with your settings (and the project)
+const modelNames = (() => { try { return JSON.parse(localStorage.getItem('lba2.modelNames') || '{}') || {}; } catch { return {}; } })();
+function modelName(isle, n) { const m = isle && modelNames[isle.name]; return (m && m[n]) ? `${m[n]} (${n})` : `Model ${n}`; }
+function nameModel(isle, n) {
+  if (!isle) return; const m0 = modelNames[isle.name] || {}, v = prompt(`A name for model ${n} of ${isle.name} (empty: none)`, m0[n] || ''); if (v === null) return;
+  const m = modelNames[isle.name] || (modelNames[isle.name] = {}); if (v.trim()) m[n] = v.trim().slice(0, 40); else delete m[n];
+  try { localStorage.setItem('lba2.modelNames', JSON.stringify(modelNames)); } catch { }
+  if (typeof bld === 'object' && bld.open) bbMenuRender(); if (typeof omRender === 'function') omRender(true); updateIsleUi(); renderEntries();
+  status(v.trim() ? `Model ${n} is "${m[n]}" now (in every list).` : `Model ${n} has no name now.`);
+}
 function isleHist(isle) { return isle.edit || trackUndo(isle.edit = { undo: [], redo: [], dirty: new Set() }, 'isle', isle); }
 function snapSection(touch, sec, what) {
   let t = touch.get(sec); if (!t) touch.set(sec, t = {});
@@ -5040,7 +5051,7 @@ function updateIsleUi() {
   opt('ipAdd').querySelector('.lb').textContent = isleEdit.adding ? 'Stop' : 'Object'; opt('ipAdd').classList.toggle('on', !!isleEdit.adding);
   opt('ipAddNote').hidden = !isleEdit.adding; if (isleEdit.adding) opt('ipAddNote').textContent = kitEdit && kitEdit.open ? `Click where model ${isleEdit.addModel} goes in the kit. Shift+click keeps adding; Esc stops.` : `Click the ground where model ${isleEdit.addModel} goes. Shift+click keeps adding; Esc stops.`;
   opt('ipModelSec').hidden = !d && !(objEdit && objEdit.on);
-  if (d) opt('ipModelH').textContent = `Model ${d.body}`;
+  if (d) opt('ipModelH').textContent = modelName(state.isleShown, d.body);
   if (typeof updateInspector === 'function') updateInspector();
 }
 // the edited island as a new .ILE: changed INF (object count), DOB and Y entries; everything else as it was
@@ -7770,6 +7781,7 @@ opt('apChecks').addEventListener('change', e => { const b = +e.target.dataset.bi
 opt('apMove').innerHTML = MOVE_NAMES.map((n, i) => `<option value="${i}">${i} · ${n}</option>`).join('');
 opt('apAnim').innerHTML = ANIM_SLOTS.map((n, i) => `<option value="${i}">${i} · ${esc(n)}</option>`).join('');
 opt('apDup').addEventListener('click', duplicateSceneSel);
+opt('apModel').addEventListener('click', () => editActorModel(sceneEdit.sel));
 opt('apDel').addEventListener('click', deleteSceneSel);
 opt('apClear').addEventListener('click', () => { const o = selActor(sceneEdit.sel); if (!o) return;
   editSel('cleared scripts', () => { o.trackScript = { at: -1, size: 1, bytes: new Uint8Array([0]) }; o.lifeScript = { at: -1, size: 1, bytes: new Uint8Array([0]) }; }); });
@@ -15863,7 +15875,7 @@ function omItems() {
   if (f === 'all' || f === 'obj') for (const sec of isle.parsed.sections) for (const d of sec.decors) {
     const key = decorKey(isle, sec, d), un = uniqObjs.has(key), RK = un ? key : modelLookKey(isle, d.body), x = sec.cx * SECTION + d.x, z = sec.cz * SECTION + d.z, L = lit.get(key);
     const mk = [isle.obl && isle.obl[d.body] && (isle.obl[d.body].added || (isle.oblDirty && isle.oblDirty.has(d.body))) ? '✎' : '', objLook.has(RK) ? '◐' : '', (lampCfg.inst.get(RK) || {}).emits?.length ? '✦' : ''].join('');
-    out.push({ k: 'o:' + key, type: 'obj', d, sec, key, x, y: d.y, z, dd: dist(x, z), name: `Model ${d.body}${mk ? ' ' + mk : ''}`, sub: `section ${sec.cx},${sec.cz}${un ? ' · unique' : ''}${actorTwin.has(d) ? ` · later state of ${actorTwin.get(d)}` : ''}${grpTag(isle, groupOfDecor(d))}`, col: L ? L[5] : null, hidden: editorHidden.has(d), uniq: un });
+    out.push({ k: 'o:' + key, type: 'obj', d, sec, key, x, y: d.y, z, dd: dist(x, z), name: `${modelName(state.isleShown, d.body)}${mk ? ' ' + mk : ''}`, sub: `section ${sec.cx},${sec.cz}${un ? ' · unique' : ''}${actorTwin.has(d) ? ` · later state of ${actorTwin.get(d)}` : ''}${grpTag(isle, groupOfDecor(d))}`, col: L ? L[5] : null, hidden: editorHidden.has(d), uniq: un });
   }
   if (f === 'all' || f === 'light') for (const q of lights) {
     const kind = q[9].kind; if (kind === 'thing' && f === 'all') continue;
@@ -16315,7 +16327,7 @@ function updateInspector() {
   }
   if (d && isle) {
     const sec = secOfDecor(isle.parsed, d), n = isle.parsed.sections.reduce((a, x) => a + x.decors.filter(y => y.body === d.body).length, 0);
-    title = `Model ${d.body}`; sub = `Object ${d.index} in section ${sec ? sec.cx + ',' + sec.cz : '?'} · ${n} cop${n === 1 ? 'y' : 'ies'} of this model here${isLight ? ' · a light' : ''}`;
+    title = modelName(state.isleShown, d.body); sub = `Object ${d.index} in section ${sec ? sec.cx + ',' + sec.cz : '?'} · ${n} cop${n === 1 ? 'y' : 'ies'} of this model here${isLight ? ' · a light' : ''}`;
     img = mThumbs.url.get(d.body) || '';
     if (!img && isle.obl) { modelThumbs(isle, [d.body]); img = mThumbs.url.get(d.body) || ''; }
   } else if (s && isle) {
@@ -19821,11 +19833,33 @@ function ctxActorOpen(x, y, g) {
   const isle = state.isleShown, key = actorKey(isle, g), a = g.userData.actor, sc = g.userData.scene, rec = lampCfg.inst.get(tk({ key })) || {}, has = !!rec.beacons, isLight = !!thingLight(isle, { key, g, actor: true });
   ctxm.hit = { actorHit: { key, g, actor: true, sc, index: a.index, hero: !!a.hero } };
   ctxShow(x, y, { title: a.hero ? "Twinsen's start" : `Actor ${a.index}`, sub: sc ? `scene ${sc.num}` : '', groups: [
-    [CM('apick', 'Pick it', { icon: '⌖', tip: 'Its place, body and moves in the Actors panel' }), sc && state.scenes ? CM('ascripts', 'Read its scripts', { icon: '☰', tip: 'Its Life and Track scripts beside the Actors panel' }) : null],
+    [CM('apick', 'Pick it', { icon: '⌖', tip: 'Its place, body and moves in the Actors panel' }), sc && state.scenes ? CM('ascripts', 'Read its scripts', { icon: '☰', tip: 'Its Life and Track scripts beside the Actors panel' }) : null,
+      sc && !a.hero ? CM('amodel', 'Edit its model', { icon: '✎', tip: 'Its model (BODY.HQR) in the model editor; ← Back returns here' }) : null],
     [CM('alight', isLight ? 'Light settings' : 'Make it a light', { icon: '✺', tip: isLight ? 'Its light, in the panel' : 'This actor gives light from now on' }), CM('beacons', 'Beacons', { on: has, tip: has ? 'Take its blinking beacon lights off' : 'Put blinking beacon lights on it' })]] });
 }
+// an actor's model in the model editor (editing on), and the way back to the place, the tool and the actor
+const modelBack = { at: null };
+function editActorModel(sel) {
+  const o = sel && sel.kind === 'actor' ? selActor(sel) : null, m = o && !(o.flags & SPRITE_3D) ? actorModel(o) : null;
+  if (!m) { status(o ? 'This actor is a sprite: it has no 3D model.' : 'Pick an actor first.', true); return; }
+  const i = state.list.findIndex(x => x.isBody && x.archive && /^BODY/i.test(x.archive.name) && x.entry.index === m.bodyNum);
+  if (i < 0) { status(`BODY.HQR #${m.bodyNum} is not open.`, true); return; }
+  modelBack.at = { mode: state.mode, isle: state.isleShown && state.isleShown.name, room: state.roomShown, tool: isleEdit.tool, sel, cam: [camera.position.clone(), controls.target.clone()] };
+  select(i); setModelEdit(true); if (opt('optModelEdit')) opt('optModelEdit').checked = true;
+  const b = opt('backToScene'); b.hidden = false; b.textContent = `← Back to ${selName(sel)}`;
+  status(`BODY.HQR #${m.bodyNum}, ${selName(sel)}'s model, editing on: every character using it changes. ← Back (top bar) returns to the scene.`);
+}
+function backToScene() {
+  const b = modelBack.at; modelBack.at = null; opt('backToScene').hidden = true; if (!b) return;
+  if (modelEdit.on) { setModelEdit(false); if (opt('optModelEdit')) opt('optModelEdit').checked = false; }
+  const after = () => { if (b.tool && state.mode === 'isle') setIsleTool(b.tool); if (b.sel) selectSceneThing(b.sel); if (b.cam) { camera.position.copy(b.cam[0]); controls.target.copy(b.cam[1]); controls.update(); } };
+  if (b.mode === 'isle' && b.isle) { selectIsland(b.isle); setTimeout(after, 500); }
+  else if (b.mode === 'room' && b.room !== undefined) { showRoom(b.room); setTimeout(after, 300); }
+}
+opt('backToScene').addEventListener('click', backToScene);
 function actorMenuAct(a, h) {
   if (a === 'beacons') { toggleBeacons(h); return; }
+  if (a === 'amodel' && h.sc && !h.hero) { editActorModel({ kind: 'actor', sc: h.sc, index: h.index }); return; }
   if ((a === 'apick' || a === 'ascripts') && h.sc) {   // the Actors tool, it picked there (and its scripts beside it)
     const sel = h.hero ? { kind: 'hero', sc: h.sc } : { kind: 'actor', sc: h.sc, index: h.index };
     if (state.mode === 'isle' && isleEdit.tool !== 'actors') setIsleTool('actors'); selectSceneThing(sel); dockShow();
@@ -19871,8 +19905,8 @@ function ctxOpen(x, y, g, hit) {
   const rec = lampCfg.inst.get(tk({ key, rk: recKey(isle, sec, d) })) || {}, isLight = !!decorLight(isle, sec, d), beacons = !!rec.beacons;
   const look = col !== null ? [CM('glass', 'Glass', { on: isGlass, tip: (isGlass ? `Make colour ${col} solid again` : `Make colour ${col} glass`) + W }), CM('see', 'See-through', { on: isSee, tip: `Colour ${col} see-through${W}` }),
       CM('mcopy', 'Copy its look', { icon: '⧉', tip: 'Copy its material' }), matClip ? CM('mpaste', 'Paste the look', { icon: '⎘', tip: `Paste the material on colour ${col}${W}` }) : null] : [CM('mcopy', 'Copy its look', { icon: '⧉', tip: 'Copy its material' })];
-  ctxShow(x, y, { title: `Model ${d.body}`, sub: [copies > 1 ? `${copies} copies` : '', un ? 'unique' : '', col !== null ? `colour ${col}` : ''].filter(Boolean).join(' · '), groups: [
-    [CM('edit', 'Edit the model', { icon: '✎', tip: 'Move, turn and scale its pieces' }), CM('swap', 'Change model…', { icon: '⇄' }), CM('dup', 'Duplicate', { icon: '❐', key: 'Ctrl+D' }), CM('ground', 'On the ground', { icon: '⤓', key: 'G' })],
+  ctxShow(x, y, { title: modelName(state.isleShown, d.body), sub: [copies > 1 ? `${copies} copies` : '', un ? 'unique' : '', col !== null ? `colour ${col}` : ''].filter(Boolean).join(' · '), groups: [
+    [CM('edit', 'Edit the model', { icon: '✎', tip: 'Move, turn and scale its pieces' }), CM('swap', 'Change model…', { icon: '⇄' }), CM('mname', 'Name this model…', { icon: '✎', tip: 'A name for it in every list (round tree, market stall…)' }), CM('dup', 'Duplicate', { icon: '❐', key: 'Ctrl+D' }), CM('ground', 'On the ground', { icon: '⤓', key: 'G' })],
     [CM('light', isLight ? 'Light settings' : 'Make it a light', { icon: '✺', tip: isLight ? 'Its light, in the panel' : 'This model gives light from now on' }), CM('glow', 'Glow this face', { icon: '▣', tip: 'The face you clicked glows (a window, a sign)' }),
       CM('beacons', 'Beacons', { on: beacons, tip: beacons ? 'Take its blinking beacon lights off' : 'Put blinking beacon lights on it' }), { label: col !== null ? `Look of colour ${col}` : 'Look', icon: '◐', sub: look }],
     [{ label: 'Copy to', icon: '⧉', sub: [CM('tray', "The builder's tray", { tip: 'To build with in kits' }), CM('kit', 'A kitbash', { tip: 'A copy into the kitbash: click where it goes' })] },
@@ -19902,6 +19936,7 @@ opt('ctxMenu').addEventListener('click', e => {
   else if (a === 'tray') copyToTray(oblBytes(isle, c.d.body), null, `${isle.name.slice(0, 4)} ${c.d.body}`, isle.name);
   else if (a === 'light') { if (opt('lsMake') && !opt('lsMake').hidden) opt('lsMake').click(); else status('It is a light already: its settings are in the Light section.'); }
   else if (a === 'swap') opt('ipSwap').click();
+  else if (a === 'mname') nameModel(state.isleShown, c.d.body);
   else if (a === 'unique') makeUnique(isle, c.sec, c.d);
   else if (a === 'share') shareAgain(isle, c.sec, c.d);
   else if (a === 'useall') shareToAll(isle, c.sec, c.d);
@@ -21407,6 +21442,12 @@ function sideCat(C) {
   return c;
 }
 const SIDE_PH = { isle: n => `Find among ${n} island${n === 1 ? '' : 's'}…`, room: n => `Find a room or scene number (${n} rooms)…`, char: n => `Find a model number (${n} characters)…`, obj: n => `Find a model number (${n} objects)…` };
+// the actor types (FILE3D) that use a model of BODY.HQR: what a character model is for
+function bodyActorTypes(idx) {
+  if (!state.file3d) return [];
+  if (!state.bodyTypes || state.bodyTypes.src !== state.file3d) { const m = new Map(); state.file3d.forEach((a, ai) => (a.bodies || []).forEach(b => { if (!m.has(b.body)) m.set(b.body, []); if (!m.get(b.body).includes(ai)) m.get(b.body).push(ai); })); state.bodyTypes = { src: state.file3d, m }; }
+  return state.bodyTypes.m.get(idx) || [];
+}
 function renderEntries() {
   const C = sideCounts(), cat = sideCat(C), q = document.getElementById('filter').value.trim(), ql = q.toLowerCase();
   const multi = state.archives.length > 1;
@@ -21448,7 +21489,8 @@ function renderEntries() {
       if (q && !String(it.entry.index).startsWith(q) && !it.archive.name.toLowerCase().includes(ql)) return;
       const d = document.createElement('div');
       d.className = 'entry' + (state.mode === 'body' && i === state.selected ? ' sel' : '');
-      d.innerHTML = `<span>${multi ? esc(it.archive.name) + ' ' : ''}#${it.entry.index}</span><span class="sub">${esc(it.note)}<span class="tr-add" data-tray="${i}" title="Copy to the builder's tray (to build with in kits)">+</span></span>`;
+      const ty = /^BODY/i.test(it.archive.name) ? bodyActorTypes(it.entry.index) : [];
+      d.innerHTML = `<span>${multi ? esc(it.archive.name) + ' ' : ''}#${it.entry.index}</span><span class="sub">${esc(it.note)}${ty.length ? ` · actor type${ty.length > 1 ? 's' : ''} ${ty.slice(0, 4).join(', ')}${ty.length > 4 ? '…' : ''}` : ''}<span class="tr-add" data-tray="${i}" title="Copy to the builder's tray (to build with in kits)">+</span></span>`;
       d.onclick = e => { if (e.target.closest('[data-tray]')) { e.stopPropagation(); copyBodyToTray(i, false); return; } select(i); };
       entriesEl.appendChild(d); shown++;
     });
@@ -23650,7 +23692,7 @@ function bbItems(c) {
     const counts = new Map(); for (const s of isle.parsed.sections) for (const d of s.decors) counts.set(d.body, (counts.get(d.body) || 0) + 1);
     const ns = []; for (let n = 0; n < isle.obl.length; n++) if (isleBody(isle, n)) ns.push(n);
     modelThumbs(isle, ns);
-    return ns.map(n => ({ c, id: n, name: `Model ${n}`, sub: counts.get(n) ? `×${counts.get(n)}` : isle.obl[n].added ? 'new' : '', pic: `<img src="${mThumbs.url.get(n) || ''}" alt="">` }));
+    return ns.map(n => ({ c, id: n, name: modelName(isle, n), sub: counts.get(n) ? `×${counts.get(n)}` : isle.obl[n].added ? 'new' : '', pic: `<img src="${mThumbs.url.get(n) || ''}" alt="">` }));
   }
   if (c === 'kits') return kitStore.kits.filter(k => k.isle === isle.name).map(k => {
     const own = k.parts.length === 1 && k.parts[0].own, t = own ? (kitStore.tray || []).find(x => x.own === own) : null;
@@ -23840,6 +23882,7 @@ opt('ctxMenu').addEventListener('click', e => {
   e.stopImmediatePropagation(); ctxClose();
   const [, c, ...rest] = b.dataset.a.split(':'), id = rest.join(':');
   if (c === 'slot') { const [n, cc, ...ri] = rest, rid = ri.join(':'); bbAssign(bbFind(cc, cc === 'models' ? +rid : rid), +n); return; }
+  if (c === 'name') { nameModel(bbIsle(), +id); return; }
   if (c === 'clear') { const isle = bbIsle(); if (isle) { bbHot(isle)[+id] = null; saveUi(); bbHotRender(); } return; }
   if (c === 'take') { const [cc, ...ri] = rest, rid = ri.join(':'); bbTake(bbFind(cc, cc === 'models' ? +rid : rid), false); return; }
   if (c === 'menu') { if (isleEdit.tool !== 'objects') setIsleTool('objects'); bld.cat = id; opt('bbFind').value = ''; bbMenu(true); return; }
@@ -23877,7 +23920,7 @@ function bbSlotMenu(x, y, it) {
   ctxm.hit = { build: true };
   ctxShow(x, y, { title: it.name, sub: 'put it on a number of the hotbar', groups: [
     H.map((h, i) => CM(`bb:slot:${i}:${it.c}:${it.id}`, `${i + 1}  ·  ${h ? h.name : 'empty'}`, { on: bbSame(h, it), icon: h ? '' : '·', tip: h && !bbSame(h, it) ? `Instead of ${h.name}` : '' })),
-    [CM(`bb:take:${it.c}:${it.id}`, 'Take it in hand', { icon: '✋' })]] });
+    [CM(`bb:take:${it.c}:${it.id}`, 'Take it in hand', { icon: '✋' }), it.c === 'models' ? CM(`bb:name:${it.id}`, 'Name it…', { icon: '✎' }) : null]] });
 }
 opt('bbGrid').addEventListener('contextmenu', e => {
   const c = e.target.closest('.bb-cell'); if (!c) return; e.preventDefault();

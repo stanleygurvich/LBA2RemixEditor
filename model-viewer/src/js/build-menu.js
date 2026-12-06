@@ -22,7 +22,7 @@ function bbItems(c) {
     const counts = new Map(); for (const s of isle.parsed.sections) for (const d of s.decors) counts.set(d.body, (counts.get(d.body) || 0) + 1);
     const ns = []; for (let n = 0; n < isle.obl.length; n++) if (isleBody(isle, n)) ns.push(n);
     modelThumbs(isle, ns);
-    return ns.map(n => ({ c, id: n, name: `Model ${n}`, sub: counts.get(n) ? `×${counts.get(n)}` : isle.obl[n].added ? 'new' : '', pic: `<img src="${mThumbs.url.get(n) || ''}" alt="">` }));
+    return ns.map(n => ({ c, id: n, name: modelName(isle, n), sub: counts.get(n) ? `×${counts.get(n)}` : isle.obl[n].added ? 'new' : '', pic: `<img src="${mThumbs.url.get(n) || ''}" alt="">` }));
   }
   if (c === 'kits') return kitStore.kits.filter(k => k.isle === isle.name).map(k => {
     const own = k.parts.length === 1 && k.parts[0].own, t = own ? (kitStore.tray || []).find(x => x.own === own) : null;
@@ -212,6 +212,7 @@ opt('ctxMenu').addEventListener('click', e => {
   e.stopImmediatePropagation(); ctxClose();
   const [, c, ...rest] = b.dataset.a.split(':'), id = rest.join(':');
   if (c === 'slot') { const [n, cc, ...ri] = rest, rid = ri.join(':'); bbAssign(bbFind(cc, cc === 'models' ? +rid : rid), +n); return; }
+  if (c === 'name') { nameModel(bbIsle(), +id); return; }
   if (c === 'clear') { const isle = bbIsle(); if (isle) { bbHot(isle)[+id] = null; saveUi(); bbHotRender(); } return; }
   if (c === 'take') { const [cc, ...ri] = rest, rid = ri.join(':'); bbTake(bbFind(cc, cc === 'models' ? +rid : rid), false); return; }
   if (c === 'menu') { if (isleEdit.tool !== 'objects') setIsleTool('objects'); bld.cat = id; opt('bbFind').value = ''; bbMenu(true); return; }
@@ -249,7 +250,7 @@ function bbSlotMenu(x, y, it) {
   ctxm.hit = { build: true };
   ctxShow(x, y, { title: it.name, sub: 'put it on a number of the hotbar', groups: [
     H.map((h, i) => CM(`bb:slot:${i}:${it.c}:${it.id}`, `${i + 1}  ·  ${h ? h.name : 'empty'}`, { on: bbSame(h, it), icon: h ? '' : '·', tip: h && !bbSame(h, it) ? `Instead of ${h.name}` : '' })),
-    [CM(`bb:take:${it.c}:${it.id}`, 'Take it in hand', { icon: '✋' })]] });
+    [CM(`bb:take:${it.c}:${it.id}`, 'Take it in hand', { icon: '✋' }), it.c === 'models' ? CM(`bb:name:${it.id}`, 'Name it…', { icon: '✎' }) : null]] });
 }
 opt('bbGrid').addEventListener('contextmenu', e => {
   const c = e.target.closest('.bb-cell'); if (!c) return; e.preventDefault();

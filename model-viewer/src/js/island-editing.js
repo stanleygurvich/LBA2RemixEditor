@@ -77,6 +77,16 @@ const renumber = sec => sec.decors.forEach((d, k) => { d.index = k; });
 const secOfDecor = (P, d) => P.sections.find(x => x.decors.includes(d)) || null;
 function rebox(isle, d) { const bm = isleBody(isle, d.body); if (bm) d.box = decorBox(d, bm.body.header.bbox); }
 // undo steps hold the touched sections' objects and heights as they were before and after
+// your names for an island's models ("round tree" for model 0 of Citadel): kept with your settings (and the project)
+const modelNames = (() => { try { return JSON.parse(localStorage.getItem('lba2.modelNames') || '{}') || {}; } catch { return {}; } })();
+function modelName(isle, n) { const m = isle && modelNames[isle.name]; return (m && m[n]) ? `${m[n]} (${n})` : `Model ${n}`; }
+function nameModel(isle, n) {
+  if (!isle) return; const m0 = modelNames[isle.name] || {}, v = prompt(`A name for model ${n} of ${isle.name} (empty: none)`, m0[n] || ''); if (v === null) return;
+  const m = modelNames[isle.name] || (modelNames[isle.name] = {}); if (v.trim()) m[n] = v.trim().slice(0, 40); else delete m[n];
+  try { localStorage.setItem('lba2.modelNames', JSON.stringify(modelNames)); } catch { }
+  if (typeof bld === 'object' && bld.open) bbMenuRender(); if (typeof omRender === 'function') omRender(true); updateIsleUi(); renderEntries();
+  status(v.trim() ? `Model ${n} is "${m[n]}" now (in every list).` : `Model ${n} has no name now.`);
+}
 function isleHist(isle) { return isle.edit || trackUndo(isle.edit = { undo: [], redo: [], dirty: new Set() }, 'isle', isle); }
 function snapSection(touch, sec, what) {
   let t = touch.get(sec); if (!t) touch.set(sec, t = {});
@@ -405,7 +415,7 @@ function updateIsleUi() {
   opt('ipAdd').querySelector('.lb').textContent = isleEdit.adding ? 'Stop' : 'Object'; opt('ipAdd').classList.toggle('on', !!isleEdit.adding);
   opt('ipAddNote').hidden = !isleEdit.adding; if (isleEdit.adding) opt('ipAddNote').textContent = kitEdit && kitEdit.open ? `Click where model ${isleEdit.addModel} goes in the kit. Shift+click keeps adding; Esc stops.` : `Click the ground where model ${isleEdit.addModel} goes. Shift+click keeps adding; Esc stops.`;
   opt('ipModelSec').hidden = !d && !(objEdit && objEdit.on);
-  if (d) opt('ipModelH').textContent = `Model ${d.body}`;
+  if (d) opt('ipModelH').textContent = modelName(state.isleShown, d.body);
   if (typeof updateInspector === 'function') updateInspector();
 }
 // the edited island as a new .ILE: changed INF (object count), DOB and Y entries; everything else as it was

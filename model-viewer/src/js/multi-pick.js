@@ -362,7 +362,7 @@ function updateInspector() {
   }
   if (d && isle) {
     const sec = secOfDecor(isle.parsed, d), n = isle.parsed.sections.reduce((a, x) => a + x.decors.filter(y => y.body === d.body).length, 0);
-    title = `Model ${d.body}`; sub = `Object ${d.index} in section ${sec ? sec.cx + ',' + sec.cz : '?'} · ${n} cop${n === 1 ? 'y' : 'ies'} of this model here${isLight ? ' · a light' : ''}`;
+    title = modelName(state.isleShown, d.body); sub = `Object ${d.index} in section ${sec ? sec.cx + ',' + sec.cz : '?'} · ${n} cop${n === 1 ? 'y' : 'ies'} of this model here${isLight ? ' · a light' : ''}`;
     img = mThumbs.url.get(d.body) || '';
     if (!img && isle.obl) { modelThumbs(isle, [d.body]); img = mThumbs.url.get(d.body) || ''; }
   } else if (s && isle) {

@@ -247,6 +247,7 @@ opt('apChecks').addEventListener('change', e => { const b = +e.target.dataset.bi
 opt('apMove').innerHTML = MOVE_NAMES.map((n, i) => `<option value="${i}">${i} · ${n}</option>`).join('');
 opt('apAnim').innerHTML = ANIM_SLOTS.map((n, i) => `<option value="${i}">${i} · ${esc(n)}</option>`).join('');
 opt('apDup').addEventListener('click', duplicateSceneSel);
+opt('apModel').addEventListener('click', () => editActorModel(sceneEdit.sel));
 opt('apDel').addEventListener('click', deleteSceneSel);
 opt('apClear').addEventListener('click', () => { const o = selActor(sceneEdit.sel); if (!o) return;
   editSel('cleared scripts', () => { o.trackScript = { at: -1, size: 1, bytes: new Uint8Array([0]) }; o.lifeScript = { at: -1, size: 1, bytes: new Uint8Array([0]) }; }); });
