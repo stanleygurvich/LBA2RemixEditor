@@ -150,7 +150,8 @@ function commitModel(label, after) {
 function modelUndo(redo) {
   const e = (redo ? modelEdit.redo : modelEdit.undo).pop(); if (!e) return; markDirty(true);
   e.it.entry.data = redo ? e.after : e.before; (redo ? modelEdit.undo : modelEdit.redo).push(e); modelEdit.unsaved = true;
-  if (state.list[state.selected] === e.it) refreshModel(); else select(state.list.indexOf(e.it));
+  if (state.mode === 'isle') { refreshCharacters(); if (typeof objEdit === 'object' && objEdit.on) setTimeout(objEditRefresh, 0); }
+  else if (state.list[state.selected] === e.it) refreshModel(); else select(state.list.indexOf(e.it));
   status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`);
 }
 // characters drawn again from the models as they are now (after a model edit): Twinsen at his spot, and the island's actors.

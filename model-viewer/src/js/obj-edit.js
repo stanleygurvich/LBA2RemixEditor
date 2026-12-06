@@ -102,6 +102,24 @@ function setOblModel(isle, n, bytes) {
   if (sameBytes(bytes, oblOriginal(isle, n))) dirty.delete(n); else dirty.add(n);
   refreshIsleModel(isle, n);
 }
+// a character's model (BODY.HQR) edited where it stands on the island, on one of the actors wearing it: the island
+// editor's own tools (its pieces, colours and bones as layers, the gizmo, scale, delete); a change goes to BODY.HQR, so
+// every actor wearing that model changes (one step of the model history, in the one Ctrl+Z order)
+function actorModelSrc(isle, sc, index) {
+  const o = sc && sc.actors && sc.actors[index], m = o && !(o.flags & SPRITE_3D) ? actorModel(o) : null; if (!m) return null;
+  const it = state.list.find(x => x.isBody && x.archive && /^BODY/i.test(x.archive.name) && x.entry.index === m.bodyNum); if (!it) return null;
+  const key = modelKey(it), grp = () => isleLayers.actors && isleLayers.actors.children.find(g => g.userData && g.userData.scene === sc && g.userData.actor && g.userData.actor.index === index) || null;
+  return { kind: 'body', n: -1, bodyNum: m.bodyNum, title: `Character model ${m.bodyNum}`, file: `BODY.HQR #${m.bodyNum} (worn by actor ${index} of scene ${sc.num})`,
+    note: 'A character model: every actor wearing it changes (BODY.HQR). Edited here at its rest pose.',
+    bytes: () => hqrEntryData(it.entry), original: () => entryOriginal(it.entry),
+    instance: () => (state.isleShown === isle ? grp() : null),
+    copies: () => (isleLayers.actors ? isleLayers.actors.children.filter(g => { const a = g.userData && g.userData.actor, s2 = g.userData && g.userData.scene, o2 = a && s2 && !a.hero && s2.actors[a.index]; return o2 && !(o2.flags & SPRITE_3D) && (actorModel(o2) || {}).bodyNum === m.bodyNum; }).length : 1),
+    commit: (before, after, label) => {
+      if (!modelEdit.orig.has(key)) modelEdit.orig.set(key, before.slice());
+      it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true; markDirty(true);
+      refreshCharacters(); setTimeout(objEditRefresh, 0);
+    } };
+}
 function islandModelSrc(isle, d) {
   const n = d.body;
   return { kind: 'obl', n, title: `Model ${n}`, file: `model ${n} of ${isle.name}.OBL (models)`,

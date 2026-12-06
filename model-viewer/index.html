@@ -9176,7 +9176,8 @@ function commitModel(label, after) {
 function modelUndo(redo) {
   const e = (redo ? modelEdit.redo : modelEdit.undo).pop(); if (!e) return; markDirty(true);
   e.it.entry.data = redo ? e.after : e.before; (redo ? modelEdit.undo : modelEdit.redo).push(e); modelEdit.unsaved = true;
-  if (state.list[state.selected] === e.it) refreshModel(); else select(state.list.indexOf(e.it));
+  if (state.mode === 'isle') { refreshCharacters(); if (typeof objEdit === 'object' && objEdit.on) setTimeout(objEditRefresh, 0); }
+  else if (state.list[state.selected] === e.it) refreshModel(); else select(state.list.indexOf(e.it));
   status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`);
 }
 // characters drawn again from the models as they are now (after a model edit): Twinsen at his spot, and the island's actors.
@@ -14297,6 +14298,24 @@ function setOblModel(isle, n, bytes) {
   isle.obl[n].data = bytes; const dirty = isle.oblDirty || (isle.oblDirty = new Set());
   if (sameBytes(bytes, oblOriginal(isle, n))) dirty.delete(n); else dirty.add(n);
   refreshIsleModel(isle, n);
+}
+// a character's model (BODY.HQR) edited where it stands on the island, on one of the actors wearing it: the island
+// editor's own tools (its pieces, colours and bones as layers, the gizmo, scale, delete); a change goes to BODY.HQR, so
+// every actor wearing that model changes (one step of the model history, in the one Ctrl+Z order)
+function actorModelSrc(isle, sc, index) {
+  const o = sc && sc.actors && sc.actors[index], m = o && !(o.flags & SPRITE_3D) ? actorModel(o) : null; if (!m) return null;
+  const it = state.list.find(x => x.isBody && x.archive && /^BODY/i.test(x.archive.name) && x.entry.index === m.bodyNum); if (!it) return null;
+  const key = modelKey(it), grp = () => isleLayers.actors && isleLayers.actors.children.find(g => g.userData && g.userData.scene === sc && g.userData.actor && g.userData.actor.index === index) || null;
+  return { kind: 'body', n: -1, bodyNum: m.bodyNum, title: `Character model ${m.bodyNum}`, file: `BODY.HQR #${m.bodyNum} (worn by actor ${index} of scene ${sc.num})`,
+    note: 'A character model: every actor wearing it changes (BODY.HQR). Edited here at its rest pose.',
+    bytes: () => hqrEntryData(it.entry), original: () => entryOriginal(it.entry),
+    instance: () => (state.isleShown === isle ? grp() : null),
+    copies: () => (isleLayers.actors ? isleLayers.actors.children.filter(g => { const a = g.userData && g.userData.actor, s2 = g.userData && g.userData.scene, o2 = a && s2 && !a.hero && s2.actors[a.index]; return o2 && !(o2.flags & SPRITE_3D) && (actorModel(o2) || {}).bodyNum === m.bodyNum; }).length : 1),
+    commit: (before, after, label) => {
+      if (!modelEdit.orig.has(key)) modelEdit.orig.set(key, before.slice());
+      it.entry.data = after; modelEdit.undo.push({ label, it, before, after }); modelEdit.redo.length = 0; modelEdit.unsaved = true; markDirty(true);
+      refreshCharacters(); setTimeout(objEditRefresh, 0);
+    } };
 }
 function islandModelSrc(isle, d) {
   const n = d.body;
@@ -19990,7 +20009,7 @@ function ctxActorOpen(x, y, g) {
   ctxm.hit = { actorHit: { key, g, actor: true, sc, index: a.index, hero: !!a.hero } };
   ctxShow(x, y, { title: a.hero ? "Twinsen's start" : `Actor ${a.index}`, sub: sc ? `scene ${sc.num}` : '', groups: [
     [CM('apick', 'Pick it', { icon: '⌖', tip: 'Its place, body and moves in the Actors panel' }), sc && state.scenes ? CM('ascripts', 'Read its scripts', { icon: '☰', tip: 'Its Life and Track scripts beside the Actors panel' }) : null,
-      sc && !a.hero ? CM('amodel', 'Edit its model', { icon: '✎', tip: 'Its model (BODY.HQR) in the model editor; ← Back returns here' }) : null],
+      sc && !a.hero ? { label: 'Edit its model', icon: '✎', sub: [CM('amodelhere', 'Here, on the island', { icon: '⌂', tip: "Where it stands, with the island editor's tools: its pieces, colours and bones, the gizmo, scale, delete" }), CM('amodel', 'In the model editor', { icon: '⬢', tip: 'Paint, points, spheres, eyes, head; ← Back returns here' })] } : null],
     [CM('alight', isLight ? 'Light settings' : 'Make it a light', { icon: '✺', tip: isLight ? 'Its light, in the panel' : 'This actor gives light from now on' }), CM('beacons', 'Beacons', { on: has, tip: has ? 'Take its blinking beacon lights off' : 'Put blinking beacon lights on it' })]] });
 }
 // an actor's model in the model editor (editing on), and the way back to the place, the tool and the actor
@@ -20016,6 +20035,10 @@ opt('backToScene').addEventListener('click', backToScene);
 function actorMenuAct(a, h) {
   if (a === 'beacons') { toggleBeacons(h); return; }
   if (a === 'amodel' && h.sc && !h.hero) { editActorModel({ kind: 'actor', sc: h.sc, index: h.index }); return; }
+  if (a === 'amodelhere' && h.sc && !h.hero) {   // its model edited where it stands, with the island editor's tools
+    const src = actorModelSrc(state.isleShown, h.sc, h.index); if (!src) { status('This actor has no 3D model here (a sprite, or BODY.HQR is not open).', true); return; }
+    if (isleEdit.tool !== 'objects') setIsleTool('objects'); startObjEdit(src, null); dockShow(); updateIsleUi(); return;
+  }
   if ((a === 'apick' || a === 'ascripts') && h.sc) {   // the Actors tool, it picked there (and its scripts beside it)
     const sel = h.hero ? { kind: 'hero', sc: h.sc } : { kind: 'actor', sc: h.sc, index: h.index };
     if (state.mode === 'isle' && isleEdit.tool !== 'actors') setIsleTool('actors'); selectSceneThing(sel); dockShow();

@@ -31,7 +31,7 @@ function ctxActorOpen(x, y, g) {
   ctxm.hit = { actorHit: { key, g, actor: true, sc, index: a.index, hero: !!a.hero } };
   ctxShow(x, y, { title: a.hero ? "Twinsen's start" : `Actor ${a.index}`, sub: sc ? `scene ${sc.num}` : '', groups: [
     [CM('apick', 'Pick it', { icon: '⌖', tip: 'Its place, body and moves in the Actors panel' }), sc && state.scenes ? CM('ascripts', 'Read its scripts', { icon: '☰', tip: 'Its Life and Track scripts beside the Actors panel' }) : null,
-      sc && !a.hero ? CM('amodel', 'Edit its model', { icon: '✎', tip: 'Its model (BODY.HQR) in the model editor; ← Back returns here' }) : null],
+      sc && !a.hero ? { label: 'Edit its model', icon: '✎', sub: [CM('amodelhere', 'Here, on the island', { icon: '⌂', tip: "Where it stands, with the island editor's tools: its pieces, colours and bones, the gizmo, scale, delete" }), CM('amodel', 'In the model editor', { icon: '⬢', tip: 'Paint, points, spheres, eyes, head; ← Back returns here' })] } : null],
     [CM('alight', isLight ? 'Light settings' : 'Make it a light', { icon: '✺', tip: isLight ? 'Its light, in the panel' : 'This actor gives light from now on' }), CM('beacons', 'Beacons', { on: has, tip: has ? 'Take its blinking beacon lights off' : 'Put blinking beacon lights on it' })]] });
 }
 // an actor's model in the model editor (editing on), and the way back to the place, the tool and the actor
@@ -57,6 +57,10 @@ opt('backToScene').addEventListener('click', backToScene);
 function actorMenuAct(a, h) {
   if (a === 'beacons') { toggleBeacons(h); return; }
   if (a === 'amodel' && h.sc && !h.hero) { editActorModel({ kind: 'actor', sc: h.sc, index: h.index }); return; }
+  if (a === 'amodelhere' && h.sc && !h.hero) {   // its model edited where it stands, with the island editor's tools
+    const src = actorModelSrc(state.isleShown, h.sc, h.index); if (!src) { status('This actor has no 3D model here (a sprite, or BODY.HQR is not open).', true); return; }
+    if (isleEdit.tool !== 'objects') setIsleTool('objects'); startObjEdit(src, null); dockShow(); updateIsleUi(); return;
+  }
   if ((a === 'apick' || a === 'ascripts') && h.sc) {   // the Actors tool, it picked there (and its scripts beside it)
     const sel = h.hero ? { kind: 'hero', sc: h.sc } : { kind: 'actor', sc: h.sc, index: h.index };
     if (state.mode === 'isle' && isleEdit.tool !== 'actors') setIsleTool('actors'); selectSceneThing(sel); dockShow();
