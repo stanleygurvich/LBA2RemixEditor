@@ -75,8 +75,16 @@ const lampShadow = {
       void main() { vec4 r = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * clamp(vD / uFar, 0.0, 0.9999)); gl_FragColor = r - r.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0); }` }),
 };
 enhU.uLampShadowMap.value = lampShadow.rt.texture;
+// the lamps' shadow maps: while the view holds still and the lamps stay where they are, drawn every sixth frame (the maps
+// keep what they held in between: each is the scene drawn once more)
 function renderLampShadows(list, n) {
-  const k = lightCfg.shadows ? Math.min(n, 4, lampShadowMax) : 0; enhU.uLampShadowN.value = 0;
+  const k = lightCfg.shadows ? Math.min(n, 4, lampShadowMax) : 0;
+  let key = k + '|' + lampCfg.reach; for (let i = 0; i < k; i++) key += `|${list[i][0]},${list[i][1]},${list[i][2]},${list[i][7] || 1},${list[i][8] || ''}`;
+  if (k && still.n >= still.wait && key === lampShadow.key && still.frame % still.every !== 5) { enhU.uLampShadowN.value = lampShadow.lastN || 0; return; }
+  lampShadow.key = key; renderLampShadowsNow(list, n, k); lampShadow.lastN = enhU.uLampShadowN.value;
+}
+function renderLampShadowsNow(list, n, k) {
+  enhU.uLampShadowN.value = 0;
   if (!k) return;
   const far = lampCfg.reach * 1280, rt = lampShadow.rt, prev = scene.overrideMaterial, bg = scene.background, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
   scene.overrideMaterial = lampShadow.mat; scene.background = null; renderer.setClearColor(0xffffff, 1);

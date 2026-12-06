@@ -172,7 +172,7 @@ function buildIsleObjects(isle) {
   return { placed, missing };
 }
 function rebuildIsleBoxes(isle) {
-  if (isleLayers.boxes) { islandRoot.remove(isleLayers.boxes); isleLayers.boxes.geometry.dispose(); }
+  if (isleLayers.boxes) { islandRoot.remove(isleLayers.boxes); isleLayers.boxes.geometry.dispose(); isleLayers.boxes.material.dispose(); }   // (its material too: one was left behind on every nudge)
   const pts = [];
   for (const sec of isle.parsed.sections) for (const d of sec.decors) {
     const ox = sec.cx * SECTION, oz = sec.cz * SECTION, b = d.box;   // ZV: precomputed bounds, in section coordinates

@@ -32,6 +32,8 @@ function renderPuddleReflection() {
   // (the sea's own mirror is at sea level: when the ground isn't wet, or the view is over the water)
   const o = camera.position, t = controls.target, g = wetOn ? groundHeight(isle.parsed, t.x, t.z) : null;
   if (g === null && !seaOn) { enhU.uReflOn.value = 0; return; }
+  if (still.n >= still.wait && puddle.drawn !== undefined && still.frame - puddle.drawn < 3 && enhU.uReflTex.value === puddle.rt.texture && enhU.uReflOn.value === 1) return;   // (the view holds still: the mirror as it was)
+  puddle.drawn = still.frame;
   const seaMirror = g === null, h = seaMirror ? Y_SEA : g, N = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(t.x, h, t.z), cam = puddle.cam;
   camera.updateMatrixWorld();
   const cp = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), rot = new THREE.Matrix4().extractRotation(camera.matrixWorld);

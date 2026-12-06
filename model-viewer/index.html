@@ -3407,6 +3407,7 @@ renderer.setAnimationLoop(now => {
   profFrameStart(now); stillFrame();
   profT('frame logic', () => { wasdFrame(now); if (typeof ui3Frame === 'function') ui3Frame(now); tickTexAnim(now); tickAnim(now); controls.update(); keepOrbitAhead(); atmoFrame(); isleLampFrame(); lightIconFrame(); rainFrame(); if (typeof grassFrame === 'function') grassFrame(now); contactFrame(); isleGizmoFrame(); });
   if (typeof isleNearFrame === 'function') isleNearFrame();   // (the near plane by the camera's height)
+  if (still.n > 240 && (still.frame & 1) && !(prof && prof.on)) { profFrameEnd(); return; }   // still for 4 s: the picture every other frame (any move: every frame again)
   profT('sun shadow map', () => { if (typeof lightCfg !== 'undefined' && enhU.uEnh.value && shadowDue()) { renderShadowMap(); still.sun.copy(enhU.uSunW.value); } });
   profT('puddle mirror', () => { if (typeof renderPuddleReflection === 'function') renderPuddleReflection(); });
   const hid = photo.on ? photoOverlays() : null;
@@ -4797,7 +4798,7 @@ function buildIsleObjects(isle) {
   return { placed, missing };
 }
 function rebuildIsleBoxes(isle) {
-  if (isleLayers.boxes) { islandRoot.remove(isleLayers.boxes); isleLayers.boxes.geometry.dispose(); }
+  if (isleLayers.boxes) { islandRoot.remove(isleLayers.boxes); isleLayers.boxes.geometry.dispose(); isleLayers.boxes.material.dispose(); }   // (its material too: one was left behind on every nudge)
   const pts = [];
   for (const sec of isle.parsed.sections) for (const d of sec.decors) {
     const ox = sec.cx * SECTION, oz = sec.cz * SECTION, b = d.box;   // ZV: precomputed bounds, in section coordinates
@@ -11995,8 +11996,16 @@ const lampShadow = {
       void main() { vec4 r = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * clamp(vD / uFar, 0.0, 0.9999)); gl_FragColor = r - r.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0); }` }),
 };
 enhU.uLampShadowMap.value = lampShadow.rt.texture;
+// the lamps' shadow maps: while the view holds still and the lamps stay where they are, drawn every sixth frame (the maps
+// keep what they held in between: each is the scene drawn once more)
 function renderLampShadows(list, n) {
-  const k = lightCfg.shadows ? Math.min(n, 4, lampShadowMax) : 0; enhU.uLampShadowN.value = 0;
+  const k = lightCfg.shadows ? Math.min(n, 4, lampShadowMax) : 0;
+  let key = k + '|' + lampCfg.reach; for (let i = 0; i < k; i++) key += `|${list[i][0]},${list[i][1]},${list[i][2]},${list[i][7] || 1},${list[i][8] || ''}`;
+  if (k && still.n >= still.wait && key === lampShadow.key && still.frame % still.every !== 5) { enhU.uLampShadowN.value = lampShadow.lastN || 0; return; }
+  lampShadow.key = key; renderLampShadowsNow(list, n, k); lampShadow.lastN = enhU.uLampShadowN.value;
+}
+function renderLampShadowsNow(list, n, k) {
+  enhU.uLampShadowN.value = 0;
   if (!k) return;
   const far = lampCfg.reach * 1280, rt = lampShadow.rt, prev = scene.overrideMaterial, bg = scene.background, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
   scene.overrideMaterial = lampShadow.mat; scene.background = null; renderer.setClearColor(0xffffff, 1);
@@ -12889,6 +12898,8 @@ function renderPuddleReflection() {
   // (the sea's own mirror is at sea level: when the ground isn't wet, or the view is over the water)
   const o = camera.position, t = controls.target, g = wetOn ? groundHeight(isle.parsed, t.x, t.z) : null;
   if (g === null && !seaOn) { enhU.uReflOn.value = 0; return; }
+  if (still.n >= still.wait && puddle.drawn !== undefined && still.frame - puddle.drawn < 3 && enhU.uReflTex.value === puddle.rt.texture && enhU.uReflOn.value === 1) return;   // (the view holds still: the mirror as it was)
+  puddle.drawn = still.frame;
   const seaMirror = g === null, h = seaMirror ? Y_SEA : g, N = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(t.x, h, t.z), cam = puddle.cam;
   camera.updateMatrixWorld();
   const cp = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), rot = new THREE.Matrix4().extractRotation(camera.matrixWorld);
@@ -21011,7 +21022,18 @@ function selfAOFrame() {
 /* --- The ground's shade follows objects as they move: a cheap fingerprint of where every island object and kitbash
    part is (and whether it shows), each frame; when it changes (a drag, a nudge, a turn, undo, a hide), the sharp picture
    under objects is made again at once and the island's broad one about twelve times a second (each ~3 ms), and once more after. --- */
-var shadeWatch = { isle: null, sig: 0, pending: false, last: 0 };
+var shadeWatch = { isle: null, sig: 0, pending: false, last: 0, pos: new Map() };
+// where objects and kits stand now (each by itself): the box round those that moved, came or went since the last look
+function objectsMoved(isle) {
+  const now = new Map(), P = isle.parsed;
+  for (const sec of P.sections) for (const d of sec.decors) now.set(d, [sec.cx * SECTION + d.x, sec.cz * SECTION + d.z, d.y, d.beta, d.body]);
+  for (const pl of kitPlaced(isle)) now.set(pl, [pl.x, pl.z, pl.y, pl.beta, pl.kit]);
+  let box = null; const grow = (x, z, r) => { box = box ? [Math.min(box[0], x - r), Math.min(box[1], z - r), Math.max(box[2], x + r), Math.max(box[3], z + r)] : [x - r, z - r, x + r, z + r]; };
+  const R = 2500;   // (an object's reach: the size of a house)
+  for (const [k, v] of now) { const o = shadeWatch.pos.get(k); if (!o || o.some((x, i) => x !== v[i])) { grow(v[0], v[1], R); if (o) grow(o[0], o[1], R); } }
+  for (const [k, o] of shadeWatch.pos) if (!now.has(k)) grow(o[0], o[1], R);
+  shadeWatch.pos = now; return box;
+}
 function objectsSig(isle) {
   let h = 0; const P = isle.parsed;
   for (const sec of P.sections) { h = (h * 31 + sec.decors.length) | 0; for (const d of sec.decors) { const g = isleEdit.groupOf.get(d); h = (h * 31 + d.x * 3 + d.y * 7 + d.z * 11 + d.beta * 13 + d.body + (g && !g.visible ? 7919 : 0)) | 0; } }
@@ -21024,8 +21046,8 @@ function objectsSig(isle) {
 function shadeWatchFrame(now) {
   if (!shadeWatch || state.mode !== 'isle' || !state.isleShown || !state.isleShown.parsed || !isleShade.occReady) return;
   const isle = state.isleShown; let sig; try { sig = objectsSig(isle); } catch { return; }
-  if (shadeWatch.isle !== isle) { shadeWatch.isle = isle; shadeWatch.sig = sig; shadeWatch.pending = false; return; }
-  if (sig !== shadeWatch.sig) { shadeWatch.sig = sig; shadeWatch.pending = true; if (fineAO) { fineAO.dirty = true; fineAO.at = 0; } if (typeof grassAOSchedule === 'function' && grass.root) grassAOSchedule(700); }
+  if (shadeWatch.isle !== isle) { shadeWatch.isle = isle; shadeWatch.sig = sig; shadeWatch.pending = false; objectsMoved(isle); return; }
+  if (sig !== shadeWatch.sig) { shadeWatch.sig = sig; shadeWatch.pending = true; if (fineAO) { fineAO.dirty = true; fineAO.at = 0; } const box = objectsMoved(isle); if (typeof grassAOSchedule === 'function' && grass.root && box) grassAOSchedule(700, box); }
   if (shadeWatch.pending && now - shadeWatch.last > 80) {   // the broad picture: about twelve times a second while it moves (~3 ms each)
     shadeWatch.last = now; shadeWatch.pending = false; clearTimeout(isleShade.timer);
     try { bakeGroundShade(); } catch (err) { console.warn('ground shade', err); }
@@ -22407,19 +22429,28 @@ function buildGrass(isle) {
    ways out to 600 units (walls, rises, the ground's own hollows). Worked out a tile a frame when the grass grows, and
    again a little after objects move. The shader cuts the sky's soft light by it, most at the root. --- */
 const grassAO = { token: 0, timer: 0, mat: null, rt: null, buf: null, ms: 0 };
-function grassAOSchedule(ms) { clearTimeout(grassAO.timer); grassAO.timer = setTimeout(() => { grassBakeAO().catch(e => console.warn('grass shade', e)); }, ms); }
-async function grassBakeAO() {
+// region: [x0, z0, x1, z1] where things changed (null: the whole island); regions asked for meanwhile are joined
+function grassAOSchedule(ms, region) {
+  clearTimeout(grassAO.timer);
+  if (!region) grassAO.whole = true;
+  else if (!grassAO.whole) grassAO.region = grassAO.region ? [Math.min(grassAO.region[0], region[0]), Math.min(grassAO.region[1], region[1]), Math.max(grassAO.region[2], region[2]), Math.max(grassAO.region[3], region[3])] : region.slice();
+  grassAO.timer = setTimeout(() => { const r = grassAO.whole ? null : grassAO.region; grassAO.whole = false; grassAO.region = null; grassBakeAO(r).catch(e => console.warn('grass shade', e)); }, ms);
+}
+async function grassBakeAO(region = null) {
   const isle = state.isleShown; if (!grass.root || !isle || !isle.parsed || state.mode !== 'isle') return;
   const token = ++grassAO.token, t0 = performance.now(), N = 2048, PX = 24, TS = N * PX, D = 640, LO = -2000, SPAN = 22000;
   const meshes = grass.root.children.filter(m => m.geometry && m.geometry.attributes.aRoot);
   if (!meshes.length) return;
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
   for (const m of meshes) { const R = m.geometry.attributes.aRoot.array; for (let i = 0; i < R.length; i += 3) { if (R[i] < x0) x0 = R[i]; if (R[i] > x1) x1 = R[i]; if (R[i + 2] < z0) z0 = R[i + 2]; if (R[i + 2] > z1) z1 = R[i + 2]; } }
+  // only where things changed (the tufts whose horizon reaches the change), the rest kept as baked
+  const part = region && meshes.every(m => m.geometry.attributes.aGAO), ax0 = part ? region[0] - D : -1e9, az0 = part ? region[1] - D : -1e9, ax1 = part ? region[2] + D : 1e9, az1 = part ? region[3] + D : 1e9;
+  if (part) { x0 = Math.max(x0, ax0); z0 = Math.max(z0, az0); x1 = Math.min(x1, ax1); z1 = Math.min(z1, az1); if (x0 > x1 || z0 > z1) return; }
   if (!grassAO.mat) grassAO.mat = new THREE.ShaderMaterial({ uniforms: { uRect: { value: new THREE.Vector4() } }, side: THREE.DoubleSide,
     vertexShader: `uniform vec4 uRect; varying float vH; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vH = w.y; gl_Position = vec4((w.xz - uRect.xy) / uRect.zw * 2.0 - 1.0, 1.0 - 2.0 * clamp((w.y - (${LO.toFixed(1)})) / ${SPAN.toFixed(1)}, 0.0, 1.0), 1.0); }`,
     fragmentShader: `varying float vH; void main() { float h = clamp((vH - (${LO.toFixed(1)})) / ${SPAN.toFixed(1)}, 0.0, 1.0) * 255.0; gl_FragColor = vec4(floor(h) / 255.0, fract(h), 0.0, 1.0); }` });
   if (!grassAO.rt) { grassAO.rt = new THREE.WebGLRenderTarget(N, N, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); grassAO.buf = new Uint8Array(N * N * 4); }
-  const M = shadeMats(), cam = M.cam, buf = grassAO.buf, inner = TS - 2 * D, out = meshes.map(m => new Float32Array(m.geometry.attributes.aRoot.count));
+  const M = shadeMats(), cam = M.cam, buf = grassAO.buf, inner = TS - 2 * D, out = meshes.map(m => part ? m.geometry.attributes.aGAO.array.slice() : new Float32Array(m.geometry.attributes.aRoot.count));
   const dirs = []; for (let k = 0; k < 8; k++) dirs.push([Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
   const steps = [40, 90, 160, 260, 400, 600];
   for (let tz = z0 - 1; tz <= z1; tz += inner) for (let tx = x0 - 1; tx <= x1; tx += inner) {
@@ -22444,6 +22475,7 @@ async function grassBakeAO() {
       for (let i = 0, t = 0; i < R.length; i += 3, t++) {
         const x = R[i], y = R[i + 1] + 30, z = R[i + 2];
         if (x < tx || x >= tx + inner || z < tz || z >= tz + inner) continue;
+        if (part && (x < ax0 || x > ax1 || z < az0 || z > az1)) continue;
         let occ = 0;
         const over = H(x, z) - y; if (over > 120) occ += 0.6 * (1 - Math.min(Math.max((over - 400) / 2100, 0), 1));   // something over it
         let hor = 0;

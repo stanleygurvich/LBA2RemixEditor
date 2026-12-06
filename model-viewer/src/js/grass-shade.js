@@ -4,19 +4,28 @@
    ways out to 600 units (walls, rises, the ground's own hollows). Worked out a tile a frame when the grass grows, and
    again a little after objects move. The shader cuts the sky's soft light by it, most at the root. --- */
 const grassAO = { token: 0, timer: 0, mat: null, rt: null, buf: null, ms: 0 };
-function grassAOSchedule(ms) { clearTimeout(grassAO.timer); grassAO.timer = setTimeout(() => { grassBakeAO().catch(e => console.warn('grass shade', e)); }, ms); }
-async function grassBakeAO() {
+// region: [x0, z0, x1, z1] where things changed (null: the whole island); regions asked for meanwhile are joined
+function grassAOSchedule(ms, region) {
+  clearTimeout(grassAO.timer);
+  if (!region) grassAO.whole = true;
+  else if (!grassAO.whole) grassAO.region = grassAO.region ? [Math.min(grassAO.region[0], region[0]), Math.min(grassAO.region[1], region[1]), Math.max(grassAO.region[2], region[2]), Math.max(grassAO.region[3], region[3])] : region.slice();
+  grassAO.timer = setTimeout(() => { const r = grassAO.whole ? null : grassAO.region; grassAO.whole = false; grassAO.region = null; grassBakeAO(r).catch(e => console.warn('grass shade', e)); }, ms);
+}
+async function grassBakeAO(region = null) {
   const isle = state.isleShown; if (!grass.root || !isle || !isle.parsed || state.mode !== 'isle') return;
   const token = ++grassAO.token, t0 = performance.now(), N = 2048, PX = 24, TS = N * PX, D = 640, LO = -2000, SPAN = 22000;
   const meshes = grass.root.children.filter(m => m.geometry && m.geometry.attributes.aRoot);
   if (!meshes.length) return;
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
   for (const m of meshes) { const R = m.geometry.attributes.aRoot.array; for (let i = 0; i < R.length; i += 3) { if (R[i] < x0) x0 = R[i]; if (R[i] > x1) x1 = R[i]; if (R[i + 2] < z0) z0 = R[i + 2]; if (R[i + 2] > z1) z1 = R[i + 2]; } }
+  // only where things changed (the tufts whose horizon reaches the change), the rest kept as baked
+  const part = region && meshes.every(m => m.geometry.attributes.aGAO), ax0 = part ? region[0] - D : -1e9, az0 = part ? region[1] - D : -1e9, ax1 = part ? region[2] + D : 1e9, az1 = part ? region[3] + D : 1e9;
+  if (part) { x0 = Math.max(x0, ax0); z0 = Math.max(z0, az0); x1 = Math.min(x1, ax1); z1 = Math.min(z1, az1); if (x0 > x1 || z0 > z1) return; }
   if (!grassAO.mat) grassAO.mat = new THREE.ShaderMaterial({ uniforms: { uRect: { value: new THREE.Vector4() } }, side: THREE.DoubleSide,
     vertexShader: `uniform vec4 uRect; varying float vH; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vH = w.y; gl_Position = vec4((w.xz - uRect.xy) / uRect.zw * 2.0 - 1.0, 1.0 - 2.0 * clamp((w.y - (${LO.toFixed(1)})) / ${SPAN.toFixed(1)}, 0.0, 1.0), 1.0); }`,
     fragmentShader: `varying float vH; void main() { float h = clamp((vH - (${LO.toFixed(1)})) / ${SPAN.toFixed(1)}, 0.0, 1.0) * 255.0; gl_FragColor = vec4(floor(h) / 255.0, fract(h), 0.0, 1.0); }` });
   if (!grassAO.rt) { grassAO.rt = new THREE.WebGLRenderTarget(N, N, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); grassAO.buf = new Uint8Array(N * N * 4); }
-  const M = shadeMats(), cam = M.cam, buf = grassAO.buf, inner = TS - 2 * D, out = meshes.map(m => new Float32Array(m.geometry.attributes.aRoot.count));
+  const M = shadeMats(), cam = M.cam, buf = grassAO.buf, inner = TS - 2 * D, out = meshes.map(m => part ? m.geometry.attributes.aGAO.array.slice() : new Float32Array(m.geometry.attributes.aRoot.count));
   const dirs = []; for (let k = 0; k < 8; k++) dirs.push([Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
   const steps = [40, 90, 160, 260, 400, 600];
   for (let tz = z0 - 1; tz <= z1; tz += inner) for (let tx = x0 - 1; tx <= x1; tx += inner) {
@@ -41,6 +50,7 @@ async function grassBakeAO() {
       for (let i = 0, t = 0; i < R.length; i += 3, t++) {
         const x = R[i], y = R[i + 1] + 30, z = R[i + 2];
         if (x < tx || x >= tx + inner || z < tz || z >= tz + inner) continue;
+        if (part && (x < ax0 || x > ax1 || z < az0 || z > az1)) continue;
         let occ = 0;
         const over = H(x, z) - y; if (over > 120) occ += 0.6 * (1 - Math.min(Math.max((over - 400) / 2100, 0), 1));   // something over it
         let hor = 0;
