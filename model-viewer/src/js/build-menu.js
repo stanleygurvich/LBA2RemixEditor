@@ -97,12 +97,25 @@ setInterval(() => { const el = opt('bbHot'); if (!el || opt('objBar').hidden) re
 // ---- the build menu
 function bbMenu(open) {
   bld.open = open === undefined ? !bld.open : !!open; opt('buildMenu').hidden = !bld.open;
+  if (!bld.open) bld.pick = null;   // (a pick ends with the menu)
+  opt('bbPickNote').hidden = !bld.pick; if (bld.pick) opt('bbPickNote').textContent = bld.pick.title;
   if (bld.open) { bbMenuRender(); setTimeout(() => opt('bbFind').focus(), 0); }
+}
+// the menu as a picker: only `cats`, and a pick goes to fn(item) instead of into your hand ("Change model…", a kit's part)
+function bbPick(title, cats, fn) {
+  if (!bbIsle()) { status('Open an island (and its models) first.', true); return; }
+  bld.pick = { title, cats, fn }; if (!cats.includes(bld.cat)) bld.cat = cats[0]; opt('bbFind').value = ''; bbMenu(true);
+}
+function bbChoose(it) {   // a cell clicked (or Enter on the first): picked for someone, or taken in hand
+  if (!it) return;
+  if (bld.pick) { const p = bld.pick; bbMenu(false); p.fn(it); return; }
+  bbTake(it, true);
 }
 function bbMenuRender() {
   const q = opt('bbFind').value.trim().toLowerCase(); bld.q = q;
-  opt('bbCats').innerHTML = BB_CATS.map(([c, n, ic]) => `<button data-cat="${c}" class="${bld.cat === c && !q ? 'on' : ''}"><span class="bb-ic">${ic}</span>${n}</button>`).join('');
-  const cats = q ? BB_CATS.map(x => x[0]) : [bld.cat];
+  const offer = bld.pick ? BB_CATS.filter(x => bld.pick.cats.includes(x[0])) : BB_CATS;
+  opt('bbCats').innerHTML = offer.map(([c, n, ic]) => `<button data-cat="${c}" class="${bld.cat === c && !q ? 'on' : ''}"><span class="bb-ic">${ic}</span>${n}</button>`).join('');
+  const cats = q ? offer.map(x => x[0]) : [bld.cat];
   let html = '';
   for (const c of cats) {
     const its = bbItems(c).filter(it => !q || (it.name + ' ' + it.sub + ' ' + c).toLowerCase().includes(q));
@@ -119,17 +132,24 @@ opt('bbClose').addEventListener('click', () => bbMenu(false));
 opt('bbCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; bld.cat = b.dataset.cat; opt('bbFind').value = ''; bbMenuRender(); });
 opt('bbFind').addEventListener('input', bbMenuRender);
 opt('bbFind').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { const c = opt('bbGrid').querySelector('.bb-cell'); if (c) bbTake(bbFind(c.dataset.c, c.dataset.id), true); e.preventDefault(); }
+  if (e.key === 'Enter') { const c = opt('bbGrid').querySelector('.bb-cell'); if (c) bbChoose(bbFind(c.dataset.c, c.dataset.id)); e.preventDefault(); }
   if (e.key === 'Escape') { bbMenu(false); e.preventDefault(); e.stopPropagation(); }
 });
 opt('bbGrid').addEventListener('click', e => {
   const c = e.target.closest('.bb-cell'); if (!c) return;
   if (e.target.closest('[data-del]')) {   // take a kit (from every island) or a part out
-    if (c.dataset.c === 'kits') deleteKit(c.dataset.id); else { kitStore.tray = kitStore.tray.filter(t => t.id !== c.dataset.id); kitSave(); renderTray(); }
+    if (c.dataset.c === 'kits') deleteKit(c.dataset.id); else trayRemove(c.dataset.id);
     bbMenuRender(); bbHotRender(); return;
   }
-  bbTake(bbFind(c.dataset.c, c.dataset.id), true);
+  bbChoose(bbFind(c.dataset.c, c.dataset.id));
 });
+// a part out of the tray: one step of the island's undo (Ctrl+Z puts it back where it was)
+function trayRemove(id) {
+  const T = kitStore.tray || [], at = T.findIndex(t => t.id === id); if (at < 0) return;
+  const item = T[at]; T.splice(at, 1); kitSave(); if (typeof renderTray === 'function') renderTray();
+  const isle = state.isleShown; if (isle) { const h = isleHist(isle); h.undo.push({ label: `took part "${item.name}" out of the parts`, tray: { item, at } }); h.redo.length = 0; markDirty(); updateIsleUi(); }
+  status(`Took "${item.name}" out of the parts (Ctrl+Z puts it back).`);
+}
 for (const [b, id] of [['bbKitNew', 'kitNew'], ['bbKitExport', 'kitExport']]) opt(b).addEventListener('click', () => { opt(id).click(); setTimeout(bbMenuRender, 100); });
 opt('bbKitImport').addEventListener('change', e => { const f = e.target.files[0]; if (f) importKits(f).then(() => { bbMenuRender(); bbHotRender(); }); e.target.value = ''; });
 document.addEventListener('pointerdown', e => { if (bld.open && !opt('buildMenu').contains(e.target) && !opt('bbOpen').contains(e.target) && !opt('ctxMenu').contains(e.target) && !opt('bbHot').contains(e.target)) bbMenu(false); }, true);

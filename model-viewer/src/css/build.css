@@ -84,3 +84,6 @@
   #bbHot.dropping .bb-slot { border-style: dashed; border-color: var(--muted); opacity: 1; }
   #bbHot .bb-slot.drop-on { border-style: solid; border-color: var(--accent); background: var(--on-bg); box-shadow: 0 0 0 1px var(--accent) inset; }
 
+  /* the build menu as a picker: what you are picking for, over the kinds */
+  #bbPickNote { padding: 6px 12px; font-size: 12px; color: var(--on-fg); background: var(--on-bg); border-bottom: 1px solid var(--line); }
+  #bbPickNote[hidden] { display: none; }

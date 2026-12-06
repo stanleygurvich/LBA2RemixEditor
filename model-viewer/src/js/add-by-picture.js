@@ -24,11 +24,11 @@ function modelThumbs(isle, ns) {
   } finally { renderer.setRenderTarget(keep.rt); renderer.setClearColor(keep.cc, keep.ca); enhU.uEnh.value = keep.enh; enhU.uAtmo.value = keep.atmo; }
 }
 const mpState = { forKit: false };
-function openModelPick(forKit) {
+function openModelPick(forKit) {   // (the build menu is the one picker now)
   const isle = state.isleShown; if (!isle) return;
   if (!isle.obl) { status(`Open ${isle.name}.OBL (models) too: its models are what you add.`, true); return; }
-  mpState.forKit = !!forKit; const m = opt('modelPick'); m.hidden = false; renderModelPick(); placeModelPick();
-  opt('mpFilter').value = ''; opt('mpFilter').focus();
+  mpState.forKit = !!forKit; mpState.swap = false;
+  bbPick(forKit && kitEdit.open ? 'Pick a model: it goes into the kit where you click' : 'Pick a model: then click where it goes', ['models'], it => startAdding(it.id));
 }
 function placeModelPick() {   // above the Objects bar (its button is there), or in the middle of the view
   const m = opt('modelPick'), b = opt('objBar').getBoundingClientRect(), v = view.getBoundingClientRect(), w = m.offsetWidth || 430, h = m.offsetHeight || 400;

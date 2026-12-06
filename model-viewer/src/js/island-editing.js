@@ -113,6 +113,11 @@ function isleUndoStep(redo) {   // this island's own newest step
     keysSnapshot(isle); (redo ? h.undo : h.redo).push(e); if (msel) mselClear(true); updateIsleUi(); omRender(true); status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`); return;
   }
   if (e.looks) { restoreLookState(redo ? e.after : e.before); (redo ? h.undo : h.redo).push(e); updateIsleUi(); status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`); return; }
+  if (e.tray) {   // a part taken out of the parts tray
+    const T = kitStore.tray || (kitStore.tray = []);
+    if (redo) { const i = T.findIndex(t => t.id === e.tray.item.id); if (i >= 0) T.splice(i, 1); } else if (!T.some(t => t.id === e.tray.item.id)) T.splice(Math.min(e.tray.at, T.length), 0, e.tray.item);
+    kitSave(); if (typeof renderTray === 'function') renderTray(); if (bld.open) bbMenuRender(); (redo ? h.undo : h.redo).push(e); updateIsleUi(); status(`${redo ? 'Redid' : 'Undid'}: ${e.label}`); return;
+  }
   const adds = e.oblAdds || (e.oblAdd ? [e.oblAdd] : []);   // models added to the .OBL (made unique, or kits written in)
   if (redo) for (const a of adds) if (isle.obl.length === a.n) { isle.obl.push(a.entry); (isle.oblDirty || (isle.oblDirty = new Set())).add(a.n); }
   if (e.model) setOblModel(isle, e.model.n, redo ? e.model.after : e.model.before);   // a model of the .OBL (every copy of it)

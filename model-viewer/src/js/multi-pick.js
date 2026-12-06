@@ -420,7 +420,7 @@ startAdding = function (n) {
   if (lightEdit.adding) { lightEdit.adding = null; updateLightsUi(); }
   startAdding0(n);
 };
-opt('ipSwap').addEventListener('click', () => { if (!isleEdit.sel) return; openModelPick(false); mpState.swap = true; opt('mpTitle').textContent = `Change model ${isleEdit.sel.body} to…`; });
+opt('ipSwap').addEventListener('click', () => { if (!isleEdit.sel) return; const d = isleEdit.sel; bbPick(`Change model ${d.body} to…`, ['models'], it => { if (isleEdit.sel !== d) return; opt('ipModel').value = it.id; opt('ipModel').dispatchEvent(new Event('change')); }); });
 opt('ipAdd').addEventListener('click', () => { mpState.swap = false; if (lightEdit.adding) { lightEdit.adding = null; updateLightsUi(); } }, true);
 opt('ipPic').addEventListener('click', () => opt('ipSwap').click());
 
