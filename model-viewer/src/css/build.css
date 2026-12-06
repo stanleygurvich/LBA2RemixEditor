@@ -1,0 +1,86 @@
+  /* ---- building: the hotbar in the Objects bar, the build menu above it, the key sheet */
+  #ipAddBar { display: none !important; }
+  #ipView, #libBox, #libSel { display: none !important; }
+  #objBar { align-items: center; }
+  #bbOpen { min-width: 56px; }
+  #bbHot { display: flex; gap: 3px; align-items: center; }
+  .bb-slot { position: relative; width: 40px; height: 40px; padding: 0; border-radius: 6px; overflow: hidden; background: var(--field); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
+  .bb-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .bb-slot i { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: 9.5px; color: var(--text); text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  .bb-slot.empty { opacity: .35; }
+  .bb-slot.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 10px rgba(255,200,90,.25); }
+  button.bb-slot:hover { border-color: var(--muted); }
+  .bb-ic { font-size: 17px; color: var(--accent); line-height: 1; }
+  #buildMenu { width: min(760px, 100%); height: min(330px, 48vh); display: grid; grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; background: rgba(22,25,30,.97); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.45); overflow: hidden; }
+  #bbTop { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  #bbTop b { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  #bbFind { flex: 1; min-width: 0; background: var(--field); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 4px 8px; font: inherit; }
+  #bbFind:focus { outline: 0; border-color: var(--accent); }
+  #bbKitActs { display: flex; gap: 4px; }
+  #bbKitActs[hidden] { display: none; }
+  #bbKitActs label.btn input { display: none; }
+  #bbTop button, #bbKitActs label.btn { padding: 2px 9px; font-size: 11.5px; }
+  #bbCats { display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; border-right: 1px solid var(--line); overflow: auto; }
+  #bbCats button { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: transparent; color: var(--muted); padding: 6px 8px; border-radius: 6px; }
+  #bbCats button:hover { color: var(--text); background: var(--panel2); }
+  #bbCats button.on { background: var(--on-bg); color: var(--on-fg); }
+  #bbCats .bb-ic { width: 18px; text-align: center; font-size: 14px; }
+  #bbGrid { overflow: auto; padding: 8px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; align-content: start; }
+  .bb-h { grid-column: 1 / -1; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; padding: 4px 2px 0; }
+  .bb-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); cursor: pointer; min-width: 0; }
+  .bb-cell:hover { border-color: var(--muted); }
+  .bb-cell.on { border-color: var(--accent); background: var(--on-bg); }
+  .bb-cell img { width: 64px; height: 64px; border-radius: 5px; display: block; }
+  .bb-cell > .bb-ic { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; font-size: 28px; background: var(--field); border-radius: 5px; }
+  .bb-n { font-size: 11px; color: var(--text); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bb-s { font-size: 10px; color: var(--muted); }
+  .bb-x { position: absolute; right: 3px; top: 1px; padding: 0 4px; color: var(--muted); opacity: 0; font-size: 13px; }
+  .bb-cell:hover .bb-x { opacity: 1; }
+  .bb-x:hover { color: #ff9a9a; }
+  .bb-none { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; padding: 6px 2px; }
+  #keySheet { position: fixed; inset: 0; z-index: 40; background: rgba(8,9,11,.55); display: flex; align-items: center; justify-content: center; }
+  #keySheet > div { max-width: min(760px, 94vw); }
+  #keySheet .ks-head { display: flex; align-items: center; justify-content: space-between; width: min(760px, 94vw); background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 10px 14px 6px; }
+  #keySheet .ks-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; width: min(760px, 94vw); max-height: 80vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; padding: 4px 14px 14px; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+  #keySheet { flex-direction: column; }
+  .ks-h { color: var(--accent); font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; margin: 10px 0 4px; font-weight: 600; }
+  .ks-r { display: flex; align-items: baseline; gap: 10px; padding: 2px 0; font-size: 12px; }
+  .ks-k { flex: none; width: 128px; display: flex; gap: 3px; flex-wrap: wrap; }
+  .ks-k kbd { font-size: 10.5px; }
+  #keysBtn { font-size: 13px; color: var(--muted); }
+  /* the gizmo's tools: Blender's tool shelf down the left of the view */
+  #toolShelf { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); z-index: 7; pointer-events: none; }
+  #toolShelf #moveSeg { pointer-events: auto; display: flex; flex-direction: column; gap: 3px; padding: 4px; background: rgba(20,22,26,.92); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+  #toolShelf #moveSeg[hidden], #toolShelf #moveSeg.dim, #app.playing #toolShelf { display: none !important; }
+  #toolShelf .tb-btn { position: relative; width: 34px; height: 34px; min-width: 0; padding: 0; font-size: 0; display: flex; align-items: center; justify-content: center; border-radius: 7px; }
+  #toolShelf .tb-btn .ic { font-size: 16px; line-height: 1; }
+  #toolShelf .tb-btn .k { position: absolute; right: 3px; bottom: 1px; font-size: 8px; opacity: .55; }
+  #toolShelf .tb-btn.on { border-color: var(--accent); color: var(--on-fg); background: rgba(255,200,90,.12); }
+  #toolShelf .sh-sep { height: 1px; background: var(--line); margin: 2px 3px; }
+  #toolShelf #moveGrid { width: 34px; padding: 2px 0; font-size: 10.5px; text-align: center; border-radius: 6px; }
+  #objBar { flex-wrap: nowrap; }
+  #objBar .bb-slot { width: 38px; height: 38px; }
+
+  /* ---- step 13: the top bar over the picture, see-through (the view runs under it; the side panels take the whole height) */
+  #app { grid-template-rows: minmax(0, 1fr) auto; }
+  #browser, #view, #dock { grid-row: 1; }
+  #statusbar { grid-row: 2; }
+  #toolbar { grid-column: 2; grid-row: 1; align-self: start; z-index: 9; min-height: 0; padding: 8px 10px; gap: 4px; background: transparent; border: 0; pointer-events: none; }
+  #toolbar > * { pointer-events: auto; }
+  #toolbar > .tb-fill { pointer-events: none; }
+  #toolbar > :not(.tb-fill) { background: rgba(22,25,30,.78); border: 1px solid rgba(255,255,255,.07); border-radius: 7px; backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  #toolbar > .tog:hover, #toolbar > .menu:hover { background: rgba(36,40,48,.9); }
+  #toolbar > .seg { margin: 0; }
+  #toolbar > #worldMenu > summary { border: 0; }
+  #toolbar > #playBtn { border-color: #3d8a4f !important; margin: 0; }
+  #toolbar > [hidden] { display: none !important; }
+  #scriptPanel { top: var(--tbh, 46px) !important; }
+  #dialPanel { inset: var(--tbh, 46px) 10px 10px 10px !important; }
+  #app.playing #toolbar { position: absolute; top: 6px; left: 6px; right: auto; padding: 0; }
+
+  /* ---- step 14: numbers you choose (drag or right-click) */
+  .bb-cell[draggable="true"] { -webkit-user-drag: element; }
+  .bb-cell img, .bb-slot img { -webkit-user-drag: none; pointer-events: none; }
+  #bbHot.dropping .bb-slot { border-style: dashed; border-color: var(--muted); opacity: 1; }
+  #bbHot .bb-slot.drop-on { border-style: solid; border-color: var(--accent); background: var(--on-bg); box-shadow: 0 0 0 1px var(--accent) inset; }
+

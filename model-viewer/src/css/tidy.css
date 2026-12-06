@@ -1,0 +1,62 @@
+  /* ==========================================================================================================
+     STEP 10: quieter. Dark form controls; thin rounded scrollbars of our own; the emitter in the dock; one-line scope
+     ========================================================================================================== */
+  :root { color-scheme: dark; --sb: #3a3f48; --sb-hover: #59606c; }
+  /* scrollbars: thin, rounded, the track unseen; they show their colour when you reach for them */
+  ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background-color: var(--sb); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; min-height: 28px; }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--sb-hover); border-width: 2px; }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--accent); border-width: 2px; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  .dock-pane, #ipInsp, #libBox, .pl-insp { scrollbar-gutter: auto; }
+
+  /* fields: no spinner arrows until you point at one; colour wells as plain rounded swatches */
+  input[type=number]:not(:hover):not(:focus)::-webkit-inner-spin-button, input[type=number]:not(:hover):not(:focus)::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=color] { -webkit-appearance: none; appearance: none; border: 1px solid var(--line) !important; border-radius: 4px; padding: 0 !important; height: 20px; background: none; cursor: pointer; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+
+  /* the browser (left): nothing runs past its edge; its folding parts headed alike */
+  #browser, #entries, #info, #browser section { overflow-x: hidden; }
+  #browser #topSec h1 { display: none; }
+  #browser #topSec { padding-top: 8px; }
+  #browser .sum-h, #info > h2:first-child { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; }
+  #browser details > summary.sum-h { list-style: none; }
+  #browser details > summary.sum-h::-webkit-details-marker { display: none; }
+  #browser details > summary.sum-h::before { content: '\25B8  '; color: var(--muted); }
+  #browser details[open] > summary.sum-h::before { content: '\25BE  '; }
+  #info { border-top: 1px solid var(--line); }
+  #info td:first-child { width: 1%; }
+
+  /* the dock's tabs: short names, one line, its buttons always there */
+  #dockTabs { flex-wrap: nowrap; overflow: hidden; }
+  #dockTabs button[data-pane] { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #dockTabs #dockHelp, #dockTabs #dockFold { flex: none; }
+
+  /* what is picked: shared or unique in one line; "not a light" as two plain buttons */
+  .obj-scope { flex-wrap: nowrap; gap: 8px; padding: 4px 6px 4px 8px; margin: 0; }
+  .obj-scope .muted { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .obj-scope button { flex: none; white-space: nowrap; font-size: 11px !important; padding: 1px 7px !important; }
+  #lsMakeRow > span { display: none; }
+  #lsMakeRow { display: flex; gap: 6px; }
+  #lsMakeRow button { flex: 1 1 0; white-space: nowrap; }
+  #liNone:empty { display: none; }
+  .ip-who { align-items: center; }
+  #ipPic { width: 40px; height: 40px; }
+
+  /* the emitter's settings: a panel of the dock (in front of the tool's own while one is picked) */
+  #dock #emitPanel { position: static !important; inset: auto !important; width: auto !important; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px; font-size: 12px; z-index: auto; display: flex; flex-direction: column; gap: 8px; }
+  #dock #emitPanel[hidden] { display: none !important; }
+  .dock-pane[data-pane="edit"]:has(> #emitPanel:not([hidden])) > div:not(#emitPanel) { display: none !important; }
+  #emitPanel .ep-head { display: flex; align-items: center; gap: 8px; }
+  #emitPanel .ep-head h2 { flex: 1; margin: 0 !important; font-size: 13px; font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; }
+  #emitPanel .ep-head .muted { font-size: 11px; }
+  #emitPanel .ep-grid { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) 40px; gap: 6px 8px; align-items: center; }
+  #emitPanel .ep-grid > span:first-child, #emitPanel .ep-grid > span:nth-child(3n+1) { color: var(--muted); }
+  #emitPanel .ep-grid input[type=color] { width: 100%; }
+  #emitPanel .ep-btns { display: flex; gap: 6px; }
+  #emitPanel .ep-btns button { flex: 1 1 0; }
+  .ip-acts { display: grid !important; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .ip-acts button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+

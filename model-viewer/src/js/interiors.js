@@ -1,0 +1,447 @@
+/* ==========================================================================
+   Interiors (indoor rooms): LBA_BKG.HQR, read as SOURCES/GRILLE.CPP does
+     entry 0            header: Gri_Start, Grm_Start, Bll_Start, Brk_Start, Max_Brk, ForbidenBrick
+     Gri_Start + n      room grid n: My_Bll, My_Grm, UsedBlock[32], 64×64 U16 column offsets, columns
+     Bll_Start + s      block library ("style"): U32 offsets; block = dx, dy, dz, then 4 bytes per brick
+                        (collision shape, code, U16 brick number, 1-based)
+     Brk_Start + b - 1  brick sprite (AffGraph format: dx, dy, hotX, hotY, run-length lines)
+     Brk_Start+Max_Brk  TabAllCube: per scene {Type, Num}, Num = room grid
+   A room is 64 × 25 × 64 cells of 512 × 256 × 512. Each cell names a block and one brick
+   of it; the brick is a ready-drawn isometric sprite blitted on the 24/12/15 lattice
+   (Map2Screen), in z, x, y order (AffGrille).
+   ========================================================================== */
+const CUBE_X = 64, CUBE_Y = 25, CUBE_Z = 64, BLOCK_HEADER = 3;
+function parseBkg(entries) {
+  const h0 = hqrEntryData(entries[0]);
+  if (!h0 || h0.length < 28) throw new Error('not LBA_BKG.HQR');
+  const dv = new DataView(h0.buffer, h0.byteOffset, h0.byteLength), u16 = o => dv.getUint16(o, true);
+  const H = { gri: u16(0), grm: u16(2), bll: u16(4), brk: u16(6), maxBrk: u16(8), forbidden: u16(10) };
+  if (!(H.gri < H.grm && H.grm <= H.bll && H.bll < H.brk && H.brk + H.maxBrk <= entries.length)) throw new Error('LBA_BKG.HQR header does not fit the file');
+  const tab = entries[H.brk + H.maxBrk] ? hqrEntryData(entries[H.brk + H.maxBrk]) : new Uint8Array(0);
+  const scenesOf = new Map();   // room grid → interior scenes that use it
+  for (let s = 0; s * 2 + 1 < tab.length; s++) {
+    if (tab[s * 2] !== 1) continue;   // Type 1 = interior (CUBE_INTERIEUR)
+    const n = tab[s * 2 + 1]; if (!scenesOf.has(n)) scenesOf.set(n, []); scenesOf.get(n).push(s);
+  }
+  return { entries, H, scenesOf, rooms: H.grm - H.gri, bricks: new Map(), libs: new Map() };
+}
+// DecompColonne: per column, a count of runs; run byte 00xxxxxx = empty, 01/11 = one (block, brick) pair
+// per cell, 10 = one pair repeated; xxxxxx + 1 cells. Cells are {block + 1, brick}, or {0, shape} for an
+// invisible brick that only collides, or {0, 0} for nothing.
+function parseRoomGrid(bkg, n) {
+  const d = hqrEntryData(bkg.entries[bkg.H.gri + n]);
+  if (!d || d.length < 34 + 8192) throw new Error(`room ${n} is missing or too short`);
+  const cells = new Uint8Array(CUBE_X * CUBE_Y * CUBE_Z * 2);   // [(z*64 + x)*25 + y]*2: block+1, brick
+  for (let z = 0; z < CUBE_Z; z++) for (let x = 0; x < CUBE_X; x++) {
+    let s = 34 + (d[34 + (x + z * 64) * 2] | (d[35 + (x + z * 64) * 2] << 8));
+    let o = ((z * 64 + x) * CUBE_Y) * 2, end = o + CUBE_Y * 2;
+    let runs = d[s++];
+    while (runs-- > 0 && s < d.length) {
+      const op = d[s++], count = (op & 0x3f) + 1;
+      if (!(op & 0xc0)) { o += count * 2; continue; }
+      if (op & 0x40) { for (let k = 0; k < count; k++, s += 2) if (o < end) { cells[o++] = d[s]; cells[o++] = d[s + 1]; } }
+      else { const b = d[s], p = d[s + 1]; s += 2; for (let k = 0; k < count; k++) if (o < end) { cells[o++] = b; cells[o++] = p; } }
+    }
+  }
+  return { n, style: d[0], grm: d[1], cells };
+}
+function roomLibrary(bkg, style) {
+  if (bkg.libs.has(style)) return bkg.libs.get(style);
+  const d = hqrEntryData(bkg.entries[bkg.H.bll + style]);
+  const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), count = dv.getUint32(0, true) / 4;
+  const blocks = [];
+  for (let i = 0; i < count; i++) {
+    const o = dv.getUint32(i * 4, true);
+    if (o + 3 > d.length) { blocks.push(null); continue; }
+    const dx = d[o], dy = d[o + 1], dz = d[o + 2], bricks = [];
+    for (let k = 0; k < dx * dy * dz && o + BLOCK_HEADER + k * 4 + 3 < d.length; k++) {
+      const q = o + BLOCK_HEADER + k * 4;
+      bricks.push({ shape: d[q], code: d[q + 1], brick: d[q + 2] | (d[q + 3] << 8) });
+    }
+    blocks.push({ dx, dy, dz, bricks });
+  }
+  const lib = { style, blocks }; bkg.libs.set(style, lib); return lib;
+}
+// AffGraph: 00xxxxxx skip, 01xxxxxx copy, 10/11xxxxxx repeat one colour; xxxxxx + 1 pixels
+function roomBrick(bkg, num) {
+  if (bkg.bricks.has(num)) return bkg.bricks.get(num);
+  let spr = null;
+  try {
+    const d = hqrEntryData(bkg.entries[bkg.H.brk + num - 1]);
+    const w = d[0], h = d[1], hx = (d[2] << 24) >> 24, hy = (d[3] << 24) >> 24;
+    const px = new Uint8Array(w * h), mask = new Uint8Array(w * h);
+    let s = 4;
+    for (let y = 0; y < h; y++) {
+      let x = 0, nb = d[s++];
+      while (nb-- > 0) {
+        const c = d[s], op = c >> 6, n = (c & 0x3f) + 1;
+        if (op === 0) { s++; x += n; }
+        else if (op === 1) { s++; for (let k = 0; k < n; k++, x++) if (x < w) { px[y * w + x] = d[s++]; mask[y * w + x] = 1; } else s++; }
+        else { const col = d[s + 1]; s += 2; for (let k = 0; k < n; k++, x++) if (x < w) { px[y * w + x] = col; mask[y * w + x] = 1; } }
+      }
+    }
+    spr = { w, h, hx, hy, px, mask };
+  } catch { spr = null; }
+  bkg.bricks.set(num, spr); return spr;
+}
+
+// Draw a room into palette indices plus a per-pixel "which cell" map for picking
+const ISO_W = 24 * 128 + 96, ISO_H = 12 * 128 + 15 * CUBE_Y + 80, ISO_OX = 24 * 64 + 24, ISO_OY = 15 * CUBE_Y + 30;
+// a full cube the size of a solid brick (48 × 38, hot spot 0, 0) for showing invisible bricks: 2 top, 1 sides
+const GHOST = (() => {
+  const m = new Uint8Array(48 * 38);
+  for (let j = 0; j < 38; j++) for (let i = 0; i < 48; i++) {
+    const ax = Math.abs(i + 0.5 - 24) / 24;
+    m[j * 48 + i] = ax + Math.abs(j + 0.5 - 12) / 12 <= 1 ? 2 : (j >= 12 && j < 26) || ax + Math.abs(j + 0.5 - 26) / 12 <= 1 ? 1 : 0;
+  }
+  return m;
+})();
+function renderRoom(bkg, grid, maxY = CUBE_Y - 1, opts = {}) {
+  const lib = roomLibrary(bkg, grid.style);
+  const idx = new Uint8Array(ISO_W * ISO_H), who = new Int32Array(ISO_W * ISO_H).fill(-1);
+  const ghost = opts.invisible ? new Uint8Array(ISO_W * ISO_H) : null, solid = ghost ? new Uint8Array(ISO_W * ISO_H) : null;
+  let ghosts = 0;
+  const forbidden = bkg.H.forbidden + 1;
+  let drawn = 0, minX = ISO_W, minY = ISO_H, maxX = 0, maxYp = 0;
+  const C = grid.cells;
+  for (let z = 0; z < CUBE_Z; z++) for (let x = 0; x < CUBE_X; x++) for (let y = 0; y <= maxY; y++) {
+    const ci = ((z * 64 + x) * CUBE_Y + y) * 2, b = C[ci];
+    if (!b) {
+      if (!ghost || !C[ci + 1]) continue;
+      const X = 24 * (x - z) + ISO_OX, Y = 12 * (z + x) - 15 * y + ISO_OY, cell = (z * 64 + x) * CUBE_Y + y;
+      for (let j = 0; j < 38; j++) {
+        const yy = Y + j; if (yy < 0 || yy >= ISO_H) continue;
+        for (let i = 0; i < 48; i++) { const m = GHOST[j * 48 + i], xx = X + i; if (!m || xx < 0 || xx >= ISO_W) continue; ghost[yy * ISO_W + xx] = m; who[yy * ISO_W + xx] = cell; }
+      }
+      ghosts++;
+      if (X < minX) minX = X; if (Y < minY) minY = Y; if (X + 48 > maxX) maxX = X + 48; if (Y + 38 > maxYp) maxYp = Y + 38;
+      continue;
+    }
+    const blk = lib.blocks[b - 1]; if (!blk) continue;
+    const e = blk.bricks[C[ci + 1]]; if (!e || !e.brick || e.brick === forbidden) continue;   // BrickInsideBlock, ForbidenBrick
+    const spr = roomBrick(bkg, e.brick); if (!spr) continue;
+    const X = 24 * (x - z) + ISO_OX + spr.hx, Y = 12 * (z + x) - 15 * y + ISO_OY + spr.hy;
+    const cell = (z * 64 + x) * CUBE_Y + y;
+    for (let j = 0; j < spr.h; j++) {
+      const yy = Y + j; if (yy < 0 || yy >= ISO_H) continue;
+      for (let i = 0; i < spr.w; i++) {
+        const k = j * spr.w + i; if (!spr.mask[k]) continue;
+        const xx = X + i; if (xx < 0 || xx >= ISO_W) continue;
+        idx[yy * ISO_W + xx] = spr.px[k]; who[yy * ISO_W + xx] = cell;
+        if (ghost) { ghost[yy * ISO_W + xx] = 0; solid[yy * ISO_W + xx] = 1; }
+      }
+    }
+    drawn++;
+    if (X < minX) minX = X; if (Y < minY) minY = Y; if (X + spr.w > maxX) maxX = X + spr.w; if (Y + spr.h > maxYp) maxYp = Y + spr.h;
+  }
+  return { idx, who, ghost, solid, ghosts, drawn, box: drawn || ghosts ? [Math.max(minX - 8, 0), Math.max(minY - 8, 0), Math.min(maxX + 8, ISO_W), Math.min(maxYp + 8, ISO_H)] : [0, 0, 1, 1] };
+}
+
+// interiors use the "citabau" palette (AMBIANCE.CPP ChoicePalette: CUBE_INTERIEUR → RESS_XPL00)
+function interiorPalette() {
+  try {
+    const x = state.ress && state.ress[42] && hqrEntryData(state.ress[42]);
+    if (x && x.length >= 812) {
+      const off = new DataView(x.buffer, x.byteOffset, x.byteLength).getInt32(4, true);
+      const fog = new DataView(x.buffer, x.byteOffset, x.byteLength).getInt32(12, true);
+      return { pal: x.slice(off, off + 768), clut: fog + 65536 <= x.length ? x.subarray(fog, fog + 65536) : null, src: 'RESS.HQR entry 42 (interior palette)' };
+    }
+  } catch { }
+  return { pal: state.palette, src: 'main palette (open RESS.HQR for the interior palette)' };
+}
+
+const isoCanvas = document.getElementById('isoView'), isoCtx = isoCanvas.getContext('2d');
+const isoView = { img: null, box: null, scale: 1, tx: 0, ty: 0, room: null, render: null, maxY: CUBE_Y - 1, pick: null };
+function showRoom(n) {
+  const bkg = state.bkg; if (!bkg) return;
+  const grid = parseRoomGrid(bkg, n);
+  if (state.roomEdits.has(n)) grid.cells = state.roomEdits.get(n);
+  roomEdit.hover = null;
+  clearModel(); clearIsland(); state.body = null; state.selected = -1;
+  setMode('room');
+  roomLookEnter(n);
+  isoView.base = grid; isoView.room = grid; isoView.pick = null; isoView.box = null; isoView.grmScene = null;
+  const scs = roomScenesOf(n);
+  isoView.sceneNum = scs.length ? scs[0] : undefined;
+  opt('sceneSel').innerHTML = scs.length ? scs.map(s => `<option value="${s}">${s}</option>`).join('') : '<option value="">none</option>';
+  state.roomShown = n;
+  drawRoom(true);
+  renderEntries(); updateEditUi();
+  const sel = entriesEl.querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' });
+}
+var roomProf = {}; let roomProfT = 0;
+// the room's shape, as a key: its cells (a quick hash), its height cut and the invisible bricks shown or not
+let roomGeo = null;
+function roomGeoKey(grid) {
+  const C = grid.cells, n4 = C.length >> 2, u = (C.byteOffset & 3) ? new Uint32Array(C.slice(0, n4 * 4).buffer) : new Uint32Array(C.buffer, C.byteOffset, n4);
+  let hsh = 2166136261; for (let i = 0; i < n4; i++) { hsh ^= u[i]; hsh = Math.imul(hsh, 16777619); }
+  return `${grid.n}|${grid.style}|${hsh >>> 0}|${C.length}|${isoView.maxY}|${opt('optInvisible').checked ? 1 : 0}`;
+}
+const profMark = k => { const t = performance.now(); roomProf[k] = Math.round((roomProf[k] || 0) + t - roomProfT); roomProfT = t; };
+function drawRoom(refit) {
+  const bkg = state.bkg, base = isoView.base; if (!base) return;
+  const t0 = performance.now(); roomProf = {}; roomProfT = t0;
+  // the scene's room changes (GRM zones) and doors start as the scene file sets them
+  const scene0 = state.scenes && isoView.sceneNum !== undefined ? state.scenes[isoView.sceneNum] : null;
+  if (isoView.grmScene !== (scene0 ? scene0.num : -1)) {
+    isoView.grmScene = scene0 ? scene0.num : -1;
+    isoView.grmOn = new Map((scene0 ? scene0.zones : []).filter(z => z.type === 3).map(z => [z.index, !!z.info[2]]));
+    isoView.doorsOpen = new Set();
+  }
+  const grid = isoView.room = scene0 ? { ...base, cells: roomCells(bkg, base, scene0) } : base;
+  // the bricks' picture: drawn again only when the room's shape changed (a change of light reuses it, as it was drawn)
+  const geoKey = roomGeoKey(grid); let r;
+  if (roomGeo && roomGeo.key === geoKey) {
+    r = roomGeo.r; const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0;
+    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; r.idx.set(roomGeo.idx0.subarray(b, b + bw), a); r.who.set(roomGeo.who0.subarray(b, b + bw), a); }
+  } else {
+    r = renderRoom(bkg, grid, isoView.maxY, { invisible: opt('optInvisible').checked });
+    const [bx0, by0, bx1, by1] = r.box, bw = bx1 - bx0, bh = by1 - by0, idx0 = new Uint8Array(bw * bh), who0 = new Int32Array(bw * bh);
+    for (let y = by0; y < by1; y++) { const a = y * ISO_W + bx0, b = (y - by0) * bw; idx0.set(r.idx.subarray(a, a + bw), b); who0.set(r.who.subarray(a, a + bw), b); }
+    roomGeo = { key: geoKey, r, idx0, who0 };
+  }
+  roomLight.geoKey = geoKey; profMark('bricks');
+  const { pal, src, clut } = interiorPalette();
+  roomLight.active = false;
+  roomLight.act = null;
+  if (lightCfg.on && clut) { enhU.uSunW.value.copy(sunVector(scene0)); roomActorLayer(r, scene0 && opt('optActors').checked ? scene0 : null); relightRoom(r, grid, scene0, clut, pal); }
+  const [x0, y0, x1, y1] = r.box, w = x1 - x0, h = y1 - y0;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  const lit = roomLight.active && roomLight.lit && roomLight.lit.w === w ? roomLight.lit : null;   // lamps: their colour, and their light past the drawn colour
+  const rc = roomRecolorFor(grid, pal), RP = rc ? new Uint8Array(w * h) : null;   // recoloured blocks: their colours
+  roomLight.recolPid = RP; roomLight.recolLuts = rc ? rc.luts : null;
+  const Dd = img.data, HI = lit && roomLight.hiRGB, IN = lit ? roomLight.inTex.image.data : null, TN = roomLight.tone.image.data, OUT = roomLight.active && roomLight.outW === w ? roomLight.out : null;
+  const cap = lit ? lit.cap : 12, K = lit ? lit.k : 0, tintK = lit ? lit.tint : 0, cols = lit ? lit.cols : null, ACT = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null;
+  const swing = lit ? roomLight.lamps.map(q => 0.125 * Math.min(4, lampFlick(q) * 8)) : [];   // how far each lamp's light wavers (its share × this)
+  let FP = swing.some(v => v > 0) ? new Int32Array(65536) : null, fn = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = (y + y0) * ISO_W + x + x0, i = y * w + x, o = i * 4;
+    if (r.ghost && r.ghost[k]) {   // an invisible brick: tinted over whatever is behind it
+      const c = r.idx[k] * 3, t = r.ghost[k] === 2 ? [255, 130, 235] : [190, 70, 175], under = r.solid[k] ? [pal[c], pal[c + 1], pal[c + 2]] : [20, 22, 26];
+      for (let q = 0; q < 3; q++) Dd[o + q] = under[q] * 0.45 + t[q] * 0.55;
+      Dd[o + 3] = 255; continue;
+    }
+    const isA = OUT && ACT && ACT.m[i];   // a sprite object, lit with the room
+    if (r.who[k] < 0 && !isA) continue;
+    if (roomView.see && OUT) { const v = OUT[o]; Dd[o] = Dd[o + 1] = Dd[o + 2] = v; Dd[o + 3] = 255; continue; }   // seeing the light: grey
+    const c = (OUT ? OUT[o] : r.idx[k]) * 3; let P = pal;
+    if (rc && !isA) { const li = rc.of[grid.cells[r.who[k] * 2]] || 0; if (li) { P = rc.luts[li]; RP[i] = li; } }
+    let R = P[c], G = P[c + 1], B = P[c + 2];
+    if (lit) {   // the lamp's colour by its share of the light, and the light past the drawn colour in that colour
+      const Lf = OUT[o + 1] * (24 / 255), over = Lf > cap ? (Lf - cap) / 12 : 0, li = OUT[o + 3] - 1;
+      if (li >= 0) {
+        const col = cols[li], t0 = TN[IN[o]] / 255, dL = K * (0.35 + 2.6 * t0 * (1 - t0)) * OUT[o + 2] * (4 / 255), tr = dL / 12, t = (tr < 1 ? tr : 1) * tintK;
+        R *= (1 - t + t * col[0]) * (1 + over * col[0]); G *= (1 - t + t * col[1]) * (1 + over * col[1]); B *= (1 - t + t * col[2]) * (1 + over * col[2]);
+        if (FP && dL * swing[li] > 0.12) { if (fn === FP.length) { const g = new Int32Array(fn * 2); g.set(FP); FP = g; } FP[fn++] = i; }
+      } else if (over > 0) { R *= 1 + over; G *= 1 + over; B *= 1 + over; }
+      if (HI) { R += HI[i * 3]; G += HI[i * 3 + 1]; B += HI[i * 3 + 2]; }
+    }
+    Dd[o] = R > 255 ? 255 : R; Dd[o + 1] = G > 255 ? 255 : G; Dd[o + 2] = B > 255 ? 255 : B; Dd[o + 3] = 255;
+  }
+  profMark('colours');
+  const sc = state.scenes && isoView.sceneNum !== undefined ? state.scenes[isoView.sceneNum] : null;
+  isoView.scene = sc; isoView.actors = null;
+  if (scriptView.open && scriptView.scene !== sc) { scriptView.scene = sc; scriptView.actor = 0; renderScripts(); }
+  if (sc && opt('optActors').checked) isoView.actors = drawRoomActors(sc, r, img.data, w, h, pal, clut);
+  profMark('actors');
+  roomLight.actorFlk = null;
+  if (isoView.actors && isoView.actors.flk && isoView.actors.flk.size && roomLight.active && !roomView.see) {   // the actors' pixels the lamps reach, for the flicker
+    const E = [...isoView.actors.flk], n = E.length, Q = new Int32Array(n), LA = new Uint8Array(n), FR = new Float32Array(n), RGB = new Uint8Array(n * 3);
+    let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+    E.forEach(([q, [la, fr]], i) => { Q[i] = q; LA[i] = la; FR[i] = fr; RGB[i * 3] = img.data[q]; RGB[i * 3 + 1] = img.data[q + 1]; RGB[i * 3 + 2] = img.data[q + 2]; const px = (q / 4) % w, py = Math.floor(q / 4 / w); if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; });
+    roomLight.actorFlk = { q: Q, lamp: LA, frac: FR, rgb: RGB, img, ctx, box: [bx0, by0, bx1 + 1, by1 + 1] };
+  }
+  // the lamps' flickering pixels (not where an actor stands), recoloured each frame from their light level
+  roomLight.flk = null;
+  if (FP && fn) {
+    const AM = isoView.actors && isoView.actors.amask; let m = 0;
+    for (let j = 0; j < fn; j++) if (!(AM && AM[FP[j]])) FP[m++] = FP[j];
+    if (m) {
+      const pos = FP.slice(0, m), lamp = new Uint8Array(m), c0 = new Uint8Array(m), Lb = new Float32Array(m), dL = new Float32Array(m), tr = new Float32Array(m), pid = new Uint8Array(m);
+      let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+      for (let j = 0; j < m; j++) {
+        const i = pos[j], o = i * 4, t0 = TN[IN[o]] / 255, d = K * (0.35 + 2.6 * t0 * (1 - t0)) * OUT[o + 2] * (4 / 255);
+        lamp[j] = OUT[o + 3] - 1; c0[j] = IN[o]; Lb[j] = OUT[o + 1] * (24 / 255); dL[j] = d; tr[j] = d / 12; pid[j] = RP ? RP[i] : 0;
+        const px = i % w, py = (i / w) | 0; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py;
+      }
+      const dpx = enhU.uDitherPx.value || 1, dx = new Uint16Array(m), dro = new Float32Array(m), db = new Float32Array(m);
+      for (let j = 0; j < m; j++) { const i = pos[j], xx = Math.floor((i % w) / dpx), yy = Math.floor(((i / w) | 0) / dpx); dx[j] = xx; dro[j] = (yy * 0.61803 + Math.floor(yy * 0.5) * 0.25) % 1; db[j] = BAYER16[((yy & 3) << 2) | (xx & 3)]; }
+      roomLight.flk = { dx, dro, db, pos, lamp, c0, Lb, dL, tr, pid, hi: HI, luts: roomLight.recolLuts, img, ctx, pal, clut, cap, w, box: [bx0, by0, bx1 + 1, by1 + 1] };
+    }
+  }
+  roomGlowBuild(r, img.data); profMark('overlays');
+  ctx.putImageData(img, 0, 0);
+  // keep the room still on screen when the crop changes (height cut)
+  if (!refit && isoView.box) { isoView.tx += (r.box[0] - isoView.box[0]) * isoView.scale; isoView.ty += (r.box[1] - isoView.box[1]) * isoView.scale; }
+  isoView.img = cv; isoView.render = r; isoView.palSrc = src;
+  if (refit || !isoView.box) fitRoom();
+  isoView.box = r.box;
+  paintIso(); profMark('paint');
+  showRoomInfo();
+  const scenes = bkg.scenesOf.get(grid.n) || [];
+  const act = isoView.actors ? ` · ${isoView.actors.drawn} actors drawn${isoView.actors.markers.length ? `, ${isoView.actors.markers.length} as markers` : ''}` : '';
+  const need = !state.scenes ? ' · open SCENE.HQR for actors' : isoView.actors && isoView.actors.markers.length && !state.archives.some(a => /^BODY/i.test(a.name)) ? ' · open BODY.HQR to draw the 3D actors' : '';
+  status(`Room ${grid.n}${roomChanged(grid.n) ? ' (changed)' : ''} · style ${grid.style} · ${r.drawn.toLocaleString()} bricks drawn${r.ghost ? ` · ${r.ghosts.toLocaleString()} invisible` : ''}${scenes.length ? ` · scene${scenes.length > 1 ? 's' : ''} ${scenes.join(', ')}` : ''}${act}${need} · ${Math.round(performance.now() - t0)} ms`);
+}
+function fitRoom() {
+  const img = isoView.img; if (!img) return;
+  // fit the room in the view (the panels are beside it, in the dock), beside the scripts when they are open
+  const sp = document.getElementById('scriptPanel'), side = sp.hidden ? 0 : sp.offsetWidth + 20;
+  const top = 10 + (document.getElementById('toolbar').offsetHeight || 0), W = isoCanvas.clientWidth - side, H = isoCanvas.clientHeight - top - 14;   // (under the see-through top bar)
+  isoView.scale = Math.min(W / img.width, H / img.height, 4);
+  isoView.tx = (W - img.width * isoView.scale) / 2; isoView.ty = top + (H - img.height * isoView.scale) / 2;
+}
+function paintIso() {
+  const dpr = Math.min(devicePixelRatio, 2), W = isoCanvas.clientWidth, H = isoCanvas.clientHeight;
+  if (isoCanvas.width !== Math.round(W * dpr) || isoCanvas.height !== Math.round(H * dpr)) { isoCanvas.width = Math.round(W * dpr); isoCanvas.height = Math.round(H * dpr); }
+  isoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  isoCtx.fillStyle = '#14161a'; isoCtx.fillRect(0, 0, W, H);
+  if (!isoView.img) return;
+  isoCtx.imageSmoothingEnabled = isoView.scale < 1;
+  isoCtx.drawImage(isoView.img, isoView.tx, isoView.ty, isoView.img.width * isoView.scale, isoView.img.height * isoView.scale);
+  if (typeof paintRoomHighlights === 'function') paintRoomHighlights();
+  if (typeof paintLampGlow === 'function') paintLampGlow();
+  const [bx0, by0] = isoView.render.box, S = isoView.scale;
+  const W2S = (X, Y, Z) => { const [a, b] = isoProject(X, Y, Z); return [isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S]; };
+  const sc = isoView.scene;
+  if (sc && (opt('optZones').checked || roomEdit.tool === 'zones')) for (const z of sc.zones) {
+    const [x0, y0, z0, x1, y1, z1] = z.box;
+    isoCtx.strokeStyle = ZONE_COLOURS[z.type] || '#fff'; isoCtx.lineWidth = 1.5; isoCtx.beginPath();
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]].map(q => W2S(...q));
+    for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) { isoCtx.moveTo(...v[a]); isoCtx.lineTo(...v[b]); }
+    isoCtx.stroke();
+  }
+  if (sc && opt('optTracks').checked) {
+    isoCtx.fillStyle = '#ffe080'; isoCtx.font = '11px system-ui';
+    sc.tracks.forEach((t, i) => { const [a, b] = W2S(...t); isoCtx.fillRect(a - 2.5, b - 2.5, 5, 5); isoCtx.fillText(String(i), a + 4, b - 3); });
+  }
+  if (isoView.actors) for (const m of isoView.actors.markers) {   // actors with no model to draw
+    const [a, b] = W2S(m.o.x, m.o.y, m.o.z);
+    isoCtx.fillStyle = m.o.flags & SPRITE_3D ? '#7dff8a' : '#ff7d7d'; isoCtx.strokeStyle = '#000';
+    isoCtx.beginPath(); isoCtx.arc(a, b - 6 * Math.max(S, 0.5), 5, 0, Math.PI * 2); isoCtx.fill(); isoCtx.stroke();
+  }
+  paintEditOverlay();
+  paintScriptHover();
+  paintSceneSel();
+  paintZoneSel();
+  paintLamps(); paintRoomLampSel(); if (typeof paintRoomMove === 'function') paintRoomMove();
+  // outline the picked cell's diamond footprint and height
+  const p = isoView.pick; if (!p || p.actor) return;
+  const [x0, y0] = isoView.render.box, s = isoView.scale;
+  const P = (gx, gy, gz) => [isoView.tx + (24 * (gx - gz) + ISO_OX - x0 + 24) * s, isoView.ty + (12 * (gz + gx) - 15 * gy + ISO_OY - y0) * s];
+  isoCtx.strokeStyle = '#ffd060'; isoCtx.lineWidth = 2; isoCtx.beginPath();
+  for (const gy of [p.y, p.y - 1]) {   // top face, and the bottom face one level (15 px) lower
+    const q = [P(p.x, gy, p.z), P(p.x + 1, gy, p.z), P(p.x + 1, gy, p.z + 1), P(p.x, gy, p.z + 1)];
+    q.forEach((v, i) => (i ? isoCtx.lineTo(...v) : isoCtx.moveTo(...v))); isoCtx.closePath();
+  }
+  isoCtx.stroke();
+}
+function showRoomInfo() {
+  const bkg = state.bkg, g = isoView.room; if (!g) return;
+  const lib = roomLibrary(bkg, g.style), scenes = bkg.scenesOf.get(g.n) || [];
+  let filled = 0; for (let i = 0; i < g.cells.length; i += 2) if (g.cells[i]) filled++;
+  const rows = [
+    ['Room', `grid ${g.n} <span class="muted">(LBA_BKG.HQR entry ${bkg.H.gri + g.n})</span>`],
+    ['Used by', scenes.length ? `scene${scenes.length > 1 ? 's' : ''} ${scenes.join(', ')}` : '<span class="muted">no interior scene</span>'],
+    ['Style', `block library ${g.style} · ${lib.blocks.length} blocks`],
+    ['Cells', `${filled.toLocaleString()} filled of 64 × 25 × 64`],
+    ['Colours', esc(isoView.palSrc)],
+    ...(isoView.scene ? [['Scene', `${isoView.scene.num} · ${isoView.scene.actors.length} actors · ${isoView.scene.zones.length} zones · ${isoView.scene.tracks.length} track points`]] : []),
+  ];
+  let pick = '<div class="muted" style="margin-top:8px">Click a brick to inspect it. Drag to pan, wheel to zoom.</div>';
+  const sc = isoView.scene;
+  let changes = '';
+  if (sc) {
+    const grms = sc.zones.filter(z => z.type === 3), doors = sc.actors.filter(o => (o.flags & SPRITE_CLIP) && trackDoor(o));
+    if (grms.length) changes += `<h2 style="margin-top:8px">Room changes</h2>` + grms.map(z =>
+      `<label class="chk"><input type="checkbox" data-grm="${z.index}" ${isoView.grmOn.get(z.index) ? 'checked' : ''}> zone ${z.index} · layer ${z.info[0]} <span class="muted">(${z.info[2] ? 'on' : 'off'} at start; scripts switch it with number ${z.num})</span></label>`).join('');
+    if (doors.length) changes += `<h2 style="margin-top:8px">Doors <button class="mini" id="doorsAll">${doors.every(o => isoView.doorsOpen.has(o.index)) ? 'close all' : 'open all'}</button></h2>` + doors.map(o => {
+      const dd = trackDoor(o);
+      return `<label class="chk"><input type="checkbox" data-door="${o.index}" ${isoView.doorsOpen.has(o.index) ? 'checked' : ''}> actor ${o.index} · slides ${dd.dir} ${dd.width}</label>`;
+    }).join('');
+  }
+  const p = isoView.pick;
+  if (p && p.actor) {
+    const pr = actorRows(isoView.scene, p.actor);
+    pick = `<h2 style="margin-top:8px">Picked</h2><table>${pr.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+  } else if (p) {
+    const pr = p.block < 0 ? [['Cell', `x ${p.x} · y ${p.y} · z ${p.z}`], ['World', `${p.x * 512}, ${p.y * 256}, ${p.z * 512}`],
+      ['Invisible brick', `collides as ${shapeName(p.brickIdx)} but is never drawn`]] : [['Cell', `x ${p.x} · y ${p.y} · z ${p.z}`], ['World', `${p.x * 512}, ${p.y * 256}, ${p.z * 512}`],
+      ['Block', `${p.block} of style ${g.style}${p.blk ? ` · ${p.blk.dx}×${p.blk.dy}×${p.blk.dz} bricks` : ''}`],
+      ['Brick', `${p.brickIdx} in its block → sprite ${p.e ? p.e.brick : '—'}`],
+      ['Collision', p.e ? `shape ${p.e.shape} <span class="muted">(0 = none, 1 = solid; others are slopes and steps)</span>` : '—'],
+      ['Code', p.e ? String(p.e.code) : '—']];
+    pick = `<h2 style="margin-top:8px">Picked</h2><table>${pr.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+  }
+  const hist = roomHistory(g.n), edited = roomChanged(g.n);
+  if (hist.undo.length || edited) rows.push(['Edits', `${edited ? 'changed from the file' : 'same as the file'} · ${hist.undo.length} step${hist.undo.length === 1 ? '' : 's'} to undo${edited ? ' <button class="mini" id="revertRoom">revert room</button>' : ''}`]);
+  const info = document.getElementById('info');
+  info.innerHTML = `<h2>Interior</h2><table>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>${pick}${changes}`;
+  const rv = info.querySelector('#revertRoom'); if (rv) rv.onclick = revertRoom;
+  info.querySelectorAll('[data-grm]').forEach(el => el.onchange = () => { isoView.grmOn.set(+el.dataset.grm, el.checked); isoView.pick = null; drawRoom(false); });
+  info.querySelectorAll('[data-door]').forEach(el => el.onchange = () => { const k = +el.dataset.door; if (el.checked) isoView.doorsOpen.add(k); else isoView.doorsOpen.delete(k); drawRoom(false); });
+  const all = info.querySelector('#doorsAll');
+  if (all) all.onclick = e => {
+    e.preventDefault();
+    const doors = sc.actors.filter(o => (o.flags & SPRITE_CLIP) && trackDoor(o)), open = !doors.every(o => isoView.doorsOpen.has(o.index));
+    for (const o of doors) { if (open) isoView.doorsOpen.add(o.index); else isoView.doorsOpen.delete(o.index); }
+    drawRoom(false);
+  };
+}
+// pan / zoom / pick
+let isoDrag = null;
+isoCanvas.addEventListener('pointerdown', e => { if (roomEdit.tool === 'actors' && sceneRoomDown(e)) return; if (roomEdit.tool === 'zones' && zoneRoomDown(e)) return; isoDrag = { x: e.clientX, y: e.clientY, tx: isoView.tx, ty: isoView.ty, moved: false }; try { isoCanvas.setPointerCapture(e.pointerId); } catch { } });
+isoCanvas.addEventListener('pointermove', e => {
+  if (sceneEdit.drag && sceneEdit.drag.room) { sceneRoomMove(e); return; }
+  if (zoneEdit.drag && zoneEdit.drag.room) { zoneRoomMove(e); return; }
+  if (!isoDrag) {
+    if (roomEdit.tool !== 'inspect' && isoView.render && isoView.base) { roomEdit.hover = { ...roomTarget(e), shift: e.shiftKey, alt: e.altKey }; paintIso(); }
+    return;
+  }
+  const dx = e.clientX - isoDrag.x, dy = e.clientY - isoDrag.y;
+  if (Math.hypot(dx, dy) > 3) isoDrag.moved = true;
+  if (isoDrag.moved) { isoView.tx = isoDrag.tx + dx; isoView.ty = isoDrag.ty + dy; paintIso(); }
+});
+isoCanvas.addEventListener('pointerup', e => {
+  if (sceneEdit.drag && sceneEdit.drag.room) { sceneDragEnd(); return; }
+  if (zoneEdit.drag && zoneEdit.drag.room) { zoneDragEnd(); return; }
+  const d = isoDrag; isoDrag = null; if (!d || d.moved || !isoView.render) return;
+  if (lampCfg.picking) { pickLamp(e); return; }
+  if (roomEdit.tool === 'actors' || roomEdit.tool === 'zones') return;
+  if (roomEdit.tool !== 'inspect' && isoView.base) {
+    editClick(roomTarget(e), e);
+    if (isoView.render) roomEdit.hover = { ...roomTarget(e), shift: e.shiftKey, alt: e.altKey };
+    paintIso(); return;
+  }
+  const r = isoCanvas.getBoundingClientRect();
+  const px = Math.floor((e.clientX - r.left - isoView.tx) / isoView.scale) + isoView.render.box[0];
+  const py = Math.floor((e.clientY - r.top - isoView.ty) / isoView.scale) + isoView.render.box[1];
+  const cell = px >= 0 && px < ISO_W && py >= 0 && py < ISO_H ? isoView.render.who[py * ISO_W + px] : -1;
+  let marker = null;
+  if (isoView.actors) for (const m of isoView.actors.markers) { const [a, b] = isoProject(m.o.x, m.o.y, m.o.z); if (Math.hypot(a - px, b - 6 - py) < 8 / Math.min(isoView.scale, 1)) marker = m.o; }
+  if (marker) isoView.pick = { actor: marker };
+  else if (cell < -1 && isoView.actors) isoView.pick = { actor: isoView.actors.list[-cell - 2] };
+  else if (cell < 0) isoView.pick = null;
+  else {
+    const y = cell % CUBE_Y, xz = (cell - y) / CUBE_Y, x = xz % 64, z = (xz - x) / 64, g = isoView.room;
+    const block = g.cells[cell * 2] - 1, brickIdx = g.cells[cell * 2 + 1], blk = roomLibrary(state.bkg, g.style).blocks[block];
+    isoView.pick = { x, y, z, block, brickIdx, blk, e: blk && blk.bricks[brickIdx] };
+    roomLampPick(x, y, z);   // a lamp (or a brick of it): its own settings in the Lamps tab
+  }
+  if (isoView.pick && isoView.pick.actor && scriptView.open) { scriptView.scene = isoView.scene; scriptView.actor = isoView.pick.actor.index || 0; renderScripts(); }
+  paintIso(); showRoomInfo();
+});
+isoCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = isoCanvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.exp(-e.deltaY * 0.0015), s = Math.min(Math.max(isoView.scale * k, 0.1), 12);
+  isoView.tx = mx - (mx - isoView.tx) * s / isoView.scale; isoView.ty = my - (my - isoView.ty) * s / isoView.scale; isoView.scale = s;
+  paintIso();
+}, { passive: false });
+new ResizeObserver(() => { if (state.mode === 'room') paintIso(); }).observe(isoCanvas);
+document.getElementById('roomCut').addEventListener('input', e => {
+  isoView.maxY = +e.target.value; document.getElementById('roomCutVal').textContent = e.target.value;
+  isoView.pick = null; drawRoom(false);
+});
+

@@ -1,0 +1,736 @@
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+    <div id="toolbar">
+      <button class="tog" id="sideBtn" title="Show or hide the side bar (more room for the view)">☰</button>
+      <details class="tog menu" id="fileMenu"><summary title="Open and save files">File ▾</summary><div class="menu-pop">
+        <label class="mi" for="fileInput">Open files…</label>
+        <label class="mi" for="folderInput">Open game folder…</label>
+        <button class="mi" id="demoBtn2">Demo model</button>
+        <div class="mi-sep"></div>
+        <button class="gone tog mi only-isle" id="isleSave" hidden disabled title="Write a new .ILE with your changes">Save .ILE</button>
+        <button class="gone tog mi" id="oblSaveMi" hidden title="Write a new .OBL with your model changes">Save .OBL</button>
+        <button class="gone tog mi only-place" id="sceneSave" hidden disabled title="Write a new SCENE.HQR with your actor and track point changes">Save SCENE.HQR</button>
+        <button class="gone tog mi only-room" id="saveBkgBtn" hidden disabled title="Write a new LBA_BKG.HQR with your changed rooms">Save LBA_BKG.HQR</button>
+        <button class="tog mi" id="exportBtn" disabled>Export .glb</button>
+        <div class="mi-sep"></div>
+        <button class="tog mi" id="dialBtn" hidden title="Read and edit the dialogue (TEXT.HQR)">Dialogue…</button>
+        <div class="mi-sep"></div>
+        <button class="mi" id="projSave" title="One file with all your work: game edits (the game's own files are only read), lights and beacons, looks, worlds, room lights, kitbash. Pick it once; it is written again by itself as you work">Save project…</button>
+        <button class="mi" id="projOpen" title="Put a project's work back (the page reloads; open the game folder and its game edits come back)">Open project…</button>
+        <button class="mi" id="projKeep" hidden title="This browser asks once after a reload before the page may write the file again">Keep saving</button>
+        <div class="mi" id="projInfo" style="color:var(--muted);font-size:11px;cursor:default">No project file yet</div>
+      </div></details>
+      <details class="tog menu" id="viewMenu"><summary title="What to show">View ▾</summary><div class="menu-pop">
+        <button class="mi" id="profBtn" title="Where a frame's time goes: every pass and every shader feature, measured">Frame cost</button>
+        <label class="tog" title="How sharp the picture is drawn. Sharp: every pixel of the screen (as before). Balanced and Fast draw fewer and scale them up: lighter on the graphics card, a softer picture.">Picture <select id="optPx"><option value="2">Sharp</option><option value="1.5">Balanced</option><option value="1">Fast</option></select></label>
+        <button class="mi" id="photoBtn" title="Only the picture: hides the panels, the bulb icons, boxes and handles (P, or Esc, brings them back)">Photo mode <span class="muted">P</span></button>
+        <div class="mi-sep"></div>
+        <label class="tog not-room"><input type="checkbox" id="optAuth" checked> Palette shading</label>
+        <label class="tog not-room"><input type="checkbox" id="optWire"> Wireframe</label>
+        <label class="tog not-room" title="The characters' textures (Twinsen's medallion…) with one more level of detail: each texel split in four, the steps of its edges smoothed in the game's own colours"><input type="checkbox" id="optTexHD"> Finer textures ×2</label>
+        <label class="tog only-body"><input type="checkbox" id="optBones"> Bones</label>
+        <label class="tog not-room"><input type="checkbox" id="optBox"> Bounds</label>
+        <label class="tog only-body"><input type="checkbox" id="optExtras" checked> Spheres &amp; lines</label>
+        <label class="tog only-isle" hidden><input type="checkbox" id="optObjs" checked> Objects</label>
+        <label class="tog only-isle" hidden title="When you pick an object, a kitbash or an actor, the view turns to it and then turns round it (right-drag); nothing picked: as before"><input type="checkbox" id="optOrbitSel"> Turn round what's picked</label>
+        <label class="tog only-isle" hidden><input type="checkbox" id="optSea" checked> Sea &amp; sky</label>
+        <label class="tog only-isle" hidden title="The game's distance fog, from its shading table. Zoom in near the ground to see it: from high up everything is past the game's draw distance."><input type="checkbox" id="optFog"> Fog</label>
+        <label class="tog only-body"><input type="checkbox" id="optSpin"> Spin</label>
+        <label class="tog not-room" title="Show the texture page (for an island: its ground texture)"><input type="checkbox" id="optPage"> Texture page</label>
+        <label class="tog only-place" hidden><input type="checkbox" id="optActors" checked> Actors</label>
+        <label class="tog only-place" hidden title="Zones from the scene: exits, cameras, ladders, messages…"><input type="checkbox" id="optZones"> Zones</label>
+        <label class="tog only-place" hidden title="Track points the scene's scripts walk actors to"><input type="checkbox" id="optTracks"> Track points</label>
+        <label class="tog only-room" hidden title="Show the invisible bricks the game uses for walls and floors you can't see (they collide but are never drawn)"><input type="checkbox" id="optInvisible"> Invisible bricks</label>
+        <div class="mi-sep"></div>
+        <label class="tog only-isle" hidden title="A bulb icon at every light, seen through walls: click one to pick that light"><input type="checkbox" id="optLightIcons" checked> Light icons</label>
+        <label class="tog not-room" title="Move the view with W A S D, E or R up, Q or F down (Shift faster). While on, Q/E fly instead of turning objects. Right-click for the speed."><input type="checkbox" id="optWasd"> Fly with W A S D</label>
+        <label class="tog only-place" hidden title="Read the actors' Life and Track scripts (click an actor to pick whose)"><input type="checkbox" id="optScripts"> Scripts panel</label>
+        <label class="tog only-isle only-place" hidden title="Several scenes can cover the same section at different points in the story">Scenes <select id="isleSceneSel"></select></label>
+        <div class="mi-sep"></div>
+        <button class="mi" id="resetBtn">Reset view</button>
+      </div></details>
+      <span class="tog only-isle seg" id="isleToolSeg" hidden>
+        <button data-tool="look" title="Turn the view and click to inspect (Esc)">Look</button>
+        <button data-tool="objects" title="Objects and lights: add, pick, move, turn and scale them; every light and look is in the same panel">Objects</button>
+        <button data-tool="sculpt" title="Raise, lower, flatten and smooth the ground">Sculpt</button>
+        <button data-tool="paint" title="Paint the ground's look, ground codes, footstep sounds, blocking and light">Paint</button>
+        <button data-tool="actors" title="Select and move the scenes' actors and Twinsen's start">Actors</button>
+        <button data-tool="zones" title="Select, move and resize the scenes' zones">Zones</button>
+      </span>
+      <span class="tog only-room seg" id="toolSeg" hidden>
+        <button data-tool="inspect" title="Inspect bricks and actors (V)">Inspect</button>
+        <button data-tool="place" title="Place the chosen block (B). Alt+click picks up the block under the cursor.">Place</button>
+        <button data-tool="erase" title="Erase a block (E). Shift+click erases a single brick of it.">Erase</button>
+        <button data-tool="pick" title="Pick up the block under the cursor to place it (I)">Pick</button>
+        <button data-tool="actors" title="Select and move actors, Twinsen's start and track points (A)">Actors</button>
+        <button data-tool="zones" title="Select, move and resize zones (Z)">Zones</button>
+      </span>
+      
+      <label class="tog only-room" hidden title="Scenes that use this room">Scene <select id="sceneSel"></select></label>
+      <label class="tog only-room" hidden title="Hide everything above this level to see inside">Cut above <input type="range" id="roomCut" min="0" max="24" value="24"> <span id="roomCutVal">24</span></label>
+      <button class="tog only-isle" id="isleUndo" hidden disabled>Undo</button>
+      <button class="tog only-isle" id="isleRedo" hidden disabled>Redo</button>
+      <button class="tog only-room" id="undoBtn" hidden disabled>Undo</button>
+      <button class="tog only-room" id="redoBtn" hidden disabled>Redo</button>
+      <button class="tog" id="saveAll" disabled title="Nothing changed yet">Save</button>
+      
+      
+    <span class="tb-fill"></span>
+      <details class="tog menu" id="worldMenu"><summary title="The world's look: time of day, weather and lights, in one click">World: <b id="worldLbl">As the game</b> ▾</summary><div class="menu-pop wp-pop">
+        <div class="wp-tog">
+          <label class="tog" title="Per-pixel light and real-time shadows (rooms: from the room's own bricks), still drawn through the game's palette shading"><input type="checkbox" id="optEnh"> Enhanced lighting</label>
+          <label class="tog only-isle" hidden title="Rain and wet ground (turns on Enhanced lighting)"><input type="checkbox" id="optRain"> Rain</label>
+          <label class="tog not-body" hidden title="Lamps and every other light (turns on Enhanced lighting)"><input type="checkbox" id="optLights" checked> Lights</label>
+          <label class="tog only-isle" hidden title="Picking a look keeps the time of day you have: the sky, the clock (and whether it runs) and the sun stay; the look's colours, art, ambient, mist, shadows, lamps, rain and sea are taken"><input type="checkbox" id="optKeepTime"> Keep time of day</label>
+        </div>
+        <div id="wpGrid"></div>
+        <div class="row wp-foot"><button id="wpSave" title="Keep the look as it is now as a preset of yours">Save as my preset…</button><button id="wpUpd" hidden title="Write your changes into this preset of yours">Update</button><button id="wpRoomLook" hidden title="This room always gets this look when you go into it; rooms without a look of their own keep your general room look"></button><button id="wpAdjust" title="The sun, shadows, sky, lamps and art direction, one by one">Adjust…</button></div>
+        <div class="row wp-save" id="wpSaveForm" hidden><input id="wpName" placeholder="Name your preset" autocomplete="off"><button id="wpSaveOk">Save</button></div>
+      </div></details>
+      <button class="tog only-isle" id="playBtn" hidden title="Play: walk Twinsen around this island from where you look (Esc comes back)">▶ Play</button>
+      <button class="tog" id="keysBtn" title="Every key (?)">?</button>
+      <button class="tog" id="dockBtn" title="Show or hide the editing panel on the right (N)">&#9707;</button>
+    </div>
+  <aside id="browser">
+    <section id="topSec">
+      <h1>LBA2 Editor</h1>
+      <div class="row" id="openRow">
+        <label class="btn">Open files…<input id="fileInput" type="file" multiple></label>
+        <label class="btn" title="Pick the game's folder (Common in the GOG release): everything the editor uses is read in the right order">Open game folder…<input id="folderInput" type="file" webkitdirectory></label>
+        <button id="demoBtn" title="A small built-in test model">Demo model</button>
+      </div>
+      <details id="filesBox" open><summary class="sum-h" id="filesSum">Files</summary>
+      <div class="files muted" id="fileList">Open <b>BODY.HQR</b> (models), <b>RESS.HQR</b> (palette, textures, model–animation pairs), <b>ANIM.HQR</b> (animations) an island's <b>.ILE</b> (level) + <b>.OBL</b> (models), <b>LBA_BKG.HQR</b> (indoor rooms) or <b>SCENE.HQR</b> (actors, zones, scripts; add <b>SPRITES.HQR</b> and <b>SPRIRAW.HQR</b> for sprite actors, <b>TEXT.HQR</b> for dialogue) from your LBA2 folder, or drop them here. Files never leave this computer.</div></details>
+    </section>
+    <section id="entSec">
+      <div class="seg" id="sideCats"><button data-c="isle" title="Islands">Islands</button><button data-c="room" title="Indoor rooms (LBA_BKG.HQR)">Rooms</button><button data-c="char" title="Characters: BODY.HQR models with a skeleton">Characters</button><button data-c="obj" title="Objects: the island's object models (click one to go to it), then BODY.HQR models without a skeleton">Objects</button></div>
+      <input id="filter" placeholder="Find…" autocomplete="off">
+    </section>
+    <div id="entries"></div>
+    
+    <section id="findSec" hidden>
+      <details id="findBox"><summary class="sum-h">Find in the game</summary>
+      <div class="row" style="flex-wrap:nowrap; gap:4px; margin-top:6px"><select id="fdKind" style="flex:none; max-width:48%"></select><input id="fdQuery" placeholder="number or words" autocomplete="off" style="flex:1; min-width:0"></div>
+      <div id="fdResults"></div>
+      </details>
+      <details id="tlBox"><summary class="sum-h" title="Step through the game's story, chapter by chapter: each step opens its place, its look, and shows where Twinsen is">Story timeline</summary>
+      <div class="row" style="flex-wrap:nowrap; gap:4px; margin-top:6px"><button id="tlPrev" title="The step before (,)">&#9664;</button><input type="range" id="tlSlider" min="0" max="0" value="0" style="flex:1; min-width:0"><button id="tlNext" title="The next step (.)">&#9654;</button></div>
+      <div class="row" style="gap:8px"><label class="hint" title="Put on each step's look (time of day, weather)"><input type="checkbox" id="tlLook" checked> its look</label><label class="hint" title="Go to where Twinsen starts in each step"><input type="checkbox" id="tlGo" checked> go there</label><span id="tlPos" class="hint" style="margin-left:auto"></span></div>
+      <div id="tlCard"></div>
+      <div id="tlList"></div>
+      </details>
+    </section>
+    <section id="info"><span class="muted">No model loaded.</span></section>
+  </aside>
+  <main id="view">
+    <button id="sideEdge" title="Fold the side bar away (more room for the view)">‹</button>
+    
+    <div id="empty"><div><b>Nothing open yet.</b><br>Open BODY.HQR for models, or an island such as CITADEL.ILE (level) + CITADEL.OBL (models), with RESS.HQR for its colours, from your own copy of LBA2. Or click <b>Demo model</b> to check the viewer works.<br><br><kbd>↑</kbd> <kbd>↓</kbd> step through entries · <kbd>←</kbd> <kbd>→</kbd> animations · <kbd>Space</kbd> pause · drag to orbit · wheel to zoom · right-drag to pan</div></div>
+    
+    <canvas id="pageView" width="512" height="512" hidden></canvas>
+    <canvas id="isoView" hidden></canvas>
+    
+    <div id="wasdMenu" class="menu-pop" hidden>
+      <div class="wm-h">WASD speed</div>
+      <div class="wm-row"><button data-sp="0.4">Slow</button><button data-sp="1">Medium</button><button data-sp="2">Fast</button></div>
+      <div class="wm-row"><input type="range" id="wasdSpeed" min="10" max="300" step="5"><span id="wasdSpeedVal"></span></div>
+    </div>
+    
+    <div id="profPanel" hidden style="position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:20;background:var(--panel, #1b1d22);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-width:min(560px,94vw);max-height:80vh;overflow:auto;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.5)">
+      <div class="row" style="gap:8px;margin-bottom:6px"><b>Frame cost</b><button id="profGo" title="About 10 seconds: keep the view still">Measure</button><span class="muted" style="flex:1">keep the view still while it runs</span><button id="profClose">✕</button></div>
+      <div id="profOut"><span class="muted">Measure times every pass of a frame on its own, then switches each shader feature off in turn to see what it costs.</span></div>
+    </div>
+    
+    <div id="dialPanel" hidden>
+      <div class="row" style="gap:6px">
+        <b style="font-size:13px">Dialogue</b>
+        <select id="dlFile" title="Which file: the system and game texts, or an island's"></select>
+        <select id="dlLang"><option value="0">English</option><option value="1">Français</option><option value="2">Deutsch</option><option value="3">Español</option><option value="4">Italiano</option><option value="5">Português</option></select>
+        <input type="search" id="dlFilter" placeholder="Find words or a number" style="flex:1; min-width:120px">
+        <button id="dlNew" title="Add a text at the end of this file, in every language">New text</button>
+        <button id="dlUndo">Undo</button><button id="dlRedo">Redo</button>
+        <button class="gone" id="dlSave" title="Write a new TEXT.HQR">Save TEXT.HQR</button>
+        <button id="dlClose">Close</button>
+      </div>
+      <div id="dlInfo" class="hint"></div>
+      <div id="dlList"></div>
+    </div>
+    
+    
+    <div id="modelPick" class="menu-pop" hidden>
+      <div class="mp-head"><b id="mpTitle">Add an object</b><input id="mpFilter" placeholder="model #" autocomplete="off"><button id="mpClose" title="Esc">×</button></div>
+      <div id="mpGrid"></div>
+      <div class="hint">Click one, then click where it goes (Shift+click keeps adding; Esc stops). The number after × is how many are on the island.</div>
+    </div>
+    <div id="scriptPanel" hidden>
+      <div id="spGrip" title="Drag to make the scripts wider or narrower"></div>
+      <div id="spHead">
+        <select id="spActor" title="Whose scripts"></select>
+        <span class="seg" id="spTabs"><button data-tab="life" title="The brain: conditions and commands">Life</button><button data-tab="track" title="The legs: animations, walks and waits">Track</button></span>
+        <button class="mini" id="spEdit" title="Edit this script as text">Edit</button>
+        <button class="mini" id="spUndo" title="Undo the last scene change">Undo</button>
+        <select id="spLang" title="Language of the messages (open TEXT.HQR)"><option value="0">EN</option><option value="1">FR</option><option value="2">DE</option><option value="3">ES</option><option value="4">IT</option><option value="5">PT</option></select>
+        <button class="mini" id="spClose" title="Close the scripts (they stay with the actor you pick while they are open)">&#10005;</button>
+      </div>
+      <div id="spInfo" class="muted"></div>
+      <div id="spBody"></div>
+      <div id="spEditor" hidden>
+        <textarea id="spText" spellcheck="false"></textarea>
+        <div id="spErr"></div>
+        <div class="row" style="justify-content:space-between"><span class="hint">Text after ; is a comment. Ctrl+Enter applies. Labels and behaviours are named by number; any jump can be "-> @name" with "@name:" on its own line.</span><button id="spApply">Apply</button></div>
+      </div>
+    </div>
+    
+    
+<div id="toolShelf"><span class="only-isle tb-group" id="moveSeg" hidden title="What the gizmo does, and how it places things (hold Ctrl while dragging for the other of Free and Grid)">
+        <button class="tb-btn" data-gm="move" title="The gizmo moves what is picked (arrows)"><span class="ic">&#10021;</span>Move</button>
+        <button class="tb-btn" data-gm="turn" title="The gizmo turns it (a ring; T). On the grid in eighths of a turn."><span class="ic">&#10227;</span>Turn<span class="k">T</span></button>
+        <button class="tb-btn" data-gm="scale" title="The gizmo scales a model or a part of one: an axis handle stretches it, the middle one scales it evenly (+ and &#8722; keys: 10%). On the grid in eighths."><span class="ic">&#10530;</span>Scale<span class="k">+ &#8722;</span></button>
+        <span class="sh-sep"></span>
+        <button class="tb-btn" data-snap="0" title="Place freely"><span class="ic">&#8767;</span>Free</button>
+        <button class="tb-btn" data-snap="1" title="Place on the grid"><span class="ic">&#9638;</span>Grid</button>
+        <select id="moveGrid" title="Grid size"><option value="16">16</option><option value="64">64</option><option value="256">256</option><option value="512">512</option></select>
+        <button class="tb-btn" id="moveMagnet" title="Magnet: what you drag snaps flush and level to what is near it (other pieces, objects, kit parts), with guide lines. Alt while dragging: no snapping."><span class="ic">&#8851;</span>Magnet</button>
+      </span></div>
+    <div id="toolDock">
+    <div id="buildMenu" hidden>
+      <div id="bbTop"><b>Build</b><input id="bbFind" type="search" placeholder="Find any piece: a model number, a kit, a part…" autocomplete="off">
+        <span id="bbKitActs" hidden><button id="bbKitNew" title="A new empty kit, placed and opened where you look">New kit</button><button id="bbKitExport" title="Save every kit to a file">Export</button><label class="btn" title="Load kits from a file you exported">Import<input id="bbKitImport" type="file" accept=".json,application/json"></label></span>
+        <button id="bbClose" title="Close (B, Esc)">&#10005;</button></div>
+      <div id="bbCats"></div>
+      <div id="bbGrid"></div>
+    </div>
+    <div id="objBar" class="tool-bar" hidden>
+      <span class="tb-group"><button class="tb-btn" id="bbOpen" title="The build menu: every piece by kind (B)"><span class="ic">&#9638;</span>Build<span class="k">B</span></button><span id="bbHot" title="The last nine pieces you used: keys 1 to 9"></span><span class="tb-sep"></span></span>
+      <span class="tb-group" id="ipAddBar">
+        <button class="tb-btn" id="ipAdd" title="Add an object: pick a model from pictures, then click where it goes"><span class="ic">&#11042;</span><span class="lb">Object</span></button>
+        <button class="tb-btn" id="liAddLight" title="Put down a light: click where it goes (on the ground it stands above it, on a wall just in front)"><span class="ic">&#10022;</span>Light</button>
+        <button class="tb-btn" id="liAddMood" title="A mood light: unseen (no glow, no bulb), it only lights the place around it, by day too"><span class="ic">&#9676;</span>Mood</button>
+        <button class="tb-btn" id="liAddFace" title="A glowing face: click a face of an object (a window, a sign); it glows and lights what is in front of it"><span class="ic">&#9635;</span>Glow</button>
+        <button class="tb-btn" id="ipAddKit" title="A new empty kit (a container of objects kept in the editor), open where you look"><span class="ic">&#10070;</span>Kitbash</button>
+        <span class="tb-sep"></span>
+      </span>
+      
+    </div>
+    <div id="terrainBar" hidden>
+      <button class="tb-btn" data-tm="area" title="Select ground: paint it (Shift adds, Alt takes away), Ctrl+drag a rectangle, double-click a whole landmass or stretch of water; + and - grow or shrink it. Then every button acts on it"><span class="ic">⬚</span>Select<span class="k">1</span></button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" data-tm="raise" title="Raise: the selection a step up (or paint, with nothing selected; Alt: lower)"><span class="ic">▲</span>Raise<span class="k">2</span></button>
+      <button class="tb-btn" data-tm="lower" title="Lower: the selection a step down, into the sea too (or paint; Alt: raise)"><span class="ic">▼</span>Lower<span class="k">3</span></button>
+      <button class="tb-btn" data-tm="flatten" title="Level: the selection to its average height, or to a height you Alt+click (or paint to the height where you start)"><span class="ic">▬</span>Level<span class="k">4</span></button>
+      <button class="tb-btn" data-tm="smooth" title="Smooth: the selection's bumps and steps softened (or paint)"><span class="ic">≈</span>Smooth<span class="k">5</span></button>
+      <button class="tb-btn" data-tm="ramp" title="Ramp: drag from one spot to another, a straight ramp between their heights, as wide as the brush"><span class="ic">⟋</span>Ramp<span class="k">6</span></button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" data-tm="land" title="Paint new land out of the sea (new sections made as you go; Alt: back to water)"><span class="ic">◭</span>Land<span class="k">7</span></button>
+      <button class="tb-btn" data-gen="1" title="Generate land: a whole island piece from a seed (terraces, needles, a lagoon, a path), its map live as you turn the knobs"><span class="ic">⛰</span>Generate</button>
+      <button class="tb-btn" data-tm="water" title="Dig the ground away to the sea floor: it becomes water, anywhere (Alt: fill back up)"><span class="ic">≋</span>Water<span class="k">8</span></button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" data-tm="auto" title="Paint the ground's look by itself: shallows, sand, grass, rock by height and slope"><span class="tb-sw" style="background:linear-gradient(90deg,#7a6a44,#4f6f38,#777)"></span>Auto</button>
+      <button class="tb-btn" data-tm="grass" title="Paint grass"><span class="tb-sw" style="background:#4f7a3a"></span>Grass</button>
+      <button class="tb-btn" data-tm="dirt" title="Paint dirt"><span class="tb-sw" style="background:#7a5236"></span>Dirt</button>
+      <button class="tb-btn" data-tm="sand" title="Paint sand"><span class="tb-sw" style="background:#c0a468"></span>Sand</button>
+      <button class="tb-btn" data-tm="rock" title="Paint rock"><span class="tb-sw" style="background:#7a7872"></span>Rock</button>
+      <span class="tb-sep"></span>
+      <div class="tb-sl"><span>Size</span><input type="range" id="tbSize" min="0" max="24" step="1" title="Brush size in squares (painting: 0 paints one triangle)"><span id="tbSizeV"></span><span>Strength</span><input type="range" id="tbStr" min="8" max="400" step="1"><span id="tbStrV"></span></div>
+      <span class="tb-sep"></span>
+      <div class="tb-knobs" id="tbKnobs"><div class="knob" data-knob="smooth" title="Smoothness of the selection: turn right to smooth it, left to roughen its slopes (drag up or down; double-click: back to 0)"><div class="kn"><i></i></div>Smooth<b>0</b></div><div class="knob" data-knob="noise" title="Noise: lumps and hollows through the selection, for ground that looks less made (drag up or down; double-click: none)"><div class="kn"><i></i></div>Noise<b>0</b></div></div>
+      <span class="tb-sep"></span>
+      <div class="tb-clip" id="tbClip"><button class="tb-btn" data-clip="copy" title="Copy the selected ground: its shape, its look and its light (Ctrl+C)"><span class="ic">⧉</span>Copy</button><button class="tb-btn" data-clip="paste" title="Paste the copied ground: it follows the pointer, click to put it down · R or Shift+←/→ turns it a quarter · Esc: cancel (Ctrl+V)"><span class="ic">⎘</span>Paste</button><button class="tb-btn" data-clip="store" title="Keep the selected ground as a stamp, to paste again any time, on any island (kept in this browser)"><span class="ic">★</span>Store</button><button class="tb-btn" data-clip="list" title="Your stored ground stamps: click one to paste it"><span class="ic">▤</span>Stamps</button></div>
+      <div id="tbStamps" hidden></div>
+      <span class="tb-sep"></span>
+      <span id="tbHint"></span>
+      <span id="tbSel" class="hint" style="align-self:center; min-width:90px"></span>
+    </div>
+    </div>
+    <button id="dockEdge" title="Show the editing panel">&#8249;</button>
+    <div id="keySheet" hidden></div>
+    <div id="playHud" hidden><b>Playing</b><label id="playMusicL" title="Music volume while playing (remembered)">♪<input type="range" id="playMusic" min="0" max="100" step="1"><span id="playMusicVal"></span></label><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> <span id="playAct">search</span> · <kbd>E</kbd> talk · <kbd>F5</kbd>–<kbd>F8</kbd> <span id="playBeh">Normal</span> · <kbd>Enter</kbd> camera behind · <kbd>C</kbd> camera: <span id="playCam"></span> · <kbd>Q</kbd> controls: <span id="playCtl" title="Tank: ←/→ turn him. Face the mouse: he turns to face the pointer, ↑/↓ walk toward it or back (a game pad: left stick walks, right stick aims)"></span> · <kbd>M</kbd> sound <span id="playSnd"></span> · <kbd>T</kbd> light: <span id="playLight"></span> · <kbd>Alt</kbd> hold: throw the Magic Ball · <kbd>R</kbd> RC plane · <kbd>L</kbd> look: <span id="playLook" title="Click (or press L) to switch between Enhanced and the game's Normal look"></span> · <kbd>[</kbd><kbd>]</kbd> world: <span id="playWorld" title="Click (or press ] and [) for the next or the last world look: the presets and your own"></span> · <kbd>G</kbd> Sendell: <span id="playSendell" title="Click (or press G): a faint light following the mouse"></span> · <b>click</b> someone: hit (<kbd>Shift</kbd>: down) · deaths: <span id="playDeath" title="Click: how people die. Ragdoll: they fall limp along their own joints and fade into stars. Classic: as the game, gone at once"></span> · <kbd>Esc</kbd> back to editing</span></div>
+    <div id="playDialog" hidden><div id="playDialogText"></div><span class="pd-more">▼</span></div>
+    <div id="ctxMenu" hidden></div>
+    
+    <div id="drop">Drop LBA2 files to open them</div>
+  </main>
+  <div id="dock">
+    <div id="dockGrip" title="Drag to make the panel wider or narrower (double-click: back to its own width)"></div>
+    <div id="dockTabs"><button data-pane="edit" id="dockTabEdit">Edit</button><button data-pane="world" id="dockTabWorld" title="The world's look: sun, sky, lamps, art direction, the sea">World look</button><span class="tb-fill"></span><button id="dockHelp" title="Show or hide the help in the panels">?</button><button id="dockFold" title="Fold the panel away (N)">&#8250;</button></div>
+    <div class="dock-pane" data-pane="edit">
+    <div id="emitPanel" hidden></div>
+    <div id="bodyPanel" class="only-body" hidden>
+      <label class="edit-tog" title="Paint colours, move points, change spheres, shape the head and the eyes (the model stays in its rest pose while you edit)"><input type="checkbox" id="optModelEdit"><span>&#9998; Edit this model</span></label>
+      <section id="animSec" class="only-body">
+      <h2>Animation</h2>
+      <div class="row" style="margin-bottom:6px"><button id="bodyToTray" title="Put this model in the builder's tray, in the pose shown (pause the animation on the frame you want). Build with it in kits on any island.">Copy to builder</button><span class="muted" style="font-size:11px">in the pose shown</span></div>
+      <div id="animHint" class="muted" style="font-size:12px">Open <b>ANIM.HQR</b> too to play animations.</div>
+      <div id="animUi" hidden>
+        <div class="row">
+          <select id="animSel" title="← → to step through animations"></select>
+          <button id="animPlay" title="Space">Pause</button>
+        </div>
+        <div class="row">
+          <input type="range" id="animFrame" min="0" max="0" value="0" title="Keyframe">
+          <span id="animInfo" class="muted"></span>
+        </div>
+        <div class="row">
+          <label title="List every animation, not only those with this model's bone count"><input type="checkbox" id="animAll"> All animations</label>
+          <select id="animSpeed" title="Playback speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+        </div>
+      </div>
+    </section>
+    </div>
+    <div id="islePanel" hidden>
+      <div id="ipHead" hidden><span id="ipTitle">Objects</span><button id="ipHelp">?</button><button id="ipFold">–</button></div>
+      <div id="ipBody">
+      <div id="ipObjects">
+        <div id="ipView" class="seg"><button data-view="scene" title="Everything on the island, and what is picked">Scene</button><button data-view="lib" title="Your kitbash and the parts tray: things to place">Library</button></div>
+        
+        <div id="ipAddNote" class="me-picked on" hidden></div>
+        <div id="liAdding" class="me-picked on" hidden></div>
+        <div id="omBox">
+          <div class="om-tools"><span class="seg" id="omChips"><button data-f="all" title="Objects, lights and kits">All</button><button data-f="obj" title="The island's objects">Objects</button><button data-f="light" title="Every light: lamps, lights you put down, mood lights, glowing faces">Lights</button><button data-f="grp" title="Groups: objects and lights kept together (Ctrl+click things, then Group)">Groups</button><button data-f="kit" title="Kitbash pieces placed here, and your kitbash (with the parts tray)">Kitbash</button></span><input id="omFind" placeholder="Find…" title="A model number, or words: light, mood, glowing, a kit's name" autocomplete="off"></div>
+          <div id="omList"></div>
+          <div id="omSelBar" hidden></div>
+          <div id="omFoot"><span id="omCount"></span><span class="muted dock-tip">nearest first · double-click goes there · Ctrl+click picks more</span></div>
+          
+        </div>
+        <div id="libBox">
+          <input id="libFind" type="search" placeholder="Find a kit or a part…" autocomplete="off">
+          <section id="kitSec" class="only-isle" hidden>
+            <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:nowrap"><h2 style="margin:0" title="Containers of objects kept in the editor, not in the game's files">Your kitbash</h2>
+              <span class="row" style="flex-wrap:nowrap"><button id="kitNew" title="A new empty kit, placed and opened where you look">New</button><button id="kitExport" title="Save every kit to a file (a backup, or to share)">Export</button><label class="btn" title="Load kits from a file you exported">Import<input id="kitImport" type="file" accept=".json,application/json"></label></span></div>
+            <div id="kitList"></div>
+            <div class="hint" id="kitHint" style="margin-top:4px"></div>
+            <div class="row" style="justify-content:space-between; align-items:center; margin-top:8px; flex-wrap:nowrap"><h2 style="margin:0" title="Pieces cut from any model: edit a model, pick pieces, Copy to builder">Parts tray <span class="muted" id="trayCount"></span></h2></div>
+            <div id="trayGrid"></div>
+          </section>
+        </div>
+        <div id="libSel" hidden><span>Picked: <b id="libSelName"></b></span><button id="libSelGo" title="Back to the scene's list and what is picked">Inspect</button></div>
+        <div id="ipKitBlock" hidden>
+          <div id="kpPlaced">
+            <h2>Kitbash</h2>
+            <div class="grid2"><span>Name</span><input id="kpName" autocomplete="off"></div>
+            <div id="kpInfo" class="muted" style="font-size:11px; margin:4px 0"></div>
+            <div class="row"><button id="kpOpen" class="me-main" title="Move, turn, add and remove its parts, and edit their models (Enter)">Open the kitbash</button><button id="kpGround" title="G, or double-click it">On ground</button><button id="kpDel" title="Take it off the island (the kit stays in the list) (Delete)">Take off</button></div>
+            <div class="me-tips" style="margin-top:6px">
+              <div><b>Drag the arrows</b> to move it (<b>T</b>: turn it). Arrow keys, PageUp/PageDown and <b>Z/X</b> work too; <b>double-click</b> puts it on the ground.</div>
+              <div><b>Ctrl+C</b> then <b>Ctrl+V</b> places another under the mouse.</div>
+            </div>
+            <h2 style="margin-top:10px">Write into the island</h2>
+            <div class="row"><button id="kpWriteObjs" title="Each part becomes an object of the island (parts with their own model add it to the .OBL (models))">As objects</button><button id="kpWriteOne" title="All of it becomes one new model in the .OBL, placed as one object">As one model</button></div>
+            <div class="hint dock-tip">Until then it lives only in the editor. Writing takes it off the island here and puts real objects in; the kit stays in the list, and Ctrl+Z takes the writing back.</div>
+          </div>
+          <div id="kpOpenBlock" hidden>
+            <h2 id="kpOpenTitle" style="margin-bottom:2px">Editing kitbash</h2>
+            <div id="kpPart" class="me-picked"></div>
+            <div class="row"><button id="kpPartModel" title="Edit this part's model piece by piece: the kit's own copy, the island's .OBL (models) is left alone">Edit its model…</button><button id="kpPartDel" title="Delete">Remove part</button></div>
+            <div id="kpMatHome"></div>
+            <div class="row" style="margin-top:6px"><button id="kpAdd" title="Pick a model from pictures, then click where it goes in the kit">+ Add a part…</button><button id="kpBar" title="A bar (the game's line piece, as the sign bars): click where it starts, then where it ends. It takes the colour you start on.">+ Bar</button></div>
+            <div class="me-tips" style="margin-top:4px"><div><b>T</b> turns the picked part: drag any of the three rings (the game turns objects only around Y, so other turns are built into the part's model when you write the kit in). With Grid on, turns go by 22.5°.</div><div>Parts from the <b>tray</b> (under Your kits): click one, then click where it goes.</div></div>
+            <div class="me-tips" style="margin-top:6px">
+              <div><b>Click</b> a part to pick it; <b>drag the arrows</b> to move it (<b>T</b>: turn), or the arrow keys, PageUp/PageDown and <b>Z/X</b>.</div>
+              <div><b>Ctrl+V</b> adds an object you copied (Ctrl+C) under the mouse; <b>Ctrl+C</b> on a part copies it.</div>
+              <div><b>Double-click</b> a part to put it on the ground. <b>Esc</b> lets go of the part, then closes the kit.</div>
+            </div>
+            <div class="row" style="margin-top:6px"><button id="kpDone" class="me-main" title="Esc">Done</button></div>
+          </div>
+        </div>
+        <div id="ipInsp">
+          <div class="ip-who"><img id="ipPic" alt="" title="Change the model (pick from pictures)" hidden><div style="min-width:0; flex:1"><h2 id="ipObjH">Nothing picked</h2><div id="ipSel" class="muted"></div></div></div>
+          <div id="ipBadges" class="ip-badges" hidden></div>
+          <div id="ipScope" class="obj-scope" hidden></div>
+          <div id="liNone" hidden></div>
+          <div class="ip-sec" data-sec="obj" id="ipObjSec">
+            <div class="ip-sec-h">Object</div>
+            <div id="ipFields">
+              <div class="grid4">
+                <span>X</span><input type="number" id="ipX" step="64"><span>Y</span><input type="number" id="ipY" step="32">
+                <span>Z</span><input type="number" id="ipZ" step="64"><span title="4096 = a full turn">Turn</span><input type="number" id="ipBeta" min="0" max="4095" step="128" title="4096 = a full turn">
+              </div>
+              <div class="row ip-acts"><button id="ipSwap" title="Pick another model for it, from pictures">Change model…</button><button id="ipGround" title="G, or double-click it">On ground</button><button id="ipDup" title="Ctrl+D">Duplicate</button><button id="ipDel" title="Delete">Delete</button></div>
+              <div class="row" id="ipSpinRow" style="flex-wrap:nowrap; margin-top:4px; gap:6px" title="It turns round its pivot, everything on it with it (its lights, a ray pinned to it). Only the drawing turns: the game's object stays as it is. Every copy of its model turns, unless it is made unique."><label style="display:inline-flex; gap:4px; align-items:center"><input type="checkbox" id="ipSpin"> Rotate</label><input type="range" id="ipSpinSpd" min="-30" max="30" step="0.5" style="flex:1; min-width:0" title="Turns a minute (left of the middle: the other way)"><span id="ipSpinVal" class="muted" style="min-width:56px"></span></div>
+              <div class="row" id="ipPivRow" style="flex-wrap:nowrap; gap:6px" title="Where it turns round, from its middle (the yellow post shows it)"><span class="muted">pivot</span><input type="range" id="ipPivX" min="-4000" max="4000" step="10" style="flex:1; min-width:0" title="east–west"><input type="range" id="ipPivZ" min="-4000" max="4000" step="10" style="flex:1; min-width:0" title="north–south"><span id="ipPivVal" class="muted" style="min-width:70px"></span></div>
+              <details class="ip-more"><summary>Game settings</summary>
+                <div class="grid4">
+                  <span>Model</span><input type="number" id="ipModel" min="0"><span title="0: always. n: removed once game variable n is set. −n: hidden until game variable n is set.">Shown</span><input type="number" id="ipVar" title="0: always. n: removed once game variable n is set. −n: hidden until game variable n is set.">
+                  <span>Ground</span><select id="ipCode" class="wide" title="Ground code the object gives (water, conveyor…)"></select>
+                </div>
+              </details>
+              <div class="row" style="flex-wrap:nowrap; margin-top:4px"><select id="ipKitTo" title="Which kit (a container kept in the editor, not in the game's files)"></select><button id="ipKitPut" style="white-space:nowrap; flex:none" title="A copy of this object into the kitbash: it comes on the mouse, click where it goes (the original stays in the island)">Copy into kitbash</button></div>
+            </div>
+          </div>
+          <div class="ip-sec" data-sec="light" id="ipLightSecBox">
+            <div class="ip-sec-h"><i id="ipLightDot" hidden></i>Light<span class="seg" id="ipFocus" hidden title="What the gizmo and the arrow keys move"><button data-focus="object">Move object</button><button data-focus="light">Move light</button></span></div>
+            <div id="ipLightSel"></div>
+          </div>
+          <div class="ip-sec" data-sec="look" id="ipLookSec">
+            <div class="ip-sec-h">Look</div>
+            <div id="ipLookHome">
+        <div id="lookBlock" hidden>
+          <div class="lk-h">Look</div>
+          <div class="lk-grid">
+            <span title="How much of it shows: 100% solid, 0% unseen (a fine dither, so it stays in the palette)">Opacity</span><span class="lk-row"><input type="range" id="lkOp" min="0" max="100"><span id="lkOpVal"></span></span>
+            <span title="The whole object, or only its faces of the colour you clicked (a bulb, a window)">Of</span><select id="lkPart"><option value="whole">the whole object</option><option value="part">the part you clicked</option></select>
+          </div>
+          <div class="lk-hint" id="lkHint"></div>
+        </div>
+            </div>
+          </div>
+        <div id="ipModelSec">
+          <div id="ipModelHead" class="me-head"><h2 id="ipModelH">Model</h2><span class="row" style="flex-wrap:nowrap"><button id="ipEditModel" title="Edit this object's model piece by piece: move, turn, scale and stretch its parts (every copy of the model changes, unless you make this one unique)">Edit parts</button><button class="gone" id="ipOblSave" hidden title="Write a new .OBL with your model changes">Save .OBL</button></span></div>
+        <div id="ipModelEdit" hidden>
+          <div class="me-head"><h2 id="meTitle">Editing model</h2><span class="row" style="flex-wrap:nowrap"><button id="meDone" class="me-main" title="Keep your changes and go back to the object (Esc)">Done</button><button id="meDiscard" title="Put the model back as it was when you started editing it, and go back">Discard</button></span></div>
+          <div id="meFile" class="muted" style="font-size:11px"></div>
+          <div id="meScope" class="obj-scope" hidden></div>
+          <div id="mePicked" class="me-picked"></div>
+          <div id="matBox">
+          <div id="meMat" class="me-mat" hidden><span class="muted">Make it</span><span class="seg"><button data-mat="glass" title="Glass: see-through, mirroring the sky, the sun's glint and the lamps (windows)">Glass</button><button data-mat="see" title="See-through">See-through</button><button data-mat="glow" title="It glows: a light just in front of it (colour and strength in the Light section)">Glow</button><button data-mat="solid" title="Solid again, as the game has it">Solid</button></span><span class="seg"><button data-clip="copy" title="Copy this material (glass, see-through, mirror, blend, and its glow's colour and strength), to paste on other parts and objects">Copy</button><button data-clip="paste" title="Paste the material you copied onto what is picked" disabled>Paste</button></span>
+</div>
+          <div id="meMatK" class="me-mat" hidden><span class="muted">mirror</span><input type="range" id="meGlass" min="0" max="100"><select id="meBlend" title="How the reflection meets the model's own colours"><option value="0">Mirror (replace)</option><option value="1">Overlay (keeps its texture)</option><option value="2">Soft light (gentler)</option><option value="3">Screen (a sheen)</option></select><span class="muted">see-through</span><input type="range" id="meSee" min="0" max="100"><span class="muted" title="Glass: how much of its highlights stay however see-through it is (the sun's glint, the lamps', the bright mirrored edge), so it still looks like glass">highlights</span><input type="range" id="meHL" min="0" max="100" title="Glass: how much of its highlights stay however see-through it is"></div>
+          <div id="meLookHint" class="me-mat" hidden><span class="muted" id="meLookHintT"></span><button id="mePickLook" title="Pick exactly those faces, so its sliders are here">Pick them</button></div>
+          <div id="kitGlowBox" class="me-mat kg" hidden></div>
+          </div>
+          <div id="meMatInfo" class="ip-badges" hidden></div>
+          <div id="meLights" class="me-mat me-lights" hidden></div>
+          <div class="me-mat"><button id="meDelPicked" title="Delete the picked pieces from the model (Delete key). An island model: every copy changes. A kit part: only its own copy.">Delete picked</button><button id="meToTray" title="Put the picked pieces (or the whole model if nothing is picked) in the builder's tray, to build with in kits">Copy to builder</button></div>
+          <div id="meLightHome"></div>
+          <div class="me-tips"><div><b>Point</b> to see a piece, <b>click</b> to pick it (<b>Shift</b>: more, <b>Alt</b>: all of a colour). <b>Drag the arrows</b> to move it (<b>T</b>: turn), or the arrow keys, PageUp/PageDown and <b>Z/X</b>. A row's box hides that part while you work.</div></div>
+          <div id="layersList" hidden></div>
+          <label class="hint" style="display:block" title="Off: a piece you move comes away cleanly from the faces it touches. On: it stays joined and the faces around it stretch."><input type="checkbox" id="meJoined"> keep it joined (the faces around it stretch)</label>
+          <div id="meCopies" class="muted" style="font-size:11px; margin-top:4px"></div>
+          <div id="meState" class="muted" style="font-size:11px; margin-top:4px"></div>
+          <div class="row" style="margin-top:2px"><button class="gone" id="meSave" title="Write a new .OBL with your model changes">Save .OBL</button><button id="meOriginal" hidden title="Put the model back as the .OBL file has it">Back to the file's model</button></div>
+          <div class="hint dock-tip">Ctrl+Z undoes each step, a discard too. Changes are kept in the project.</div>
+        </div>
+        </div>
+        </div>
+        <div class="hint ip-help">Click picks an object, a light (or its icon) or an actor; the list does too (double-click goes to it, the eye hides it while you work). The gizmo moves, turns or scales what is picked (the top bar: Move, Turn, Scale; Free or Grid). Arrow keys move it as the view faces (Shift: further), PageUp/PageDown raise and lower, Z/X turn, + and − scale its model, T turns, G or a double-click puts it on the ground, Delete removes it. Ctrl+C copies, Ctrl+V pastes under the mouse.</div>
+      </div>
+      <div id="ipSculpt">
+        <h2>Sculpt</h2>
+        <div class="row" id="ipModes"><button data-mode="raise">Raise</button><button data-mode="lower">Lower</button><button data-mode="flatten" title="Toward the height where the stroke started">Flatten</button><button data-mode="smooth">Smooth</button><button data-mode="ramp" title="Drag from one spot to another: a ramp between their heights">Ramp</button><button data-mode="water" title="Dig away to water (Alt: fill back)">Water</button><button data-mode="land" title="Paint land out of the sea (new sections are made as you paint into open water); Alt: back to water; Shift+wheel: brush size">Land</button><button data-mode="area" title="Paint a selection; then the up arrow raises or lowers it, the orange handle beside it sets how wide its slope is; Delete removes the terrain there (back to water)">Area</button></div>
+        <div id="ipAreaRow" hidden>
+          <div class="grid2"><span title="How wide the smooth slope round the area is (the orange handle by the arrow too)">Slope</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="ipSlope" min="0" max="24" value="6"> <span id="ipSlopeVal">6</span></span></div>
+          <div class="row"><button id="ipAreaClear" title="Esc">Clear selection</button><button id="ipAreaDel" title="Delete: the terrain under the selection goes, down to the sea floor (its squares become water)">Remove terrain</button></div>
+          <div class="hint" id="ipAreaInfo" title="The orange band round the selection is its slope: drag the orange ring out or in to widen or narrow it">Paint to select (Shift: add, Alt: take away; Shift+wheel: brush size). The handles: the top circle moves its top, the bottom circle its bottom, ▲▼ between them the whole of it; the orange ring: its slope. Arrow keys move the terrain a square, Shift+←/→ turn it; Delete removes it.</div>
+        </div>
+        <div class="grid2">
+          <span>Radius</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="ipRadius" min="1" max="24" value="4"> <span id="ipRadiusVal">4</span></span>
+          <span>Strength</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="ipStrength" min="8" max="400" value="64"> <span id="ipStrengthVal">64</span></span>
+        </div>
+        <label class="hint"><input type="checkbox" id="ipFollow" checked> objects ride the ground</label>
+        <label class="hint"><input type="checkbox" id="ipRelight" checked> relight the ground as you sculpt</label>
+        <div class="hint dock-tip">Radius in squares (512 units); [ and ] change it. Relighting uses the section's sun and its own brightness curve; it can't redo the original shadows.</div>
+      </div>
+      <div id="ipPaint">
+        <h2>Paint</h2>
+        <div class="row" id="ipWhat"><button data-what="kind" title="Paint grass, dirt, sand, rock or shallows in one click: the island's own squares of that kind, mixed for variety, with their footstep sounds">Ground</button><button data-what="look">Look</button><button data-what="code">Ground code</button><button data-what="step">Footsteps</button><button data-what="blocked">Blocked</button><button data-what="light">Light</button></div>
+        <div id="ipKindRow" class="row seg" style="flex-wrap:wrap"><button data-kind="auto" title="It decides square by square: shallows under the water line, sand at the shore, rock on the steep, grass elsewhere">Auto</button><button data-kind="grass">Grass</button><button data-kind="dirt">Dirt</button><button data-kind="sand">Sand</button><button data-kind="rock">Rock</button><button data-kind="shallow" title="The wet edge: wades, as the game's shallows">Shallows</button></div>
+        <div id="ipLook" class="row" style="flex-wrap:nowrap; align-items:flex-start"><canvas id="ipLookCv" width="64" height="64" style="image-rendering:pixelated; border:1px solid var(--line); flex:none"></canvas><div id="ipLookInfo" class="hint"></div></div>
+        <div id="ipCodeRow" class="grid2"><span>Code</span><select id="ipPaintCode"></select></div>
+        <div id="ipStepRow" class="grid2"><span>Sound</span><input type="number" id="ipPaintStep" min="0" max="15" value="0"></div>
+        <div id="ipBlockRow" class="grid2"><span>Set</span><select id="ipPaintBlocked"><option value="1">blocked (can't walk there)</option><option value="0">free</option></select></div>
+        <div id="ipLightRow">
+          <div class="row" id="ipLightModes"><button data-light="brighten">Brighter</button><button data-light="darken">Darker</button><button data-light="smooth">Smooth</button><button data-light="relight" title="Light from the slope and the section's sun, on this section's own brightness curve">Relight</button></div>
+          <button id="ipRelightSec" style="margin-top:4px">Relight a whole section</button>
+          <div id="ipFitInfo" class="hint"></div>
+        </div>
+        <div class="grid2"><span>Radius</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="ipPaintRadius" min="0" max="12" value="1"> <span id="ipPaintRadiusVal">1</span></span></div>
+        <div class="hint dock-tip">Alt+click picks up a square's look, sound, code and blocking. Radius 0 paints one square (codes, sounds and blocking: one triangle). Codes, sounds and blocking show as colours while you paint them.</div>
+      </div>
+      <div id="liList" hidden></div>
+      <div class="hint ip-help">Right-drag turns the view, middle-drag pans, wheel zooms. Ctrl+Z undoes.</div>
+      </div>
+    </div>
+    <div id="actorPanel" hidden>
+      <div class="pl-box">
+        <input id="apFind" type="search" placeholder="Find an actor: its number, model or sprite…" autocomplete="off">
+        <div id="apList" class="pl-list"></div>
+        <div class="pl-foot"><span id="apCount"></span><span class="dock-tip">click picks · double-click goes there</span></div>
+      </div>
+      <div class="pl-insp">
+        <h2 id="apTitle">Actors</h2>
+        <div id="apInfo" class="hint"></div>
+        <div id="apFields" class="grid4">
+          <span>X</span><input type="number" id="apX" step="64"><span>Y</span><input type="number" id="apY" step="64">
+          <span>Z</span><input type="number" id="apZ" step="64"><span id="apTurnRow" style="display:contents"><span title="4096 = a full turn">Turn</span><input type="number" id="apBeta" min="0" max="4095" step="256" title="4096 = a full turn"></span>
+        </div>
+        <div id="apMore">
+          <div class="ip-sec" data-sec="apBody"><div class="ip-sec-h">Body</div>
+            <div class="grid2">
+              <span id="apModelRows" style="display:contents"><span>Model type</span><input type="number" id="apFile3d" title="RESS.HQR entry 44 (FILE3D): which character or object"><span>Body slot</span><input type="number" id="apBody" min="0" max="255"><span>Anim</span><select id="apAnim"></select></span>
+              <span id="apSpriteRow" style="display:contents"><span>Sprite</span><input type="number" id="apSprite" min="0"></span>
+            </div></div>
+          <div class="ip-sec" data-sec="apFight"><div class="ip-sec-h">Life and fight</div>
+            <div class="grid4"><span>Life</span><input type="number" id="apLife" min="0" max="255"><span>Armour</span><input type="number" id="apArmour" min="0" max="255"><span>Hit force</span><input type="number" id="apHit" min="0" max="255"></div></div>
+          <div class="ip-sec" data-sec="apMove"><div class="ip-sec-h">Movement</div>
+            <div class="grid2"><span>Moves</span><select id="apMove"></select><span title="How fast it turns">Speed</span><input type="number" id="apSpeed" title="SRot: how fast it turns"></div></div>
+          <div class="ip-sec" data-sec="apFlags"><div class="ip-sec-h">Flags</div>
+            <div class="grid2"><span title="All of its flags as one number (hex); the boxes below set the common ones">As a number</span><input type="text" id="apFlags" title="Hex; the boxes below set the common ones"></div>
+            <div id="apChecks" class="ap-checks"></div></div>
+        </div>
+        <div id="apButtons" class="row ip-acts"><button id="apDup" title="Ctrl+D: a copy at the end of the list">Duplicate</button><button id="apDel" title="Delete: refused if a script names it">Delete</button><button id="apClear" title="Give it empty scripts: it stands still and does nothing">Clear scripts</button><button id="apScripts">Read scripts</button></div>
+        <div class="row"><button id="apUndo">Undo</button><button id="apRedo">Redo</button></div>
+        <div class="hint dock-tip">Drag to move (in rooms it keeps its height; Shift drags without the 16-unit snap). Arrows move, PageUp/PageDown raise and lower, Q/E turn, Delete removes, Ctrl+Z undoes.</div>
+      </div>
+    </div>
+    <div id="zonePanel" hidden>
+      <div class="pl-box">
+        <input id="zpFind" type="search" placeholder="Find a zone: its number, kind or words…" autocomplete="off">
+        <div id="zpList" class="pl-list"></div>
+        <div class="pl-foot"><span id="zpCount"></span><span class="dock-tip">click picks · double-click goes there</span></div>
+      </div>
+      <div class="row pl-new"><button id="zpNew">New zone</button><select id="zpNewType"></select></div>
+      <div class="pl-insp">
+        <h2 id="zpTitle">Zones</h2>
+        <div id="zpInfo" class="hint"></div>
+        <div id="zpBody">
+          <div class="ip-sec" data-sec="zpWhat"><div class="ip-sec-h">What it does</div>
+            <div class="grid2"><span>Type</span><select id="zpType"></select></div>
+            <div id="zpNamed" class="grid2"></div>
+            <details><summary class="hint">All eight info fields</summary>
+          <div class="grid4"><span>0</span><input type="number" id="zpI0"><span>1</span><input type="number" id="zpI1"><span>2</span><input type="number" id="zpI2"><span>3</span><input type="number" id="zpI3">
+          <span>4</span><input type="number" id="zpI4"><span>5</span><input type="number" id="zpI5"><span>6</span><input type="number" id="zpI6"><span>7</span><input type="number" id="zpI7"></div>
+        </details></div>
+          <div class="ip-sec" data-sec="zpBox"><div class="ip-sec-h">Its box</div>
+            <div class="grid3"><span></span><span class="hint">from</span><span class="hint">to</span>
+          <span>X</span><input type="number" id="zpX0" step="64"><input type="number" id="zpX1" step="64">
+          <span>Y</span><input type="number" id="zpY0" step="64"><input type="number" id="zpY1" step="64">
+          <span>Z</span><input type="number" id="zpZ0" step="64"><input type="number" id="zpZ1" step="64">
+        </div></div>
+        </div>
+        <div id="zpSelButtons" class="row ip-acts"><button id="zpDup" title="Ctrl+D">Duplicate</button><button id="zpDel" title="Delete: refused if a script needs it and no twin has its number">Delete</button></div>
+        <div class="row"><button id="zpUndo">Undo</button><button id="zpRedo">Redo</button></div>
+        <div class="hint dock-tip">Arrows move (Shift: further), PageUp/PageDown raise and lower; with Alt they grow and shrink it from its far corner. Drags snap to 64 units (Shift: no snap).</div>
+      </div>
+    </div>
+    <div id="modelPanel" hidden>
+      <div class="row seg" id="mpTools" style="display:flex"><button data-tool="paint">Paint</button><button data-tool="vertices">Points</button><button data-tool="spheres">Spheres</button><button data-tool="eyes" title="Flat cartoon eyes, for any character">Eyes</button><button data-tool="head" title="A new head for this character, shaped with sliders: its shape, mouth and eyes">Head</button></div>
+      <div id="mpPaint">
+        <div id="mpPalette"></div>
+        <div id="mpColour" class="hint"></div>
+        <button id="mpReplace" style="margin-top:4px; width:100%"></button>
+        <div class="hint">Click a face, sphere or line to paint it; Alt+click picks up its colour. Lit faces add their light to the colour, so a colour near the start of a 16-colour ramp gets the full range of shading.</div>
+      </div>
+      <div id="mpVerts">
+        <div id="mpVertInfo" class="hint"></div>
+        <button id="mpGroup" style="margin-top:4px">Select its whole bone group</button>
+        <div class="hint">Arrows and PageUp/PageDown move by 8 (Shift: 64). Normals of the faces around the moved points are worked out again. The model's bounds are kept: they set its collision.</div>
+        <div class="row" style="margin-top:6px; flex-wrap:nowrap" title="Its head's faces are taken off and another model's head is put on in their place, sized to this head (its width, height and depth). Its own spheres and lines (hair, earrings) stay."><span class="hint">head from model</span><input type="number" id="mpHeadFrom" min="0" value="1" style="width:56px"><button id="mpHeadSwap">Swap head</button></div>
+      </div>
+      <div id="mpSpheres">
+        <div id="mpSphereInfo" class="hint"></div>
+        <div id="mpSphereFields" class="grid2" style="margin-top:4px"><span>Radius</span><input type="number" id="mpRadius" min="1"><span>Kind</span><select id="mpSphereType"><option value="0">solid</option><option value="1">see-through</option></select></div>
+        <div class="hint">Paint a sphere's colour with the Paint tool.</div>
+      </div>
+      <div id="mpHead" hidden>
+        <div class="hint">A new head, built in place of its own (its hair, earrings and the rest stay). Drag the dots on the face (yellow: shape, mirrored left and right; blue: the eyes; pink: the mouth and its corners), or use the sliders; then Apply. Every change starts again from the model as the game has it.</div>
+        <div id="mpHeadSliders" class="grid2" style="margin-top:4px"></div>
+        <div class="row" style="flex-wrap:nowrap; margin-top:4px"><span class="hint">eyes</span><select id="mpHeadEyes" style="flex:1; min-width:0" title="The eyes' layers: a preset, or another character's eyes"></select><input type="color" id="mpHeadIris" title="The iris colour (the palette's nearest)" style="width:34px"></div>
+        <div class="grid2"><span class="hint" title="How big the eyes are">eye size</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="mpHeadEyeSize" min="0.8" max="2.2" step="0.05" style="flex:1"><span id="mpHeadEyeSizeV" class="hint" style="width:30px"></span></span></div>
+        <div class="row"><label class="hint" title="A dark line round each eye, thicker on top"><input type="checkbox" id="mpHeadLined"> lined</label><label class="hint" title="A lash flick at each eye's outer corner"><input type="checkbox" id="mpHeadLashes"> lashes</label></div>
+        <div class="row" style="margin-top:4px"><button id="mpHeadApply" title="Put this head on the model (Ctrl+Z takes it back)">Apply</button><button id="mpHeadReset" title="The sliders back to where they start">Reset sliders</button><button id="mpHeadOwn" title="The model's own head back, as the game has it">Its own head</button></div>
+        <div id="mpHeadInfo" class="hint"></div>
+      </div>
+      <div id="mpEyes" hidden>
+        <div id="mpEyeInfo" class="hint"></div>
+        <div id="mpEyeStale" class="hint" hidden>This model changed after its eyes were made. <button id="mpEyeBack" title="Go back to the model as it was before its eyes, with their faces and style (the later changes are lost when you apply)">Start from before the eyes</button> or pick faces to add eyes on top.</div>
+        <div class="row"><button id="mpEyeFind" title="Look for its eyes: a pair of small patches mirrored left and right, high on the model">Find eyes</button><button id="mpEyeMirror" title="Pick the same faces on the other side too">Mirror pick</button><button id="mpEyeClear" title="Pick no faces">Clear</button><label class="hint" title="Show the new eyes (untick to see the faces under them, to pick them)"><input type="checkbox" id="mpEyeShow" checked> Preview</label></div>
+        <div class="row" style="flex-wrap:nowrap"><span class="hint">preset</span><select id="mpEyeStyle" style="flex:1; min-width:0" title="A preset: its layers (and their parts) and size"></select><button id="mpEyeSave" title="Keep the eyes as they are now: in the preset you started from if it is one of yours, else as a new one">Save</button></div>
+        <div class="row" style="flex-wrap:nowrap"><span class="hint">size</span><input type="range" id="mpEyeSize" min="30" max="220" style="flex:1; min-width:0" title="All the layers, bigger or smaller"><span id="mpEyeSizeV" class="hint" style="min-width:34px"></span></div>
+        <div class="row" style="flex-wrap:nowrap; align-items:center"><span class="hint" title="Where the irises look: drag in the box (double-click: straight ahead)">look</span><div id="mpEyeLook" title="Drag: where the irises look (double-click: ahead)" style="position:relative;width:90px;height:44px;border:1px solid var(--line);border-radius:4px;background:rgba(0,0,0,.25);cursor:crosshair;flex:none;touch-action:none"><span id="mpEyeLookDot" style="position:absolute;width:8px;height:8px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none"></span></div><button id="mpEyeBlink" title="One blink">Blink</button><label class="hint" title="Let them look about and blink here, as they will in the game"><input type="checkbox" id="mpEyeLive"> live</label></div>
+        <div class="row"><span class="hint">in the game</span><label class="hint" title="Characters with eyes made here glance about now and then"><input type="checkbox" id="mpEyeAnimLook"> look about</label><label class="hint" title="...and blink"><input type="checkbox" id="mpEyeAnimBlink"> blink</label><label class="hint" title="Now and then they look at the mouse pointer for a moment (more often when it has just moved)"><input type="checkbox" id="mpEyeAnimMouse"> the mouse</label><label class="hint" title="Now and then they look at someone near them (the island's characters, in front of them), or out at you, for a moment, following them if they move"><input type="checkbox" id="mpEyeAnimThings"> people near</label></div>
+        <div id="mpEyeLayers"></div>
+        <div class="row"><button id="mpEyeAdd" title="Add a layer on top (a small white light to start with)">+ Layer</button><input id="mpEyeName" placeholder="New preset's name" style="flex:1; min-width:60px"><button id="mpEyeSaveAs" title="Keep the eyes as a new preset, under this name (to use on any character)">Save as new</button><button id="mpEyeDel" title="Forget this saved preset">Delete</button></div>
+        <div class="hint" id="mpEyePalHint"></div>
+        <div id="mpEyePal"></div>
+        <div class="row" style="flex-wrap:nowrap"><button id="mpEyeApply" class="me-main" style="flex:1" title="Make these its eyes (Undo takes them back)">Apply eyes</button><button id="mpEyeRemove" title="Put the model back as it was before its eyes">Remove eyes</button></div>
+        <div class="hint">Click the faces of its old eyes (<b>Alt</b>+click: the whole patch of that colour). Each joined patch becomes one eye: flat layers in front of it, the first at the bottom. Sizes go by the old eye's size. <b>Drag a layer</b> on the model to move it (an iris layer takes the others of the iris with it; <b>Alt</b>: only that one); the <b>wheel</b> over it resizes it (<b>Shift</b>: taller or shorter, <b>Alt</b>: wider or narrower). Each layer is part of the <b>eye</b> (the white), the <b>iris</b> (moves as they look about) or a <b>light</b> (stays put). <b>Shaded</b> layers take the light; <b>mirror</b> flips a layer's sideways offset on the other eye.</div>
+      </div>
+      <div class="row"><button id="mpUndo">Undo</button><button id="mpRedo">Redo</button><button class="gone" id="mpSave" style="flex:1">Save BODY.HQR</button></div>
+    </div>
+    <div id="blockPanel" hidden>
+      <h2 style="margin:0">Blocks</h2>
+      <div id="bpInfo" class="muted"></div>
+      <input type="search" id="bpFilter" placeholder="Block number, or size like 2x1x2" autocomplete="off">
+      <div id="bpGrid"></div>
+      <label class="muted" style="font-size:11px" title="Clicks on empty space (not on a brick) place at this height. PageUp / PageDown change it."><input type="number" id="bpLevel" min="0" max="24" value="0"> level for empty space</label>
+      <label class="muted" style="font-size:11px"><input type="checkbox" id="bpWhole" checked> erase whole blocks (Shift+click: one brick)</label>
+    </div>
+      <div id="dockEmpty" class="hint">Nothing to edit here yet. Pick a tool in the top bar, then click something in the view.</div>
+    </div>
+    <div class="dock-pane" data-pane="world">
+    <div id="lightPanel" hidden>
+      <div class="lp-save" id="lpSaveRow"><input id="lpName" placeholder="Name this look…" autocomplete="off" title="Save the look as it is now as a preset of yours (World ▾ lists it)"><button id="lpSaveBtn" title="Save the look as it is now as a preset of yours">Save preset</button><button id="lpUpdBtn" hidden title="Write your changes into this preset of yours">Update</button></div><div id="lpOffNote" class="muted" hidden>Enhanced lighting is off, so these don't show. <button id="lpOnBtn">Turn it on</button></div>
+      <div id="lpFindRow"><input id="lpFind" type="search" placeholder="Find a setting…" autocomplete="off" title="Find a setting by its name, in every tab"></div>
+      <div id="lpTabs"><button data-tab="light">Light</button><button data-tab="shade">Shade</button><button data-tab="sky">Sky</button><button data-tab="art">Colour</button><button data-tab="lamps">Lamps</button><button data-tab="actors">Characters</button><button data-tab="sea">Water</button><button data-tab="grass">Ground</button></div>
+      <div id="lpNone" class="hint" hidden>No setting by that name.</div>
+      <div id="lpScopeKey" title="What a control changes, by its colour"><span><i style="background:var(--acc-all)"></i>everywhere</span><span><i style="background:var(--acc-obj)"></i>the picked lamp / object</span><span id="lpScopeRoom" hidden><i style="background:var(--acc-room)"></i>this room only</span></div>
+      <div class="lp-tab" data-tab="light" data-name="Light">
+<details class="lp-sec" data-sec="light.sun" open><summary>Sun and ambient</summary><div class="lp-body"><div class="lp-grid"><span>Sun</span><select id="lpSun"><option value="island">the island's own</option><option value="custom">set it here</option></select><span id="lpSunCustom" style="display:contents">
+            <span>Height</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpElev" min="5" max="90" value="45"><span id="lpElevVal"></span></span>
+            <span>Direction</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpAzim" min="0" max="359" value="135"><span id="lpAzimVal"></span></span>
+          </span><span id="lpAmbLbl">Ambient</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpAmb" min="0" max="80" value="30"><span id="lpAmbVal"></span></span><span id="lpBakedRow" style="display:contents"><span id="lpBakedLbl" title="How much of the ground's baked light (the artists' shading) to keep">Baked light</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpBaked" min="0" max="100" value="35"><span id="lpBakedVal"></span></span></span><span title="The scene's own light (or the one you set); turn it down for a room lit by its lamps">Main light</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpMain" min="0" max="100" value="100"><span id="lpMainVal"></span></span></div></div></details>
+<details class="lp-sec" data-sec="light.shadow" open><summary>Shadows</summary><div class="lp-body"><label class="lp-row" title="Shadows from the sun or moon, and from the four lamps nearest the view"><input type="checkbox" id="lpShadows" checked> Shadows</label><div class="lp-grid" id="lpShadowRows">
+          <span title="How far from where you look the sun's shadows reach (further is a little softer)">Shadow reach</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShReach" min="50" max="400" step="10" value="100"><span id="lpShReachVal"></span></span>
+          <span title="How gently the shadows of objects and the ground thin away toward the edge of their reach (0: a hard edge)">Shadow fade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShFade" min="0" max="100" value="35"><span id="lpShFadeVal"></span></span>
+          <span title="How gently the characters' shadows thin away toward the edge of the shadows' reach (0: a hard edge)">Actor shadow fade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShFadeA" min="0" max="100" value="35"><span id="lpShFadeAVal"></span></span>
+        </div></div></details>
+<details class="lp-sec room-only" data-sec="light.room" open><summary>The room's own light</summary><div class="lp-body"><div class="lp-grid"><span id="lpRoomFxRows" style="display:contents"><span title="See what the lighting does: the room as its light only (a grey clay picture), or its shadows, its corners and wall shade, or how each brick's faces are read">See</span><select id="lpRoomView"><option value="0">the room</option><option value="1">its light only</option><option value="2">shadows</option><option value="3">corners and wall shade</option><option value="4">faces (from the bricks' cubes)</option><option value="5">the art's shape (relief and edges)</option></select><span title="How soft the shadows are: their edges blur the further they fall from what casts them">Soft shadows</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSoft" min="0" max="100"><span id="lpSoftVal"></span></span><span title="Walls darker toward the floor in front of them (from the room's layout), as the islands' objects darken toward the ground">Wall shade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpWallGrad" min="0" max="100"><span id="lpWallGradVal"></span></span><span></span><label class="row" style="gap:6px" title="Off: only things (furniture) and the actors cast sun shadows, and walls darken by their corners and the wall shade. On: walls cast shadows too."><input type="checkbox" id="lpWallSh"> Walls cast shadows</label><span></span><label class="row" style="gap:6px" title="Smooth the light over each drawn surface (not across outlines): no blocky edges where the bricks' shapes don't match their pictures (arches, curved walls, stairs)"><input type="checkbox" id="lpSmooth"> Smooth the light</label><span></span><label class="row" style="gap:6px" title="On: the shape comes from the room's walls. Plain faces and tops exactly as their cells' cubes (a wall's cap set lower in its cell lies flat, a long wall top is one plane), arches and curved walls as one surface that turns the way the room's solid cells turn around them, things facing you as one; outlines never lit up. Off: every pixel lit as the cube face of its cell (stair steps on arches and curves)"><input type="checkbox" id="lpBake"> Shape from the room's walls</label><span></span><label class="row" style="gap:6px" title="Off: the art keeps its own shading and the sun only says where shadows fall. On: faces are shaded again by the sun's direction, read from each brick's cube (blocky on arches and curved walls)."><input type="checkbox" id="lpRelight"> Shade faces by the sun</label><span title="How much the art's bumps catch the light: its brightness read as relief (bright raised, dark sunk), for the lamps and the highlights">Art relief</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRelief" min="0" max="200"><span id="lpReliefVal"></span></span><span title="How much the outlines of things and walls turn toward the light: a rim where an edge faces it">Edges</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpEdge" min="0" max="200"><span id="lpEdgeVal"></span></span><span title="Highlights in each light's colour, added over the art where its bumps and edges face the light (lamps in their own colours; this colour for the main light). Dark crevices stay dark.">Highlights</span><span class="row" style="flex-wrap:nowrap; gap:6px"><input type="range" id="lpHiK" min="0" max="200"><span id="lpHiKVal"></span><input type="color" id="lpHiCol" title="The main light's highlight colour"></span><span title="Broad (low) or tight, glossy (high) highlights">Shine</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShine" min="1" max="16" step="0.5"><span id="lpShineVal"></span></span><span title="How much a lamp's light takes the lamp's colour (warm for candles and lamps unless you set one); its light past the drawn colours is always in its colour">Lamp colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLampTint" min="0" max="100"><span id="lpLampTintVal"></span></span></span><span id="lpAORow" style="display:contents"><span title="Darker corners and floor along the walls, from the bricks around each spot">Corners</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpAO" min="0" max="100" value="60"><span id="lpAOVal"></span></span></span></div></div></details>
+<details class="lp-sec" data-sec="light.picture" open><summary>Picture</summary><div class="lp-body"><div class="lp-grid"><span id="lpIsleViewRow" style="display:contents"><span title="See what the lighting does: the island as its light alone (every surface a neutral grey as bright as it is lit: shading, shadows, corners, lamps in their colours), with no colours, textures, fog or mist">See</span><select id="lpIsleView"><option value="0">the island</option><option value="1">its light only</option></select></span></div><label class="lp-row" title="Pick between neighbouring shading lines with an ordered dither, so every pixel stays a palette colour"><input type="checkbox" id="lpDither"> Dither between shades
+          <select id="lpDitherPat" style="margin-left:auto" title="Grid: an even 4×4 pattern. Game scanline: the game's own dither, each pixel's leftover brightness carried along the row, so it breaks into short horizontal runs instead of a grid"><option value="0">grid</option><option value="1">game scanline</option></select><select id="lpDitherPx"><option value="1">fine</option><option value="2">chunky</option></select></label></div></details>
+<div class="lp-grid gone" id="lpGroundShade">
+          
+          <span title="The ground darkens around buildings and other objects (also in the Art tab, Sky and contact)">Ground shade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGaoL" min="0" max="200"><span id="lpGaoLVal"></span></span>
+          <span title="How far around objects the ground darkens">Shade reach</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGaoRL" min="0" max="100"><span id="lpGaoRLVal"></span></span>
+          <span title="The ground darker at the foot of rocks and slopes, and in its hollows (the rocks are part of the ground)">Around rocks</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRockAOL" min="0" max="200"><span id="lpRockAOLVal"></span></span>
+          <span title="The ground darker around trees and other objects: a soft shade at the foot of each, as wide as most of its spread (thin things like trees and posts leave little shade otherwise)">Around trees</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpTreeAOL" min="0" max="200"><span id="lpTreeAOLVal"></span></span>
+          <span title="The ground dark right under and beside objects: a bench, a cart, a crate, the foot of a wall (a sharp shade from above round where you look, as the game painted into its ground; 100% as set, 200% darker)">Under objects</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpObjAOL" min="0" max="200"><span id="lpObjAOLVal"></span></span>
+          <span title="The sky's sheen on the tops of objects (roofs, domes, rocks), brightest at a glancing look: the wet shine's highlight without the rain. It sets objects apart from what is behind them.">Top sheen</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpTopShineL" min="0" max="200"><span id="lpTopShineLVal"></span></span>
+        </div>      </div>
+      <div class="lp-tab" data-tab="shade" data-name="Shade">
+<details class="lp-sec" data-sec="shade.ground" open><summary>On the ground</summary><div class="lp-body"><div class="lp-grid"><label class="art-on isle-only" title="The ground darkens softly around buildings and other objects (worked out once for the island, again when objects move)."><input type="checkbox" data-art="gao"> Ground shade</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpGao" min="0" max="200"><span id="lpGaoVal"></span></span><span class="art-sub isle-only" title="How far around objects the ground darkens">reach</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpGaoR" min="0" max="100"><span id="lpGaoRVal"></span></span><span class="art-sub isle-only" title="The ground darker at the foot of rocks and slopes, and in its hollows (the rocks are part of the ground)">rocks</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpRockAO" min="0" max="200"><span id="lpRockAOVal"></span></span><span class="art-sub isle-only" title="The ground darker around trees and other objects: a soft shade at the foot of each, as wide as most of its spread (thin things like trees and posts leave little shade otherwise)">trees</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpTreeAO" min="0" max="200"><span id="lpTreeAOVal"></span></span><label class="art-on isle-only" title="The ground dark right under and beside objects: a bench, a cart, a crate, the foot of a wall (a sharp shade from above round where you look, as the game painted into its ground; 100% as set, 200% darker)"><input type="checkbox" data-art="objAO"> Under objects</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpObjAO" min="0" max="200"><span id="lpObjAOVal"></span></span><span class="art-sub isle-only" title="How big the shade under objects is: under 100% tighter round each one (smaller than it), over softer and wider">size</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpObjAOSize" min="20" max="200"><span id="lpObjAOSizeVal"></span></span></div></div></details>
+<details class="lp-sec" data-sec="shade.obj" open><summary>On objects</summary><div class="lp-body"><div class="lp-grid"><label class="art-on isle-only" title="The ambient light comes from the sky: tops and roofs get the most, walls less, the undersides only the ground's bounce. Brings back the shape of buildings in soft light (overcast, rain, dusk)."><input type="checkbox" data-art="sky"> Sky light</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpSkyLt" min="0" max="100"><span id="lpSkyLtVal"></span></span><label class="art-on isle-only" title="The sky's sheen on the tops of objects (roofs, domes, rocks), brightest at a glancing look: the wet shine's highlight without the rain. It sets objects apart from what is behind them."><input type="checkbox" data-art="topShine"> Top sheen</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpTopShine" min="0" max="200"><span id="lpTopShineVal"></span></span><label class="art-on isle-only" title="The game's own shading gives objects their shape where our light has no direction: strong in overcast, rain and at night, little in full sun (where our sun gives the shape)."><input type="checkbox" data-art="shape"> Game shape</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpShape" min="0" max="100"><span id="lpShapeVal"></span></span><label class="art-on isle-only" title="Objects and characters darken toward where they meet the ground."><input type="checkbox" data-art="cgrad"> Contact gradient</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpCGrad" min="0" max="100"><span id="lpCGradVal"></span></span><span class="art-sub isle-only" title="How high above the ground the gradient reaches">height</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpCGradH" min="0" max="100"><span id="lpCGradHVal"></span></span><label class="art-on isle-only" title="Each object's own creases and corners darker: under a bench's seat, inside a doorway, where a roof meets the wall (worked out once per model, so it moves with the model; 70% as set)"><input type="checkbox" data-art="selfAO"> Self shade</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpSelfAO" min="0" max="100"><span id="lpSelfAOVal"></span></span></div></div></details>
+<details class="lp-sec" data-sec="shade.ssao" open><summary>In the corners</summary><div class="lp-body"><div class="lp-grid"><label class="art-on isle-only" title="Ambient occlusion from the screen: wherever things crowd together (an object on the ground, a character's feet, a wall's foot, creases), the sky's soft light is cut, worked out each frame from what you see, so it follows everything that moves (costs a little each frame)"><input type="checkbox" data-art="ssao"> Ambient occlusion</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpSSAO" min="0" max="200"><span id="lpSSAOVal"></span></span><span class="art-sub isle-only" title="How far round each point it looks for things shutting it in (100%: 300 units, about a quarter of Twinsen's height)">radius</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpSSAOR" min="20" max="400"><span id="lpSSAORVal"></span></span></div></div></details>
+      </div>
+      <div class="lp-tab" data-tab="sky" data-name="Sky"><span id="lpSkyRows" hidden></span>
+<details class="lp-sec" data-sec="sky.time" open><summary>Sky and time</summary><div class="lp-body"><div class="lp-grid"><span title="Time of day: the island's colours graded, a sky dome and a morning mist, all kept in the palette">Sky</span><select id="lpSky"><option value="original">the island's own</option></select><span id="lpCycleRows" style="display:contents">
+            <span title="The hour of the day">Time</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpTime" min="0" max="24" step="0.05" value="7"><span id="lpTimeVal"></span></span>
+            <span></span><span class="row" style="flex-wrap:nowrap; gap:6px"><button id="lpPlay">Play</button><select id="lpSpeed" title="Game hours per second"><option value="0.25">slow</option><option value="1" selected>1 hour a second</option><option value="4">fast</option></select></span>
+          </span></div></div></details>
+<details class="lp-sec" data-sec="sky.mist" open><summary>Mist</summary><div class="lp-body"><div class="lp-grid"><span title="How thick the mist lies over the sea and in the distance">Mist</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpMist" min="0" max="100" value="50"><span id="lpMistVal"></span></span><span title="A layer of mist lying on the sea (or gas, as on the Zeelich islands): how thick it is (0 for none)">Mist layer</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLMist" min="0" max="100"><span id="lpLMistVal"></span></span><span title="How high the layer reaches above the sea (it thins upward)">layer height</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLMistH" min="0" max="100"><span id="lpLMistHVal"></span></span><span title="How much the layer shines of itself: 0 takes the light of the time of day (dark at night), 100 glows like gas">layer glow</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLMistGlow" min="0" max="100"><span id="lpLMistGlowVal"></span></span><span title="The layer's colour">layer colour</span><input type="color" id="lpColLMist"></div></div></details>
+<details class="lp-sec" data-sec="sky.rain" open><summary>Rain and wet</summary><div class="lp-body"><div class="lp-grid"><span>Rain</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRain" min="0" max="100" value="0"><span id="lpRainVal"></span></span><span title="Faint lightning while it rains: a quick flicker lighting the whole scene now and then. Higher: more often and a little brighter; 0: none">Lightning</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLightning" min="0" max="100"><span id="lpLightningVal"></span></span><span title="Darker ground, puddles that mirror the sky and the lamps">Wet ground</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpWet" min="0" max="100" value="0"><span id="lpWetVal"></span></span><label class="art-on isle-only" title="How much darker wet surfaces get"><input type="checkbox" data-art="wetDark"> Wet darkening</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpWetDark" min="0" max="100"><span id="lpWetDarkVal"></span></span><label class="art-on isle-only" title="The sky's sheen on wet surfaces outside puddles (high looks like satin)"><input type="checkbox" data-art="wetShine"> Wet shine</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpWetShine" min="0" max="100"><span id="lpWetShineVal"></span></span><label class="art-on isle-only" title="How much of the flat ground holds puddles"><input type="checkbox" data-art="puddles"> Puddles</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpPuddles" min="0" max="100"><span id="lpPuddlesVal"></span></span><label class="art-on isle-only" title="Bumps from the ground's own texture that break reflections up (high can shimmer)"><input type="checkbox" data-art="bumps"> Bumps</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpBumps" min="0" max="100"><span id="lpBumpsVal"></span></span></div></div></details>
+<details class="lp-sec" data-sec="sky.moon" open><summary>Moon and sunset</summary><div class="lp-body"><div class="lp-grid"><label class="art-on isle-only" title="Moonlight from straight above, whatever the moon's angle: the tops of things (heads, roofs, rocks, the ground) lit soft and cool, the sides less, the undersides not at all. Only at night (unless 'night only' is off)"><input type="checkbox" data-art="moon"> Moon fill</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpMoon" min="0" max="100"><span id="lpMoonVal"></span></span><span class="isle-only" title="The S curve over how much a surface faces up: steeper keeps the light on the tops only, softer spreads it down the sides">moon curve</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpMoonCurve" min="0" max="100"><span id="lpMoonCurveVal"></span></span><span class="isle-only" title="Where the curve turns: higher, only what faces nearly straight up gets the moon; lower, the sides too">moon reach</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpMoonMid" min="0" max="100"><span id="lpMoonMidVal"></span></span><label class="art-on isle-only" title="On: the moon's fill only at night (as dark as the time of day is). Off: at any hour"><input type="checkbox" data-art="moonNight"> moon only at night</label><span></span><label class="art-on isle-only" title="At dawn and dusk, a warm glow from the low sun's side wrapping softly round everything (characters, objects, the ground), tinting what it lights: the golden hour. Fades in as the sun nears the horizon, gone by day and night"><input type="checkbox" data-art="dusk"> Sunset glow</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpDusk" min="0" max="150"><span id="lpDuskVal"></span></span><span class="isle-only" title="The sunset glow's colour">glow colour</span><input type="color" id="lpColDusk" class="isle-only"><label class="art-on isle-only" title="On: the sunset glow comes by itself as the sun nears the horizon (dawn and dusk). Off: it's on at any hour, as strong as its slider — your call"><input type="checkbox" data-art="duskAuto"> glow only at sunset</label><span></span></div></div></details>
+      </div>
+      <div class="lp-tab" data-tab="art" data-name="Colour">
+<div id="lpArt"><details class="lp-sec" data-sec="art.bright" open><summary>Brightness</summary><div class="lp-body"><div class="lp-grid"><label class="art-on" title="How bright the island's objects are (buildings, rocks, trees, your kits): lighter or darker than they're lit"><input type="checkbox" data-art="objBright"> Objects brightness</label><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpObjBright" min="40" max="160"><span id="lpObjBrightVal"></span></span><label class="art-on" title="How bright the characters are (Twinsen and everyone): lighter or darker than they're lit"><input type="checkbox" data-art="charBright"> Characters brightness</label><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpCharBright" min="40" max="160"><span id="lpCharBrightVal"></span></span></div></div></details>
+<details class="lp-sec isle-only" data-sec="art.tints" open><summary>Tints</summary><div class="lp-body"><div class="lp-grid"><label class="art-on isle-only" title="Tints on the time of day's colours (white leaves them as they are)" style="grid-column:1/-1"><input type="checkbox" data-art="tints"> Tints</label><span class="art-sub isle-only" title="Tints the light colours of the time of day">light</span><input type="color" class="isle-only" id="lpColLight"><span class="art-sub isle-only" title="Tints the shade colours of the time of day">shade</span><input type="color" class="isle-only" id="lpColShade"><span class="art-sub isle-only" title="Tints the sky overhead">sky</span><input type="color" class="isle-only" id="lpColSky"><span class="art-sub isle-only" title="Tints the horizon, and with it the haze and mist">horizon</span><input type="color" class="isle-only" id="lpColHorizon"><label class="art-on isle-only" title="The colour of lamplight: pools, reflections, glow, rain (lights you set one by one keep their own)"><input type="checkbox" data-art="lamp"> Lamp colour</label><input type="color" class="isle-only" id="lpColLamp"></div></div></details>
+<details class="lp-sec" data-sec="art.orig" open><summary>The game's own shading</summary><div class="lp-body"><div class="lp-grid"><label class="art-on" style="grid-column:1/-1" title="Blend in the game's own shading (the ground's baked light, the models' own light): its darks darken the picture, its lights lift it toward white with no colour"><input type="checkbox" data-art="orig"> Blend the game's shading</label><span class="art-sub" title="Where the game's shading is darker than our light already is, the picture darkens (multiply); little where our sun reaches, so no second shadows">darks</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpOrigDark" min="0" max="100"><span id="lpOrigDarkVal"></span></span><span class="art-sub" title="Where the game's highlights outshine our light, the picture lifts toward white, with no colour of its own">lights</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpOrigLight" min="0" max="100"><span id="lpOrigLightVal"></span></span></div></div></details>
+<div class="lp-row" style="margin-top:4px"><button id="lpArtReset">Reset art direction</button></div></div>      </div>
+      <div class="lp-tab" data-tab="lamps" data-name="Lamps">
+<details class="lp-sec" data-sec="lamps.all" open><summary>Every lamp</summary><div class="lp-body"><div class="lp-grid">
+          <span id="lpLampRows" style="display:contents">
+            <span>Lamps</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLamp" min="0" max="200" value="100"><span id="lpLampVal"></span><label title="The warm lamp-lit colours laid in as a dither pattern (pixel art), instead of blended smoothly" style="white-space:nowrap"><input type="checkbox" id="lpLampDither"> dither</label></span>
+            <span title="How far a lamp's light reaches, in cells">Reach</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpReach" min="1" max="8" step="0.5" value="4"><span id="lpReachVal"></span></span>
+            <label class="art-on isle-only" title="How bright the lamps light the island's objects: benches, posts, trees, houses (50% as now, 100% twice as bright)"><input type="checkbox" data-art="lampObj"> Lamps on objects</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpLampObj" min="0" max="100"><span id="lpLampObjVal"></span></span>
+            <label class="art-on isle-only" title="How bright the lamps light the ground (50% as before)"><input type="checkbox" data-art="lampGround"> Lamps on ground</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpLampGround" min="0" max="100"><span id="lpLampGroundVal"></span></span>
+            <label class="art-on isle-only" title="A lamp's light on its own post and head, so the fixture does not glare (50%: as bright as everything else it lights)"><input type="checkbox" data-art="lampSelf"> Lamp self light</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpLampSelf" min="0" max="100"><span id="lpLampSelfVal"></span></span>
+            <label class="art-on isle-only" title="How strongly the lamps show in wet ground: their streaks and glow (50% as they were)"><input type="checkbox" data-art="lampRefl"> Lamp reflections</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpLampRefl" min="0" max="100"><span id="lpLampReflVal"></span></span>
+            <span title="How much lights waver, as flames do: every light that hasn't its own (0: steady). In rooms this is the candles' flicker; ambient and specular glows waver a faint 5% unless set.">Flicker</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpFlick" min="0" max="100"><span id="lpFlickVal"></span></span>
+          </span>
+        </div></div></details>
+<div class="lp-row muted" id="rlHint" style="font-size:11px" hidden>Click a lamp in the room to give it its own intensity, reach, flicker and glow.</div><div id="lpRoomLamp" hidden>
+          <div id="rlName" style="font-weight:600; margin:4px 0 2px"></div>
+          <div class="lp-grid">
+            <span title="Candle: a small flame drawn at its top and a warm glow. Ambient: a soft glow on the mid tones and bright parts around it. Specular: a glow on the brightest highlights only. Auto: a narrow, tall lamp is a candle.">Kind</span><select id="rlKind"><option value="">Auto</option><option value="candle">Candle (a flame)</option><option value="ambient">Ambient glow</option><option value="specular">Specular glow</option></select>
+            <span title="How strongly this lamp lights the room">Intensity</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="rlPow" min="0" max="300"><span id="rlPowVal"></span></span>
+            <span title="How far this lamp's light reaches, in cells">Reach</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="rlReach" min="1" max="8" step="0.5"><span id="rlReachVal"></span></span>
+            <span title="How much its light wavers, as a flame does (0: steady)">Flicker</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="rlFlick" min="0" max="100"><span id="rlFlickVal"></span></span>
+            <span title="The glow on the art around the lamp (its mid tones and bright parts, not its dark lines), and its colour">Glow</span><span class="row" style="flex-wrap:nowrap; gap:6px"><input type="checkbox" id="rlGlow"><input type="color" id="rlCol"><button id="rlColPick" title="The glow's colour from the bright part of the picture around the light">From the picture</button></span>
+            <span title="How strong the glow is">Glow strength</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="rlGlowK" min="0" max="300"><span id="rlGlowKVal"></span></span>
+            <span title="How far around the light the glow reaches">Glow size</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="rlGlowR" min="30" max="300"><span id="rlGlowRVal"></span></span>
+            <span title="Keeps the glow off the art's brightest parts (its highlights), so they don't wash out to white: 0 glows everything bright, 100 leaves the highlights as drawn">Recover highlights</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="rlGlowRec" min="0" max="100"><span id="rlGlowRecVal"></span></span>
+          </div>
+          <div class="lp-row"><span title="Where the light comes from: drag the blue ring in the room to move it (Shift: along the floor)">Light spot</span><button id="rlFlame" title="Put the light where the lamp's picture is brightest: its flame">On the flame</button><button id="rlSpotAll" title="Every copy of this lamp, in every room of this style, gets this light spot">Every copy</button><button id="rlSpotMid" title="The light back in the middle of its cell">Middle</button></div>
+          <div class="muted" style="font-size:11px">Drag the blue ring to move the light (Shift: along the floor). Right-click a lamp for more.</div>
+          <div class="lp-row"><button id="rlReset" title="This lamp back to its sprite's default (or, with none, the settings all lamps have)">Reset</button><button id="rlDef" title="Every copy of this lamp's sprite (in rooms of this style) starts from these settings: kind, intensity, reach, flicker, glow, colour and light spot. A copy you change keeps its own.">Default for this sprite</button><button id="rlDefClear" title="Forget this sprite's default: its copies go back to the settings all lamps have (or their own)">Clear default</button></div>
+        </div><div class="lp-row" id="lpLampPick"><button id="lpPick" title="Click lamps in the room to make them lights (click one again to remove it). Every copy of that lamp in rooms of the same style lights up.">Pick lamps</button><span id="lpLampInfo" style="color:var(--muted)"></span></div><div class="lp-row" id="lpLightEditRow"><button id="lpLightEdit" title="Click a light to set its own colour, intensity, reach and position; click any other object to make it one; Alt+click the ground to put a new light there; Delete removes the light picked">Edit lights</button><span id="lpLightHint" style="color:var(--muted);font-size:11px"></span></div><div id="lpLightSel" hidden>
+          <div id="lsName" class="ls-name"></div>
+          <div class="lp-row" id="lsMakeRow"><span style="color:var(--muted)">Not a light.</span><button id="lsMake" title="This object gives light from now on">Make it a light</button><button id="lsMakeFace" title="Click a face of it (a window, a sign): that face glows and lights what is in front of it">Make a face glow…</button></div>
+          <div id="lsControls">
+            <div id="lsNow" class="ls-now" hidden></div>
+            <div class="lp-grid">
+              <span>Colour</span><span class="row" style="flex-wrap:nowrap"><input type="color" id="lsCol"><span id="lsChips" class="ls-chips"></span></span>
+              <span>Intensity</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsPow" min="0" max="400"><span id="lsPowVal"></span></span>
+              <span>Reach</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsReach" min="20" max="400"><span id="lsReachVal"></span></span>
+              <span title="How bright its own glow looks (its halo, a glowing face's shine), apart from the light it gives the place: turn it down for a softer look and keep the light">Glow</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsVis" min="0" max="150"><span id="lsVisVal"></span></span>
+              <span title="How much this light wavers, as a flame does (0: steady)">Flicker</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsFlick" min="0" max="100"><span id="lsFlickVal"></span></span>
+            </div>
+            <div class="lp-grid">
+              <span title="How it shines over time: steady; a pulse (a beacon: up at once, dying away); a strobe (a double flash); a blink (on, off)">Behaviour</span><span class="row" style="flex-wrap:nowrap"><select id="lsBlink"><option value="steady">Steady</option><option value="beacon">Pulse (a beacon)</option><option value="strobe">Strobe (double flash)</option><option value="blink">Blink (on, off)</option></select></span>
+              <span id="lsSpeedRow" style="display:contents"><span title="How long one round of it takes">Every</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsSpeed" min="20" max="400"><span id="lsSpeedVal"></span></span></span>
+            </div>
+            <div class="lp-grid" id="lsSpinRow"><span title="It turns round its pivot, its light with it: a lighthouse's sweeping beam, a turning sign (a light set off its middle circles round it)"><label class="lp-row" style="display:inline-flex"><input type="checkbox" id="lsSpin"> Rotate</label></span><span class="row" style="flex-wrap:nowrap" title="How fast it turns, in turns a minute (left of the middle: the other way)"><input type="range" id="lsSpinSpd" min="-30" max="30" step="0.5"><span id="lsSpinVal"></span></span><span class="art-sub" id="lsPivL1" title="Where it turns round, east-west of its middle (the yellow post shows it)">pivot E-W</span><span class="row" id="lsPivR1" style="flex-wrap:nowrap"><input type="range" id="lsPivX" min="-4000" max="4000" step="10"><span id="lsPivXVal"></span></span><span class="art-sub" id="lsPivL2" title="Where it turns round, north-south of its middle">pivot N-S</span><span class="row" id="lsPivR2" style="flex-wrap:nowrap"><input type="range" id="lsPivZ" min="-4000" max="4000" step="10"><span id="lsPivZVal"></span></span></div>
+            <div class="lp-grid" id="lsRayBox"><span title="It shines one way, in a cone: a spotlight, a lighthouse's ray, a beam through a window (what it lights is only what the cone takes in; a soft beam shows it)"><label class="lp-row" style="display:inline-flex"><input type="checkbox" id="lsRay"> Ray</label></span><span class="muted" id="lsRayHint">one way, in a cone</span><span class="art-sub" title="Which way round it shines (Rotate turns it on from here)">direction</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsRayYaw" min="0" max="360" step="1"><span id="lsRayYawVal"></span></span><span class="art-sub" title="Up or down (0: level; −90: straight down)">tilt</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsRayPitch" min="-90" max="90" step="1"><span id="lsRayPitchVal"></span></span><span class="art-sub" title="How wide the cone is (its half-angle)">width</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsRayCone" min="1" max="80" step="1"><span id="lsRayConeVal"></span></span><span class="art-sub" title="How far its visible beam reaches (what it lights reaches as far as its Reach)">length</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsRayLen" min="500" max="30000" step="100"><span id="lsRayLenVal"></span></span><span class="art-sub" title="How much the beam shows in the air (0: none, only its light)">beam</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsRayVis" min="0" max="200" step="5"><span id="lsRayVisVal"></span></span></div>
+            <label class="lp-row" id="lsOnRow" title="Switch it off and on again, keeping its settings"><input type="checkbox" id="lsOn"> on</label>
+            <div class="ls-flags">
+              <label class="lp-row" title="Objects block this light (the four lights nearest the view that cast shadows get them)"><input type="checkbox" id="lsShadow"> casts shadows</label>
+              <label class="lp-row" title="A soft glow drawn around the light"><input type="checkbox" id="lsHalo"> a glow around it</label>
+              <label class="lp-row" title="On: it shines whatever the hour. Off: at dusk and night, as lamps do."><input type="checkbox" id="lsDay"> shines by day too</label>
+              <label class="lp-row" title="Unseen: no glow, no bulb; it only lights the place around it"><input type="checkbox" id="lsMood"> unseen (mood light)</label>
+            </div>
+            <label class="lp-row" id="lsBeamRow" title="Draw the object itself as light, shining from its pivot: a lighthouse's ray, a beam through a window"><input type="checkbox" id="lsBeam"> Glowing beam (the part you clicked)</label>
+            <div id="lsBeamOpts" style="padding-left:20px">
+              <label class="lp-row" title="The glowing part still casts its shadow, as it did before it glowed (a bulb). Off: light casts none (a ray)."><input type="checkbox" id="lsBeamShadow"> Keep its shadow</label>
+            </div>
+            <details class="ls-pos"><summary title="Where the light shines from, moved without touching the model">Light position</summary>
+              <div class="lp-grid">
+                <span title="Moves the light along the island's X axis">East–west</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsOfsX" min="-3000" max="3000" step="10"><input type="number" id="lsOfsXNum" step="1" style="width:5.5em" title="Exact offset (arrow keys in the box: ±1)"></span>
+<span title="Moves the light up or down">Up–down</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsOfsY" min="-3000" max="3000" step="10"><input type="number" id="lsOfsYNum" step="1" style="width:5.5em" title="Exact offset (arrow keys in the box: ±1)"></span>
+<span title="Moves the light along the island's Z axis">North–south</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lsOfsZ" min="-3000" max="3000" step="10"><input type="number" id="lsOfsZNum" step="1" style="width:5.5em" title="Exact offset (arrow keys in the box: ±1)"></span>
+              </div>
+              <div class="lp-row"><button id="lsOfsReset" title="Put the light back where it was found">Recentre</button></div>
+            </details>
+            <div class="lp-row"><button id="lsOff" title="Remove this light (Delete). A lamp the game has stays dark; one you made or put down is gone.">Remove light</button><button id="lsReset">Reset</button></div>
+          </div>
+        </div>      </div>
+      <div class="lp-tab" data-tab="actors" data-name="Characters">
+<details class="lp-sec" data-sec="act.look" open><summary>Their look</summary><div class="lp-body"><div class="lp-grid"><label class="art-on" title="A soft edge of light around characters (models, island and room actors), so they stand out"><input type="checkbox" data-art="rim"> Rim light</label><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRim" min="0" max="150"><span id="lpRimVal"></span></span><span class="art-sub" title="How far in from the edge the rim reaches">width</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRimWidth" min="0" max="100"><span id="lpRimWidthVal"></span></span><span class="art-sub" title="The rim light's colour">colour</span><input type="color" id="lpColRim"><label class="art-on" title="The side of a character turned from the light takes a colour and depth of its own"><input type="checkbox" data-art="cshade"> Shade</label><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpCShade" min="0" max="100"><span id="lpCShadeVal"></span></span><span class="art-sub" title="The shade's colour (it multiplies)">colour</span><input type="color" id="lpColCShade"><label class="art-on" title="A smooth sheen, as on the pre-rendered models: the sun's or moon's highlight, the sky on faces turned up, lamps glinting at night (the edge and the dark side are Rim light and Shade)"><input type="checkbox" data-art="gloss"> Gloss</label><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGloss" min="0" max="150"><span id="lpGlossVal"></span></span><span class="art-sub" title="How big the highlight is: broad and soft like a balloon (high), or small and polished (low)">size</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGlossSize" min="0" max="100"><span id="lpGlossSizeVal"></span></span><label class="art-on" title="A soft shadow on the ground where characters stand"><input type="checkbox" data-art="contact"> Contact shadows</label><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpContact" min="0" max="100"><span id="lpContactVal"></span></span><label class="art-on isle-only" title="The sky's sheen on the tops of characters (heads, shoulders), brightest at a glancing look: it sets them apart from what is behind them (objects have their own, in the Light and Art tabs)"><input type="checkbox" data-art="topShineChar"> Top sheen</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpTopShineChar" min="0" max="200"><span id="lpTopShineCharVal"></span></span><label class="art-on isle-only" title="Characters darken toward their feet, where they meet the ground (objects have their own, in the Art tab)"><input type="checkbox" data-art="cgradChar"> Contact gradient</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpCGradChar" min="0" max="100"><span id="lpCGradCharVal"></span></span><span class="art-sub isle-only" title="How high up the characters the gradient reaches">height</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpCGradHChar" min="0" max="100"><span id="lpCGradHCharVal"></span></span><label class="art-on isle-only" title="The characters wet, rain or not: a little darker, the sky mirrored in a sheen and the lamps glinting (how dark and how shiny: Wet darkening and Wet shine in the Art tab; when it rains they are at least as wet as the rain makes them)"><input type="checkbox" data-art="actorWet"> Wetness</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpActorWet" min="0" max="100"><span id="lpActorWetVal"></span></span></div></div></details>
+<details class="lp-sec isle-only" data-sec="act.lamps" open><summary>Lamps on them</summary><div class="lp-body"><div class="lp-grid"><label class="art-on isle-only" title="How bright the lamps light the characters (50% as now, 100% twice as bright)"><input type="checkbox" data-art="lampChar"> Lamps on characters</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpLampChar" min="0" max="100"><span id="lpLampCharVal"></span></span><label class="art-on isle-only" title="Lamps glinting on characters: their highlight (as tight as the sun's, Gloss size in the Art tab) and a broad sheen where the form turns toward them (50% as set, 100% twice)"><input type="checkbox" data-art="lampGloss"> Lamp gloss</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpLampGloss" min="0" max="100"><span id="lpLampGlossVal"></span></span></div></div></details>
+<details class="lp-sec isle-only" data-sec="act.motion" open><summary>Twinsen's motion</summary><div class="lp-body"><div class="lp-grid"><span class="isle-only" title="Modern: a new move blends in from the pose he had while it already moves, and his body follows how he moves (the sliders below). Classic: as the game, each move eased into its first keyframe and held there, nothing added.">Animation</span><select id="lpMoStyle" class="isle-only"><option value="0">modern: blends and muscles</option><option value="1">classic: as the game</option></select><span class="isle-only" title="How long a new animation takes to blend in from the pose he had (100%: 0.16 s, quicker for jumps and punches, slower into standing; 0: as the game, at once)">Blend</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpMoBlend" min="0" max="200"><span id="lpMoBlendVal"></span></span><span class="isle-only" title="His body following how he moves: leaning into speeding up and turns, his head steadying and looking into the turn, his arms lagging, sinking at the knees when he lands, breathing at rest">Muscles</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpMoMuscle" min="0" max="200"><span id="lpMoMuscleVal"></span></span><span class="isle-only" title="His medallion's cord as a soft cord that hangs and swings as he moves (off: none drawn)">Cord</span><label class="row isle-only"><input type="checkbox" id="lpCord"> cord</label><span class="isle-only" title="His ponytail and medallion swinging and settling as he moves">Hair and medallion</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpMoHair" min="0" max="200"><span id="lpMoHairVal"></span></span></div></div></details>
+<details class="lp-sec isle-only" data-sec="act.hero" open><summary>Twinsen's light</summary><div class="lp-body"><div class="lp-grid"><span class="isle-only" style="display:contents">
+              <span title="A light Twinsen carries while you play (T cycles it): his magic in his hand, or a flashlight">Twinsen's light</span><select id="lpHeroMode"><option value="off">off</option><option value="hand">magic in his hand</option><option value="flash">flashlight</option></select>
+              <span title="The magic's colour: the Magic Ball's, by his magic level (Ancestral Tunic, Diploma, Sendell's Ball, the Dark Monk's key), or Sendell's own blue">magic</span><select id="lpHeroMagic"></select>
+              <span title="How the ball in his hand looks (hold R while playing to charge it)">ball</span><select id="lpHeroBall"><option value="1:0">plasma (glass)</option><option value="1:1">plasma round the game's ball</option><option value="1:2">plasma, retro</option><option value="1:3">plasma, storm</option><option value="0:0">energy</option><option value="2:0">the game's ball, glowing</option><option value="3:0">fire</option></select>
+              <label class="art-on" title="While you edit, the Twinsen you placed (right-click the ground: Twinsen here) holds the magic ball in his hand, with these settings, so you can see them without playing"><input type="checkbox" id="lpHeroPreview"> placed Twinsen holds it</label><span class="muted">the ball, while you edit</span>
+              <label class="art-on" title="A faint blue light drifting after the mouse over the ground, as if Sendell were helping Twinsen see (G switches it while playing)"><input type="checkbox" id="lpSendell"> Sendell’s light at the mouse</label><span class="muted">G while playing</span>
+              <span class="muted" title="The Twinsen you placed charges the ball in his hand and throws it, as in Play (it bounces off the ground and objects and comes back; it hits no one). Press again while it flies to call it back.">placed Twinsen</span><button id="lpHeroThrow" title="He charges the ball and throws it">Charge and throw</button>
+              <span>strength</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpHeroPow" min="20" max="250"><span id="lpHeroPowVal"></span></span>
+              <span>reach</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpHeroReach" min="30" max="250"><span id="lpHeroReachVal"></span></span>
+              <label class="art-on" title="How much of his own light falls on Twinsen himself, and it lights only his side facing it (so it shapes him instead of flattening him; off: as on anyone)"><input type="checkbox" data-art="heroSelf"> light on himself</label><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpHeroSelf" min="0" max="100"><span id="lpHeroSelfVal"></span></span>
+            </span></div></div></details>
+      </div>
+      <div class="lp-tab" data-tab="sea" data-name="Water"><div class="lp-row" style="gap:6px;flex-wrap:nowrap" title="Your seas: every setting of this tab under a name"><select id="lpSeaPre" style="flex:1;min-width:0"><option value="">Sea presets…</option></select><input id="lpSeaPreName" placeholder="Name this sea…" style="width:9em"><button id="lpSeaPreSave" title="Keep this tab's settings under that name (the same name: updated)">Save</button><button id="lpSeaPreDel" title="Forget the picked preset">✕</button></div>
+<details class="lp-sec" data-sec="sea.water" open><summary>Water</summary><div class="lp-body"><div class="lp-grid"><span title="The sea as the old games drew water: its own texture, palette and big pixels (Enhanced only)">Water</span><span class="row lp-seafx" id="lpSeaFx">
+            <label title="Two layers of the sea's texture drifting past each other: the crests shimmer"><input type="checkbox" data-sea="1"> moving</label>
+            <label title="Lighter water near the land, in dithered steps"><input type="checkbox" data-sea="4"> shallows</label>
+            <label title="Bright pixels twinkling, thicker along the sun's path"><input type="checkbox" data-sea="8"> glints</label>
+            <label title="Rings spreading on the sea when it rains"><input type="checkbox" data-sea="16"> rain rings</label></span><span title="The sea's colour: the water takes its hue and keeps its own light and dark (as the shallows' colour)">Sea colour</span><input type="color" id="lpSeaWCol"><span title="How much the sea takes the colour (0: its own)">colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaWTint" min="0" max="100"><span id="lpSeaWTintVal"></span></span><span title="How bright the sea is">brightness</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaBright" min="40" max="160"><span id="lpSeaBrightVal"></span></span><span title="The place mirrored in the sea, laid softly over the moving water (lamps, lit walls and the sky's glow show most), broken up by the waves: how much (0 for none). One more picture drawn each frame">Reflection</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaRefl" min="0" max="100"><span id="lpSeaReflVal"></span></span><span title="The sun caught by the small waves: a path of glints under it, toward you, and a soft sheen around it (none at night)">Sun on the water</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaSun" min="0" max="200"><span id="lpSeaSunVal"></span></span><span></span><span class="row" style="flex-wrap:nowrap;gap:6px"><select id="lpSeaSunStyle" style="flex:1;min-width:0" title="How the sun shows on the water: mirrored cleanly, with glints, or both"><option value="10">reflection + glints</option><option value="9">clean reflection</option><option value="8">glitter path</option><option value="7">reflection</option><option value="1">pixel glints</option><option value="0">smooth</option></select><label title="The reflection stepped through a dither in the foam's pixels, so it sits in the water as the sea's pixels do" style="white-space:nowrap"><input type="checkbox" id="lpSunDither"> dither</label></span><span title="Sizes: drag a knob up or down (or scroll on it); double-click puts it back">Sizes</span><span class="row knobs">
+            <span class="knob-g" title="Texture: how big the sea's pixels are (100% as the game draws them; its glints follow)"><input type="range" id="lpSeaScale" min="25" max="400" step="5" data-def="100"><span class="knob-l">Texture</span><span class="knob-v" id="lpSeaScaleVal"></span></span>
+            <span class="knob-g" title="Foam: how big the surf's and the dithered foam's pixels are (the game's foam used a quarter of a sea pixel)"><input type="range" id="lpFoamPx" min="8" max="96" step="4" data-def="32"><span class="knob-l">Foam</span><span class="knob-v" id="lpFoamPxVal"></span></span>
+            <span class="knob-g" title="Glints: how big the sun's glints on the water are"><input type="range" id="lpGlintSize" min="25" max="400" step="5" data-def="100"><span class="knob-l">Glints</span><span class="knob-v" id="lpGlintSizeVal"></span></span>
+          </span><span title="Hide the texture's repeat: the same water laid another way over wide drifting patches, and a broad swell of light and shade (0: the game's plain tiling)">Break up tiling</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaVary" min="0" max="100"><span id="lpSeaVaryVal"></span></span></div></div></details>
+<details class="lp-sec" data-sec="sea.shallow" open><summary>Shallows</summary><div class="lp-body"><div class="lp-grid"><span title="The lighter water near the land (switch it on above): dithered in small pixels, or blended smoothly; and its colour">Shallows</span><span class="row" style="flex-wrap:nowrap; gap:6px"><select id="lpSeaShStyle"><option value="0">dithered</option><option value="1">smooth</option></select><input type="color" id="lpSeaShCol" title="The shallows' colour (its hue: the water keeps its own light and dark)" style="flex:1"></span><span title="How much of the colour the shallows take, strongest at the shore">colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaShTint" min="0" max="100"><span id="lpSeaShTintVal"></span></span><span title="How much lighter the water gets at the shore, in shading lines">lighter</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaShLight" min="0" max="4" step="0.1"><span id="lpSeaShLightVal"></span></span><span title="How far out from the shore the shallows reach (512 is a square of ground)">width</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSeaShReach" min="400" max="4000" step="50"><span id="lpSeaShReachVal"></span></span></div></div></details>
+<details class="lp-sec" data-sec="sea.foam" open><summary>Foam and surf</summary><div class="lp-body"><div class="lp-grid"><span title="Foam in small pixels along the shore, thinning out through a dither, in drifting clumps: how much of it shows (0 for none)">Foam, dithered</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpFoamDither" min="0" max="100"><span id="lpFoamDitherVal"></span></span><span title="The dithered foam's colour (each pixel one colour of the palette, dimmed as the water is)">Foam colour</span><input type="color" id="lpFoamCol"><span title="How much the foam takes the colour: 0 keeps the water's own brightest shade">colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpFoamTint" min="0" max="100"><span id="lpFoamTintVal"></span></span><span title="Waves of surf rolling in to the shore and washing up it, under the dithered foam: dithered in its small pixels, or smooth as the game paints; how much of it shows (0 for none)">Surf waves</span><span class="row" style="flex-wrap:nowrap; gap:4px"><select id="lpSurfStyle" title="Dithered in small pixels, or smooth"><option value="1">dithered</option><option value="0">smooth</option></select><input type="range" id="lpFoamSoft" min="0" max="100"><span id="lpFoamSoftVal"></span></span><span title="The surf waves' colour (dithered: each pixel one colour of the palette, dimmed as the water is)">Surf colour</span><input type="color" id="lpSurfCol"><span title="How much the surf takes the colour: 0 keeps the water's own brightest shade">colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSurfTint" min="0" max="100"><span id="lpSurfTintVal"></span></span></div></div></details>
+<details class="lp-sec" data-sec="sea.lagoon" open><summary>Lagoon</summary><div class="lp-body"><div class="lp-grid"><span title="Lagoons: clear water over a sandy floor with coral, rocks and fish, painted onto the sea with a brush (Alt: rub out). Where the paint thins the water deepens and fades into the sea">Lagoon</span><span class="row" style="flex-wrap:nowrap"><label class="hint"><input type="checkbox" id="lpLagoon"> on</label><button id="lpLagoonPaint" title="Paint lagoon onto the sea: drag (Alt+drag rubs out). Click again to stop">Paint</button><button id="lpLagoonErase" title="Rub lagoon out: drag (Alt+drag paints). Click again to stop">Rub out</button><button id="lpLagoonShore" title="Lagoon all along the shores, tapering out to sea as far as the brush's size: the coasts' shallows at once (paint and rub out on top)">From shore</button><button id="lpLagoonClear" title="Rub out all of this island's lagoon">Clear</button></span><span></span><span class="row" style="flex-wrap:nowrap"><label class="hint" title="See the paint: white lagoon, black open sea"><input type="checkbox" id="lpLagoonView"> show paint</label></span><span title="How much a stroke lays down (rubs out): low builds up gently, one stroke tapering at its edges">flow</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonFlow" min="0.05" max="1" step="0.05" style="flex:1"><span id="lpLagoonFlowV" class="hint" style="width:44px"></span></span><span title="The lagoon's colour glowing, most along the shores">glow</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonGlow" min="0" max="1" step="0.05" style="flex:1"><span id="lpLagoonGlowV" class="hint" style="width:44px"></span></span><span title="The brush's size">brush</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonBrush" min="500" max="10000" step="250" style="flex:1"><span id="lpLagoonBrushV" class="hint" style="width:44px"></span></span><span title="How deep the lagoon's floor goes">depth</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonDepth" min="150" max="2000" step="50" style="flex:1"><span id="lpLagoonDepthV" class="hint" style="width:44px"></span></span><span title="How deep you can see: deeper than this the water is dark and you can't see the bottom">clear to</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonVis" min="200" max="3000" step="50" style="flex:1"><span id="lpLagoonVisV" class="hint" style="width:44px"></span></span><span title="The lagoon's colour: the sea over it takes this hue where the lagoon is painted full, fading into the sea's own as the paint fades">lagoon colour</span><span class="row" style="flex-wrap:nowrap"><input type="color" id="lpLagoonCol" style="width:44px"><input type="range" id="lpLagoonTint" min="0" max="1" step="0.05" style="flex:1" title="How much of the colour"><span id="lpLagoonTintV" class="hint" style="width:44px"></span></span><span title="How much of the sea's surface (its texture, waves, glints) lies over the lagoon even where it's shallowest: the sea on top, the lagoon under it">surface</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonSurf" min="0" max="1" step="0.05" style="flex:1"><span id="lpLagoonSurfV" class="hint" style="width:44px"></span></span><span title="A reef rim near the lagoon's edge, just under the surface, the surf breaking on it (0: none, the lagoon just deepens into the sea)">reef rim</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonRim" min="0" max="1" step="0.05" style="flex:1"><span id="lpLagoonRimV" class="hint" style="width:44px"></span></span><span title="How many fish: small schools of hand-sized fish just under the surface, swimming round Twinsen wherever he is in the lagoon (0: none)">fish</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonFish" min="0" max="3" step="0.1" style="flex:1"><span id="lpLagoonFishV" class="hint" style="width:44px"></span></span><span title="How diffused the light is under the water: higher, the floor, rocks and coral lit softly from all round (their shadowed sides not dark); 0, lit as in air">diffuse</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonDiff" min="0" max="1" step="0.05" style="flex:1"><span id="lpLagoonDiffV" class="hint" style="width:44px"></span></span><span title="How much coral grows">coral</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLagoonCoral" min="0" max="2" step="0.1" style="flex:1"><span id="lpLagoonCoralV" class="hint" style="width:44px"></span></span></div></div></details>
+<details class="lp-sec" data-sec="sea.shore" open><summary>Shore</summary><div class="lp-body"><div class="lp-grid"><label class="art-on isle-only" title="The ground, rocks and objects darker just above the water, as if wet where the waves reach (characters wading too)"><input type="checkbox" data-art="wetline"> Wet shoreline</label><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpWetLine" min="0" max="80"><span id="lpWetLineVal"></span></span><span class="isle-only" title="How far up from the water the wet reaches (100% = 1000 units; Twinsen is about 1240 tall)">wet height</span><span class="row isle-only" style="flex-wrap:nowrap"><input type="range" id="lpWetLineH" min="3" max="100"><span id="lpWetLineHVal"></span></span></div></div></details>
+      </div>
+      <div class="lp-tab" data-tab="grass" data-name="Ground">
+<details class="lp-sec" data-sec="gr.grass" open><summary>Grass</summary><div class="lp-body"><div class="lp-grid"><span title="Tufts of grass wherever the ground's texture is green (Enhanced only)">Grass</span><label class="row"><input type="checkbox" id="lpGrassOn"> on</label><span title="The grass's hue, all of it (the green ground and its tufts): turned toward yellow (below 0) or toward blue (above 0)">Grass hue</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGHue" min="-90" max="90" step="1"><span id="lpGHueVal"></span></span><span title="The grass's saturation, all of it: below 100% duller, above richer">Grass saturation</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGSat" min="0" max="200" step="5"><span id="lpGSatVal"></span></span><span title="How much the grass's hue varies over the ground: yellower here, bluer there, in soft broad stretches (0: even; full: 40° either way)">Hue variation</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGHueVar" min="0" max="100" step="5"><span id="lpGHueVarVal"></span></span><span title="How many tufts">Density</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGrassDens" min="0" max="100" step="5"><span id="lpGrassDensVal"></span></span><span title="Patches of grass growing taller than the rest, so a meadow is not one even carpet">Patches</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGrassPatch" min="0" max="100" step="5"><span id="lpGrassPatchVal"></span></span><span title="Sizes: drag a knob up or down (or scroll on it); double-click puts it back">Sizes</span><span class="row knobs" style="flex-wrap:wrap;row-gap:6px">
+            <span class="knob-g" title="How tall the blades are"><input type="range" id="lpGrassH" min="30" max="300" step="5" data-def="100"><span class="knob-l">Height</span><span class="knob-v" id="lpGrassHVal"></span></span>
+            <span class="knob-g" title="How wide each blade is at its root"><input type="range" id="lpGrassBlade" min="30" max="400" step="10" data-def="100"><span class="knob-l">Width</span><span class="knob-v" id="lpGrassBladeVal"></span></span>
+            <span class="knob-g" title="How much the blades' widths differ: all alike, or a mix of thin and broad"><input type="range" id="lpGrassWVar" min="0" max="100" step="5" data-def="40"><span class="knob-l">Vary</span><span class="knob-v" id="lpGrassWVarVal"></span></span>
+            <span class="knob-g" title="How far from you grass is drawn (farther costs more)"><input type="range" id="lpGrassFar" min="2000" max="48000" step="1000" data-def="24000"><span class="knob-l">Reach</span><span class="knob-v" id="lpGrassFarVal"></span></span>
+            <span class="knob-g" title="Darker roots and lighter tips, so the blades stand out from the ground"><input type="range" id="lpGrassShade" min="0" max="100" step="5" data-def="50"><span class="knob-l">Shade</span><span class="knob-v" id="lpGrassShadeVal"></span></span>
+            <span class="knob-g" title="How long trodden grass takes to stand up again"><input type="range" id="lpGrassSpring" min="2" max="100" step="1" data-def="25"><span class="knob-l">Spring</span><span class="knob-v" id="lpGrassSpringVal"></span></span>
+          </span><span title="How much the wind sways the blades">Wind</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGrassWind" min="0" max="200" step="5"><span id="lpGrassWindVal"></span></span><span title="Palms, trees and bushes swaying, slowly (their leaves a little more)">Trees sway</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGrassSway" min="0" max="300" step="5"><span id="lpGrassSwayVal"></span></span><span title="How much each blade's own facing decides its light: 0 lit as the flat ground (even), higher: blades turned to a light brighten, the rest darken">Light contrast</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGrassLC" min="0" max="200" step="5"><span id="lpGrassLCVal"></span></span><span title="Grass darker where it is shut in: by walls, under benches and trees, in hollows, and down at its roots (worked out once for each tuft when the grass grows, and again after objects move; it cuts the sky's soft light)">Ambient shade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpGrassAO" min="0" max="200" step="5"><span id="lpGrassAOVal"></span></span></div><div class="muted" id="lpGrassInfo" style="font-size:11px;margin-top:6px"></div></div></details>
+<details class="lp-sec" data-sec="gr.sand" open><summary>Sand</summary><div class="lp-body"><div class="lp-grid"><span title="Sand: a fine grain, wind ripples, grains glinting in the sun, and footprints where Twinsen and the others walk in Play (Enhanced)"><b>Sand</b></span><label class="row"><input type="checkbox" id="lpSandOn"> on</label><span title="The fine grain of the sand, and its mottling">Grain</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSandGrain" min="0" max="200" step="5"><span id="lpSandGrainVal"></span></span><span title="How big the sand's pixels are (units; Twinsen is about 1240 tall)">Grain size</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSandGrainSize" min="3" max="60" step="1"><span id="lpSandGrainSizeVal"></span></span><span title="How far apart the ripples are (100%: as before)">Ripple size</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSandRipSize" min="200" max="800" step="10"><span id="lpSandRipSizeVal"></span></span><span title="Ripples the wind leaves in the sand">Ripples</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSandRipple" min="0" max="200" step="5"><span id="lpSandRippleVal"></span></span><span title="How deep footprints are (Twinsen's and the others', in Play)">Footprints</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSandPrint" min="0" max="200" step="5"><span id="lpSandPrintVal"></span></span><span title="How long footprints take to smooth over (all the way right: never)">Fade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSandFade" min="10" max="600" step="10"><span id="lpSandFadeVal"></span></span><span title="Which ground is sand, by its footstep sound (12 is the beaches'): click a sound to switch it. Paint footstep sounds with the island's Paint tool, Footsteps.">Sand sounds</span><span class="row" id="lpSandBanks" style="gap:3px; flex-wrap:wrap"></span><span></span><span class="row" style="gap:6px"><button id="lpSandAuto" title="Sand is the ground with the beaches' footstep sound (12) again">Default</button><button id="lpSandClear" title="Smooth all the footprints over">Clear prints</button></span></div></div></details>
+<details class="lp-sec" data-sec="gr.dirt" open><summary>Dirt</summary><div class="lp-body"><div class="lp-grid"><span title="Dirt: clods, grit and pebbles, darker and damp by the water, and footprints where they walk in Play (Enhanced; the footprints' depth and fade are Sand's)"><b>Dirt</b></span><label class="row"><input type="checkbox" id="lpDirtOn"> on</label><span title="How rough the dirt is: clods, grit and patches">Clods</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpDirtAmt" min="0" max="200" step="5"><span id="lpDirtAmtVal"></span></span><span title="How big the clumps the earth breaks into are (units; Twinsen is about 1240 tall)">Clod size</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpDirtSize" min="15" max="250" step="5"><span id="lpDirtSizeVal"></span></span><span title="How many pebbles lie on it">Pebbles</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpDirtPeb" min="0" max="200" step="5"><span id="lpDirtPebVal"></span></span><span title="Which ground is dirt, by its footstep sound (4: Citadel's brown earth): click a sound to switch it">Dirt sounds</span><span class="row" id="lpDirtBanks" style="gap:3px; flex-wrap:wrap"></span><span></span><span class="row" style="gap:6px"><button id="lpDirtAuto" title="Dirt is the ground with footstep sound 4 again">Default</button></span></div></div></details>
+      </div>
+    </div>
+    </div>
+  </div>
+  <footer id="statusbar">
+    <div id="lpHead" title="Click the bar to open or fold the world look"><span class="seg" id="lpMode"><button data-m="0" title="The game's own look (Enhanced lighting off)">Normal</button><button data-m="1" title="Enhanced lighting: sun and shadows, the sky and time of day, lamps, rain">Enhanced</button></span><span id="lpHeadName"></span><span class="lp-amb" id="lpTimeBox" title="The hour: dragging it puts the island on the day and night clock"><i>Time</i><input type="range" id="lpTimeMini" min="0" max="24" step="0.05" value="7"><em id="lpTimeMiniVal"></em></span><span class="lp-amb" id="lpRoomLightBox" title="The room's light: turn it down for evening and night (the lamps keep glowing). The same as Main light in the panel." hidden><i>Light</i><input type="range" id="lpRoomLightMini" min="0" max="100"><em id="lpRoomLightMiniVal"></em></span><button class="amb-lock" id="lpAmbLock" title="Lock the ambient light: looks and the time of day leave it where it is">🔓</button><button id="lpClose" title="Open the fine controls">▴</button></div>
+    <div id="status"></div>
+    <span id="sbInfo"></span>
+  </footer>
+</div>
+
+<script type="module">

@@ -1,41 +1,68 @@
-"""Patching the editor's page by exact text (each edit must match exactly once, or it stops before writing anything).
+"""Scripted edits to the editor's source pieces (src/), by exact text: each edit must match exactly once across all the
+pieces (or n times), or it stops before writing anything. Then the page is rebuilt (make.py).
 
     from patch import Patch
-    P = Patch('next.html')          # the file under tools/model-viewer to change
+    P = Patch()                     # all of src/
     P.one(old, new)                 # replace one exact piece of text (n=2: exactly two places)
-    el = P.take('ipAddBar')         # cut a whole element out by its id (returns its markup)
     P.after(marker, text) / P.before(marker, text)
-    P.save()
+    el = P.take('ipAddBar')         # cut a whole element of the markup (src/page/body.html) out by its id
+    P.save()                        # write the changed pieces and rebuild index.html
 
-The redesign's steps are in dev/redesign/, run in order on a fresh copy of work.html (see dev/redesign/build.py).
+For hand edits, edit the pieces directly and run `python make.py`. The steps in dev/redesign/ are history: they patched
+the single work.html the editor used to be, before it was split into src/ (2026-12-06).
 """
-import re
+import os, re, subprocess, sys
 MV = 'G:/LBA2RT GIT/tools/model-viewer/'
+SRC = MV + 'src/'
+
+
 class Patch:
-    def __init__(self, name='next.html'):
-        self.p = MV + name; self.s = open(self.p, encoding='utf-8').read(); self.n = 0
+    def __init__(self, name=None):
+        order = [l.strip() for l in open(SRC + 'order.txt', encoding='utf-8') if l.strip() and not l.startswith('#')]
+        self.files = {n: open(SRC + n, encoding='utf-8', newline='').read() for n in order}
+        self.changed = set(); self.n = 0
+
+    def _find(self, a):
+        hits = [(n, s.count(a)) for n, s in self.files.items() if a in s]
+        return hits, sum(c for _, c in hits)
+
     def one(self, a, b, n=1):
-        c = self.s.count(a)
+        hits, c = self._find(a)
         assert c == n, f'expected {n} match(es), found {c}: {a[:110]!r}'
-        self.s = self.s.replace(a, b); self.n += 1
-    def has(self, a): return a in self.s
-    def span(self, id_):
-        """(start, end) of the element with this id, from its '<' to the end of its closing tag."""
-        m = re.search(r'<([a-z0-9]+)\b[^<>]*\bid="' + re.escape(id_) + r'"', self.s)
+        for name, _ in hits:
+            self.files[name] = self.files[name].replace(a, b); self.changed.add(name)
+        self.n += 1
+
+    def has(self, a): return self._find(a)[1] > 0
+    def after(self, marker, text): self.one(marker, marker + text)
+    def before(self, marker, text): self.one(marker, text + marker)
+
+    def span(self, id_, name='page/body.html'):
+        s = self.files[name]
+        m = re.search(r'<([a-z0-9]+)\b[^<>]*\bid="' + re.escape(id_) + r'"', s)
         assert m, f'no element with id {id_}'
         tag = m.group(1); i = m.start(); depth = 0
-        for t in re.finditer(r'<(/?)' + tag + r'\b[^<>]*?(/?)>', self.s[i:]):
+        for t in re.finditer(r'<(/?)' + tag + r'\b[^<>]*?(/?)>', s[i:]):
             if t.group(1): depth -= 1
             elif not t.group(2): depth += 1
             if depth == 0: return i, i + t.end()
         raise AssertionError(f'element {id_} never closes')
+
     def get(self, id_):
-        a, b = self.span(id_); return self.s[a:b]
+        a, b = self.span(id_); return self.files['page/body.html'][a:b]
+
     def take(self, id_):
-        a, b = self.span(id_); el = self.s[a:b]; self.s = self.s[:a] + self.s[b:]; self.n += 1; return el
+        a, b = self.span(id_); s = self.files['page/body.html']; el = s[a:b]
+        self.files['page/body.html'] = s[:a] + s[b:]; self.changed.add('page/body.html'); self.n += 1; return el
+
     def put(self, id_, new):
-        a, b = self.span(id_); self.s = self.s[:a] + new + self.s[b:]; self.n += 1
-    def after(self, marker, text): self.one(marker, marker + text)
-    def before(self, marker, text): self.one(marker, text + marker)
-    def save(self):
-        open(self.p, 'w', encoding='utf-8').write(self.s); print('saved', self.p.split('/')[-1], '·', self.n, 'edits ·', len(self.s), 'bytes')
+        a, b = self.span(id_); s = self.files['page/body.html']
+        self.files['page/body.html'] = s[:a] + new + s[b:]; self.changed.add('page/body.html'); self.n += 1
+
+    def save(self, build=True):
+        for name in self.changed:
+            open(SRC + name, 'w', encoding='utf-8', newline='').write(self.files[name])
+        print(f'patched {len(self.changed)} piece(s), {self.n} edit(s): ' + ', '.join(sorted(self.changed)))
+        if build:
+            r = subprocess.run([sys.executable, MV + 'make.py'], capture_output=True, text=True); print((r.stdout + r.stderr).strip())
+            if r.returncode: raise SystemExit('the page was not rebuilt')
