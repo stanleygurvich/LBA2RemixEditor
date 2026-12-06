@@ -333,14 +333,25 @@ function paintScriptHover() {
   isoCtx.restore();
 }
 opt('optScripts').addEventListener('change', e => setScriptsOpen(e.target.checked));
-opt('spActor').addEventListener('change', e => { if (scriptEdit.on && !setScriptEdit(false)) { e.target.value = scriptView.actor; return; } scriptView.actor = +e.target.value; renderScripts(); opt('spBody').scrollTop = 0; });
+opt('spActor').addEventListener('change', e => { if (scriptEdit.on && !setScriptEdit(false)) { e.target.value = scriptView.actor; return; } scriptView.actor = +e.target.value; focusActor(scriptView.scene, scriptView.actor); renderScripts(); opt('spBody').scrollTop = 0; });
 opt('spLang').addEventListener('change', e => { scriptView.lang = +e.target.value; renderScripts(); });
 document.querySelectorAll('#spTabs button').forEach(b => b.addEventListener('click', () => { if (scriptEdit.on && !setScriptEdit(false)) return; scriptView.tab = b.dataset.tab; renderScripts(); opt('spBody').scrollTop = 0; }));
+// double-click a line: the script opens to edit, the cursor on that line
+opt('spBody').addEventListener('dblclick', e => {
+  const ln = e.target.closest('.ln'); if (!ln || !scriptView.scene || scriptEdit.on) return;
+  const all = [...opt('spBody').querySelectorAll('.ln')], k = all.indexOf(ln);   // (the text has a line for every line shown, in order)
+  if (!setScriptEdit(true)) return;
+  const ta = opt('spText'), lines = ta.value.split(String.fromCharCode(10));
+  const hit = lines.length === all.length ? k : Math.round(k / Math.max(1, all.length - 1) * (lines.length - 1));
+  let pos = 0; for (let i = 0; i < hit; i++) pos += lines[i].length + 1;
+  ta.focus(); ta.setSelectionRange(pos + (lines[hit] || '').search(/\S|$/), pos + (lines[hit] || '').length);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 16; ta.scrollTop = Math.max(0, hit * lh - ta.clientHeight / 3);
+});
 opt('spBody').addEventListener('click', e => {
   const r = e.target.closest('.ref'); if (!r) return;
   const d = r.dataset;
-  if (d.goto) { const [tab, at, who] = d.goto.split(':'); scriptView.tab = tab; if (who !== undefined && who !== '') scriptView.actor = +who; renderScripts(); flashLine(+at); }
-  else if (d.actor !== undefined) { scriptView.actor = +d.actor; renderScripts(); opt('spBody').scrollTop = 0; }
+  if (d.goto) { const [tab, at, who] = d.goto.split(':'); scriptView.tab = tab; if (who !== undefined && who !== '') { scriptView.actor = +who; focusActor(scriptView.scene, +who); } renderScripts(); flashLine(+at); }
+  else if (d.actor !== undefined) { scriptView.actor = +d.actor; focusActor(scriptView.scene, +d.actor); renderScripts(); opt('spBody').scrollTop = 0; }
   else if (d.scene !== undefined) {
     const n = +d.scene, sc2 = state.scenes && state.scenes[n], room = roomOfScene(n);
     if (sc2 && room >= 0) { showRoom(room); isoView.sceneNum = n; opt('sceneSel').value = n; drawRoom(false); showScripts(sc2, 0); }

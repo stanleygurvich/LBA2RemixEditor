@@ -129,7 +129,15 @@ function refreshSceneViews(sc) {
   updateActorPanel(); updateZonePanel(); if (state.mode === 'isle') updateZoneHelper();
 }
 const actorToolActive = () => (state.mode === 'room' && roomEdit.tool === 'actors') || (state.mode === 'isle' && isleEdit.tool === 'actors');
-function selectSceneThing(sel) { sceneEdit.sel = sel; if (scriptView.open && sel && sel.kind !== 'point' && actorToolActive()) { scriptView.scene = sel.sc; scriptView.actor = sel.kind === 'hero' ? 0 : sel.index; renderScripts(); } updateActorPanel(); if (state.mode === 'room') paintIso(); else updateActorHelper(); }
+function selectSceneThing(sel) { sceneEdit.sel = sel; if (scriptView.open && sel && sel.kind !== 'point') { scriptView.scene = sel.sc; scriptView.actor = sel.kind === 'hero' ? 0 : sel.index; renderScripts(); } updateActorPanel(); if (state.mode === 'room') paintIso(); else updateActorHelper(); }
+// one actor followed everywhere: picked in the Actors panel and the view (when it is in the place you are in), and in the
+// scripts panel (actor 0 of the scripts is Twinsen)
+function focusActor(sc, actor) {
+  if (!sc) return;
+  const here = state.mode === 'isle' ? !!(isleLayers.actors && isleLayers.actors.children.some(g => g.userData && g.userData.scene === sc)) : state.mode === 'room' && isoView.scene === sc;
+  if (here) { selectSceneThing(actor === 0 ? { kind: 'hero', sc } : { kind: 'actor', sc, index: actor }); if (state.mode === 'room') paintIso(); return; }
+  if (scriptView.open) { scriptView.scene = sc; scriptView.actor = actor; renderScripts(); }
+}
 // what the pointer is on in a room: a track point (when shown), or an actor or Twinsen
 function scenePickRoom(e) {
   const sc = isoView.scene, R = isoView.render; if (!sc || !R) return null;
