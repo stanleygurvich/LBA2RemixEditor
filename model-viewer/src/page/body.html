@@ -475,6 +475,9 @@
           <div class="ip-sec" data-sec="apFlags"><div class="ip-sec-h">Flags</div>
             <div class="grid2"><span title="All of its flags as one number (hex); the boxes below set the common ones">As a number</span><input type="text" id="apFlags" title="Hex; the boxes below set the common ones"></div>
             <div id="apChecks" class="ap-checks"></div></div>
+          <div class="ip-sec" data-sec="apGives"><div class="ip-sec-h">Gives and says</div>
+            <div id="apGiveChecks" class="ap-checks" title="What it drops when beaten (or a script makes it give: GIVE_BONUS)"></div>
+            <div class="grid4"><span title="NbBonus: how many it drops">How many</span><input type="number" id="apBonus" min="0" max="255"><span title="CoulObj: the colour its lines are shown in (Twinsen's is 12, Zoé's 4)">Speech colour</span><input type="number" id="apColour" min="0" max="15"></div></div>
         </div>
         <div id="apButtons" class="row ip-acts"><button id="apModel" title="Its model (BODY.HQR) in the model editor, with editing on; ← Back brings you here again">Edit its model</button><button id="apDup" title="Ctrl+D: a copy at the end of the list">Duplicate</button><button id="apDel" title="Delete: refused if a script names it">Delete</button><button id="apClear" title="Give it empty scripts: it stands still and does nothing">Clear scripts</button><button id="apScripts">Read scripts</button></div>
         <div class="row"><button id="apUndo">Undo</button><button id="apRedo">Redo</button></div>
