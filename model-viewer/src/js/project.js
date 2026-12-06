@@ -128,6 +128,8 @@ async function openGameFolder(files) {
   const top = [...files].filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);   // the folder itself, not VOX, Music, VIDEO
   const music = [...files].filter(f => /(^|\/)music\/[^/]+\.ogg$/i.test(f.webkitRelativePath || f.name));   // played in Play, read only then
   if (music.length) state.music = new Map(music.map(f => [f.name.toUpperCase(), f]));
+  const vox = [...files].filter(f => /(^|\/)vox\/[^/]+\.vox$/i.test(f.webkitRelativePath || f.name));   // voices, read a line at a time
+  if (vox.length) { state.vox = new Map(vox.map(f => [f.name.toUpperCase(), f])); voice.tables.clear(); voice.lines.clear(); }
   const rank = f => GAME_FILES.findIndex(re => re.test(f.name.toUpperCase()));
   const pick = top.filter(f => rank(f) >= 0).sort((a, b) => rank(a) - rank(b));
   if (!pick.some(f => /^RESS\.HQR$/i.test(f.name))) { status('That folder has no RESS.HQR: pick the game folder with the .HQR and .ILE files (Common in the GOG release).', true); return; }

@@ -222,12 +222,13 @@ function imaWav(d) {
     while (p + 8 <= d.length) { const id = String.fromCharCode(d[p], d[p + 1], d[p + 2], d[p + 3]), len = dv.getUint32(p + 4, true); if (id === 'fmt ') fmt = p + 8; else if (id === 'data') { data = [p + 8, Math.min(len, d.length - p - 8)]; break; } p += 8 + len + (len & 1); }
     if (!fmt || !data || dv.getUint16(fmt, true) !== 17) return null;
     const ch = dv.getUint16(fmt + 2, true), rate = dv.getUint32(fmt + 4, true), align = dv.getUint16(fmt + 12, true); if (ch < 1 || ch > 2 || !align) return null;
-    const per = (align - 4 * ch) * 2 / ch + 1, blocks = Math.floor(data[1] / align), out = [...Array(ch)].map(() => new Float32Array(blocks * per));
+    const per = (align - 4 * ch) * 2 / ch + 1, blocks = Math.ceil(data[1] / align), end = data[0] + data[1], out = [...Array(ch)].map(() => new Float32Array(blocks * per));
+    let total = 0;   // (the last block is usually partial: decoded as far as it goes)
     for (let b = 0; b < blocks; b++) {
-      const q = data[0] + b * align, pred = [], idx = [];
+      const q = data[0] + b * align, pred = [], idx = []; if (q + 4 * ch > end) break;
       for (let c = 0; c < ch; c++) { pred[c] = dv.getInt16(q + 4 * c, true); idx[c] = Math.min(88, d[q + 4 * c + 2]); out[c][b * per] = pred[c] / 32768; }
       const n = [...Array(ch)].fill(1);
-      for (let k = q + 4 * ch; k < q + align; k += 4 * ch) for (let c = 0; c < ch; c++) for (let j = 0; j < 4; j++) {
+      for (let k = q + 4 * ch; k + 4 * ch <= Math.min(q + align, end); k += 4 * ch) for (let c = 0; c < ch; c++) for (let j = 0; j < 4; j++) {
         const byte = d[k + 4 * c + j];
         for (const nib of [byte & 15, byte >> 4]) {
           const st = IMA_STEP[idx[c]]; let dd = st >> 3; if (nib & 4) dd += st; if (nib & 2) dd += st >> 1; if (nib & 1) dd += st >> 2;
@@ -235,8 +236,10 @@ function imaWav(d) {
           if (n[c] < per) out[c][b * per + n[c]++] = pred[c] / 32768;
         }
       }
+      total = b * per + n[0];
     }
-    const buf = sfx.ctx.createBuffer(ch, blocks * per, rate); out.forEach((a, c) => buf.copyToChannel(a, c)); return buf;
+    if (!total) return null;
+    const buf = sfx.ctx.createBuffer(ch, total, rate); out.forEach((a, c) => buf.copyToChannel(a.subarray(0, total), c)); return buf;
   } catch { return null; }
 }
 const sfxRate = (freq, decal) => { let f = freq || 0x1000; if (decal) f = f - decal / 2 + Math.random() * decal; return Math.max(0.25, Math.min(4, f / 0x1000)); };

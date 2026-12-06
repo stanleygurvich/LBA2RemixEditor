@@ -166,6 +166,7 @@ function renderFileList() {
     lines.push(`<div>🏝 ${esc(isle.name)} <span class="muted">· ${isle.ile ? `${isle.parsed.sections.length} sections` : 'no .ILE (level)'}${isle.obl ? ` · ${isle.obl.length} models` : ' · no .OBL (models)'}</span></div>`);
   if (state.samples) lines.push(`<div>🔊 ${esc(state.samplesName)} <span class="muted">· ${state.samples.length} sounds</span></div>`);
   if (state.music && state.music.size) lines.push(`<div>🎵 Music <span class="muted">· ${state.music.size} tracks</span></div>`);
+  if (state.vox && state.vox.size) lines.push(`<div>🗣 Voices <span class="muted">· ${[...new Set([...state.vox.keys()].map(k => k.slice(0, 2)))].join(', ')} · ${state.vox.size} files</span></div>`);
   lines.push(`<div class="muted">Palette: ${esc(state.paletteSource)}</div>`);
   lines.push(`<div class="muted">Textures: ${state.pageSource ? esc(state.pageSource) : 'none (open RESS.HQR)'}</div>`);
   lines.push(`<div class="muted">Animations: ${state.animSource ? esc(state.animSource) : 'none (open ANIM.HQR)'}</div>`);

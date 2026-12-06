@@ -269,6 +269,8 @@
   .dl-row:hover { background: #1d2127; }
   .dl-row.focus { background: #2e2714; }
   .dl-num { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .dl-say { float: left; padding: 0 4px; margin: 0; min-width: 0; height: 16px; line-height: 14px; font-size: 9px; border-radius: 3px; background: #262b34; border: 1px solid #39404c; color: #9fd0ff; cursor: pointer; }
+  .dl-say:hover { background: #2f3846; color: #fff; }
   .dl-text { white-space: pre-wrap; line-height: 1.45; }
   .dl-tag { font-size: 10px; color: #c7a2ff; border: 1px solid #4a3d66; border-radius: 3px; padding: 0 4px; margin-left: 4px; }
   .dl-edit { display: flex; flex-direction: column; gap: 4px; }
@@ -1259,6 +1261,7 @@
         <b style="font-size:13px">Dialogue</b>
         <select id="dlFile" title="Which file: the system and game texts, or an island's"></select>
         <select id="dlLang"><option value="0">English</option><option value="1">Français</option><option value="2">Deutsch</option><option value="3">Español</option><option value="4">Italiano</option><option value="5">Português</option></select>
+        <select id="dlVoice" title="The voices' language (VOX folder: English, French, German), set apart from the text's as in the game"><option value="">Voice: as the text</option><option value="0">Voice: English</option><option value="1">Voice: French</option><option value="2">Voice: German</option></select>
         <input type="search" id="dlFilter" placeholder="Find words or a number" style="flex:1; min-width:120px">
         <button id="dlNew" title="Add a text at the end of this file, in every language">New text</button>
         <button id="dlUndo">Undo</button><button id="dlRedo">Redo</button>
@@ -8608,6 +8611,7 @@ function renderDialogue() {
   const q = opt('dlFilter').value.trim().toLowerCase(), size = encodeTextFile(tf).texts.length;
   opt('dlInfo').textContent = `${tf.order.length} texts · ${size.toLocaleString()} of 40,000 bytes · ${tf.order.length} of 512 numbers${n ? ` · ${n} file${n > 1 ? 's' : ''} touched` : ''}`;
   const flagTag = f => DIAL_FLAGS.filter(([b]) => b && (f & (1 << b))).map(([, n]) => n).join(', ');
+  const voiced = hasVoices(dialEdit.file); opt('dlVoice').hidden = !state.vox;
   list.innerHTML = tf.texts.map((t, i) => {
     const num = tf.order[i];
     if (q && !String(num).startsWith(q) && !t.str.toLowerCase().includes(q)) return '';
@@ -8615,7 +8619,7 @@ function renderDialogue() {
       <textarea id="dlText" rows="${Math.min(10, Math.max(2, Math.ceil(t.str.length / 70)))}">${esc(t.str)}</textarea>
       <div class="dl-flags">${DIAL_FLAGS.map(([b, nm]) => `<label><input type="checkbox" data-bit="${b}" ${t.flag & (1 << b) ? 'checked' : ''}> ${nm}</label>`).join('')}</div>
       <div class="row"><button id="dlApply">Apply</button><button id="dlCancel">Cancel</button><span class="hint">Ctrl+Enter applies · @ starts a new line</span></div></div></div>`;
-    return `<div class="dl-row${num === dialEdit.focus ? ' focus' : ''}" data-i="${i}"><span class="dl-num">${num}</span><span class="dl-text">${esc(t.str) || '<span class="muted">(empty)</span>'}${flagTag(t.flag) ? ` <span class="dl-tag">${flagTag(t.flag)}</span>` : ''}</span></div>`;
+    return `<div class="dl-row${num === dialEdit.focus ? ' focus' : ''}" data-i="${i}"><span class="dl-num">${voiced ? `<button class="dl-say" data-num="${num}" title="Hear its voice">▶</button>` : ''}${num}</span><span class="dl-text">${esc(t.str) || '<span class="muted">(empty)</span>'}${flagTag(t.flag) ? ` <span class="dl-tag">${flagTag(t.flag)}</span>` : ''}</span></div>`;
   }).join('');
   const ed = opt('dlText');
   if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); ed.closest('.dl-row').scrollIntoView({ block: 'nearest' }); }
@@ -8630,6 +8634,7 @@ function applyDialEdit() {
 opt('dlFile').innerHTML = TEXT_FILES.map((n, i) => `<option value="${i}">${i} · ${esc(n)}</option>`).join('');
 opt('dlFile').addEventListener('change', e => { dialEdit.file = +e.target.value; dialEdit.editing = -1; dialEdit.focus = null; renderDialogue(); });
 opt('dlLang').addEventListener('change', e => { dialEdit.lang = +e.target.value; dialEdit.editing = -1; renderDialogue(); });
+opt('dlVoice').addEventListener('change', e => { voice.lang = e.target.value === '' ? null : +e.target.value; renderDialogue(); });
 opt('dlFilter').addEventListener('input', () => { dialEdit.editing = -1; renderDialogue(); });
 opt('dlNew').addEventListener('click', addDialText);
 opt('dlUndo').addEventListener('click', () => dialUndo(false));
@@ -8638,6 +8643,8 @@ opt('dlSave').addEventListener('click', saveText);
 opt('dlClose').addEventListener('click', () => { opt('dialPanel').hidden = true; });
 opt('dialBtn').addEventListener('click', () => { const p = opt('dialPanel'); if (p.hidden) openDialogue(); else p.hidden = true; });
 opt('dlList').addEventListener('click', e => {
+  const say = e.target.closest('.dl-say');
+  if (say) { const n = +say.dataset.num; voicePlay(dialEdit.file, n, dialEdit.lang).then(ok => { if (!ok) status(`Text ${n} has no voice in ${['English', 'French', 'German'][voiceLang(dialEdit.lang)]}.`); }); return; }
   if (e.target.id === 'dlApply') { applyDialEdit(); return; }
   if (e.target.id === 'dlCancel') { dialEdit.editing = -1; renderDialogue(); return; }
   const row = e.target.closest('.dl-row'); if (!row || row.classList.contains('editing')) return;
@@ -17523,12 +17530,13 @@ function imaWav(d) {
     while (p + 8 <= d.length) { const id = String.fromCharCode(d[p], d[p + 1], d[p + 2], d[p + 3]), len = dv.getUint32(p + 4, true); if (id === 'fmt ') fmt = p + 8; else if (id === 'data') { data = [p + 8, Math.min(len, d.length - p - 8)]; break; } p += 8 + len + (len & 1); }
     if (!fmt || !data || dv.getUint16(fmt, true) !== 17) return null;
     const ch = dv.getUint16(fmt + 2, true), rate = dv.getUint32(fmt + 4, true), align = dv.getUint16(fmt + 12, true); if (ch < 1 || ch > 2 || !align) return null;
-    const per = (align - 4 * ch) * 2 / ch + 1, blocks = Math.floor(data[1] / align), out = [...Array(ch)].map(() => new Float32Array(blocks * per));
+    const per = (align - 4 * ch) * 2 / ch + 1, blocks = Math.ceil(data[1] / align), end = data[0] + data[1], out = [...Array(ch)].map(() => new Float32Array(blocks * per));
+    let total = 0;   // (the last block is usually partial: decoded as far as it goes)
     for (let b = 0; b < blocks; b++) {
-      const q = data[0] + b * align, pred = [], idx = [];
+      const q = data[0] + b * align, pred = [], idx = []; if (q + 4 * ch > end) break;
       for (let c = 0; c < ch; c++) { pred[c] = dv.getInt16(q + 4 * c, true); idx[c] = Math.min(88, d[q + 4 * c + 2]); out[c][b * per] = pred[c] / 32768; }
       const n = [...Array(ch)].fill(1);
-      for (let k = q + 4 * ch; k < q + align; k += 4 * ch) for (let c = 0; c < ch; c++) for (let j = 0; j < 4; j++) {
+      for (let k = q + 4 * ch; k + 4 * ch <= Math.min(q + align, end); k += 4 * ch) for (let c = 0; c < ch; c++) for (let j = 0; j < 4; j++) {
         const byte = d[k + 4 * c + j];
         for (const nib of [byte & 15, byte >> 4]) {
           const st = IMA_STEP[idx[c]]; let dd = st >> 3; if (nib & 4) dd += st; if (nib & 2) dd += st >> 1; if (nib & 1) dd += st >> 2;
@@ -17536,8 +17544,10 @@ function imaWav(d) {
           if (n[c] < per) out[c][b * per + n[c]++] = pred[c] / 32768;
         }
       }
+      total = b * per + n[0];
     }
-    const buf = sfx.ctx.createBuffer(ch, blocks * per, rate); out.forEach((a, c) => buf.copyToChannel(a, c)); return buf;
+    if (!total) return null;
+    const buf = sfx.ctx.createBuffer(ch, total, rate); out.forEach((a, c) => buf.copyToChannel(a.subarray(0, total), c)); return buf;
   } catch { return null; }
 }
 const sfxRate = (freq, decal) => { let f = freq || 0x1000; if (decal) f = f - decal / 2 + Math.random() * decal; return Math.max(0.25, Math.min(4, f / 0x1000)); };
@@ -18107,14 +18117,14 @@ function starsClear() { for (const S of stars) { scene.remove(S.m); S.m.material
 function actorLines(A) {
   const S = sceneScripts(A.sc).find(s => s.index === A.o.index); if (!S || !S.readLife) return [];
   const nums = []; for (const i of S.readLife.ins) for (const g of i.args) if (g.k === 'x' && !nums.includes(g.v)) nums.push(g.v);
-  return nums.slice(0, 3).map(n => gameText(3 + A.sc.island, n)).filter(Boolean);
+  return nums.slice(0, 3).map(n => ({ str: gameText(3 + A.sc.island, n), file: 3 + A.sc.island, num: n })).filter(l => l.str);
 }
 function zoneLines() {
   const sc = playSceneOf(play.x, play.z); if (!sc) return [];
   const lx = play.x - sc.cubeX * SECTION, lz = play.z - sc.cubeY * SECTION, out = [];
   for (const z of sc.zones) {
     if (z.type !== 5) continue; const b = z.box;
-    if (lx >= b[0] - 300 && lx <= b[3] + 300 && lz >= b[2] - 300 && lz <= b[5] + 300 && play.y >= b[1] - 300 && play.y <= b[4] + 300) { const t = gameText(3 + sc.island, z.num); if (t) out.push(t); }
+    if (lx >= b[0] - 300 && lx <= b[3] + 300 && lz >= b[2] - 300 && lz <= b[5] + 300 && play.y >= b[1] - 300 && play.y <= b[4] + 300) { const t = gameText(3 + sc.island, z.num); if (t) out.push({ str: t, file: 3 + sc.island, num: z.num }); }
   }
   return out;
 }
@@ -18129,12 +18139,13 @@ function playTalk() {
   const lines = (best ? actorLines(best) : []).concat(best ? [] : zoneLines());
   if (!lines.length) { if (heroAnim(play.beh, GEN.action)) heroSetAnim(GEN.action, true, true); return; }   // nobody: he searches
   if (best && !play.talkNoted) { play.talkNoted = true; status("A preview of what they say: the first texts their script names. The game picks by the script's conditions (Play does not run scripts)."); }
-  play.dialog = { lines, i: 0, shown: 0, t0: performance.now() }; dialogShow();
+  play.dialog = { lines: lines.map(l => l.str), voices: lines, i: 0, shown: 0, t0: performance.now() }; dialogShow();
 }
 function dialogShow() {
   const D = play.dialog, box = opt('playDialog');
-  if (!D) { box.hidden = true; return; }
+  if (!D) { box.hidden = true; voiceStop(); return; }
   box.hidden = false; D.t0 = performance.now(); D.shown = 0;
+  const v = D.voices && D.voices[D.i]; if (v && !sfx.muted) voicePlay(v.file, v.num, scriptView.lang); else voiceStop();
   opt('playDialogText').textContent = ''; opt('playDialog').classList.remove('done');
 }
 function dialogFrame(now) {
@@ -18238,6 +18249,7 @@ function playStart(fromScene) {   // fromScene: where the scene itself starts hi
   status(state.samples ? 'Playing. Esc comes back to editing.' : 'Playing (open the game folder for sounds and music). Esc comes back to editing.');
 }
 function playStop() {
+  voiceStop();
   if (!play.on) return;
   if (renderer.domElement.style.cursor === 'crosshair') renderer.domElement.style.cursor = '';   // (the aim's crosshair: off with Play)
   if (rc.on) rcStop(true);
@@ -18255,6 +18267,71 @@ function heroPlace() {
   const g = play.group; g.position.set(play.x, play.y, play.z); g.quaternion.setFromRotationMatrix(betaMatrix(play.beta)); g.updateMatrixWorld(true);
 }
 
+/* --- Voices: VOX/<language>_<bank>.VOX (EN, FR, DE; banks GAM and 000–011) ---
+   GAM speaks TEXT file 2 (the "you found" lines and the Burgermaster's notes), 000–011 the island files (3 + the scene's
+   island byte); the system and credits texts are never spoken (MESSAGE.CPP InitFileNar, Speak). The voice's language is
+   set apart from the text's. A VOX is an HQR: its slot k is the voice of the text in place k of the bank's number list
+   (the lists are the same in every language), and a slot of 0 has none. Each part: U32 size, U32 packed size, S16 method
+   (stored), then a RIFF WAV, IMA ADPCM at 22,050 Hz. Its first byte is a flag rather than the R of RIFF: 1 means another
+   part follows straight after this one (at its offset + 10 + packed size, with no slot of its own), 0 ends the line
+   (PlaySpeakVoc, TestSpk; the game writes 'W' over it before playing). The files are big (up to 24 MB), so only the
+   slot table and the parts a line needs are read (File.slice). */
+const VOX_LANGS = ['EN', 'FR', 'DE'];
+const voice = { lang: null, tables: new Map(), lines: new Map(), now: null };   // lang: null follows the text's (else EN)
+const voiceLang = textLang => voice.lang ?? (textLang >= 0 && textLang <= 2 ? textLang : 0);
+const voxBank = file => file === 2 ? 'GAM' : file >= 3 && file <= 14 ? String(file - 3).padStart(3, '0') : null;
+function voxFile(file, lang) { const b = voxBank(file); return b && state.vox ? state.vox.get(`${VOX_LANGS[lang] || 'EN'}_${b}.VOX`) || null : null; }
+function voxTable(f) {
+  let p = voice.tables.get(f);
+  if (!p) {
+    p = (async () => {
+      const first = new DataView(await f.slice(0, 4).arrayBuffer()).getUint32(0, true); if (first % 4 || first < 8) return null;
+      const t = new DataView(await f.slice(0, first).arrayBuffer()), out = [];
+      for (let i = 0; i < first / 4; i++) out.push(t.getUint32(i * 4, true));
+      return out;
+    })().catch(() => null);
+    voice.tables.set(f, p);
+  }
+  return p;
+}
+function joinBuffers(parts) {
+  if (!parts.length) return null; if (parts.length === 1) return parts[0];
+  const n = parts.reduce((s, b) => s + b.length, 0), out = sfx.ctx.createBuffer(1, n, parts[0].sampleRate); let at = 0;
+  for (const b of parts) { out.copyToChannel(b.getChannelData(0), 0, at); at += b.length; }
+  return out;
+}
+// the voice of text `num` of TEXT file `file` in a voice language, its parts joined: an AudioBuffer, or null (no voice)
+function voiceBuffer(file, num, lang) {
+  const f = voxFile(file, lang); if (!f || !sfxInit()) return Promise.resolve(null);
+  const tf = textFile(0, file), slot = tf ? tf.order.indexOf(num) : -1; if (slot < 0) return Promise.resolve(null);
+  const key = `${lang}:${file}:${slot}`; if (voice.lines.has(key)) return voice.lines.get(key);
+  const p = (async () => {
+    const T = await voxTable(f); if (!T || slot >= T.length - 1) return null;
+    let off = T[slot]; if (!off) return null;
+    const parts = [];
+    for (let k = 0; k < 32; k++) {
+      const hd = new DataView(await f.slice(off, off + 10).arrayBuffer()), size = hd.getUint32(0, true), packed = hd.getUint32(4, true), method = hd.getInt16(8, true);
+      let d = new Uint8Array(await f.slice(off + 10, off + 10 + packed).arrayBuffer());
+      if (method) d = lzDecode(d, size, method);
+      const more = d[0] === 1; d = d.slice(); d[0] = 0x52;   // the flag back to RIFF's R
+      const b = imaWav(d) || await sfx.ctx.decodeAudioData(d.buffer.slice(0)).catch(() => null);
+      if (b) parts.push(b);
+      if (!more) break;
+      off += 10 + packed;
+    }
+    return joinBuffers(parts);
+  })().catch(() => null);
+  voice.lines.set(key, p); return p;
+}
+function voiceStop() { const s = voice.now; voice.now = null; if (s) try { s.stop(); } catch { } }
+async function voicePlay(file, num, textLang) {
+  voiceStop(); const lang = voiceLang(textLang);
+  const b = await voiceBuffer(file, num, lang); if (!b) return false;
+  voiceStop(); const s = sfx.ctx.createBufferSource(); s.buffer = b; s.connect(sfx.out); s.start(); voice.now = s;
+  s.onended = () => { if (voice.now === s) voice.now = null; };
+  return true;
+}
+const hasVoices = file => !!voxFile(file, voiceLang(dialEdit.lang));
 /* --- Twinsen in the scene while editing: right-click the ground → Twinsen here. He stands there in his idle (breathing),
    facing away from where you looked, and Play starts from there. One spot per island, kept in the project (lba2.heroSpot).
    Right-click him: play from here, turn him, take him away. --- */
@@ -21626,6 +21703,7 @@ function renderFileList() {
     lines.push(`<div>🏝 ${esc(isle.name)} <span class="muted">· ${isle.ile ? `${isle.parsed.sections.length} sections` : 'no .ILE (level)'}${isle.obl ? ` · ${isle.obl.length} models` : ' · no .OBL (models)'}</span></div>`);
   if (state.samples) lines.push(`<div>🔊 ${esc(state.samplesName)} <span class="muted">· ${state.samples.length} sounds</span></div>`);
   if (state.music && state.music.size) lines.push(`<div>🎵 Music <span class="muted">· ${state.music.size} tracks</span></div>`);
+  if (state.vox && state.vox.size) lines.push(`<div>🗣 Voices <span class="muted">· ${[...new Set([...state.vox.keys()].map(k => k.slice(0, 2)))].join(', ')} · ${state.vox.size} files</span></div>`);
   lines.push(`<div class="muted">Palette: ${esc(state.paletteSource)}</div>`);
   lines.push(`<div class="muted">Textures: ${state.pageSource ? esc(state.pageSource) : 'none (open RESS.HQR)'}</div>`);
   lines.push(`<div class="muted">Animations: ${state.animSource ? esc(state.animSource) : 'none (open ANIM.HQR)'}</div>`);
@@ -22056,6 +22134,8 @@ async function openGameFolder(files) {
   const top = [...files].filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);   // the folder itself, not VOX, Music, VIDEO
   const music = [...files].filter(f => /(^|\/)music\/[^/]+\.ogg$/i.test(f.webkitRelativePath || f.name));   // played in Play, read only then
   if (music.length) state.music = new Map(music.map(f => [f.name.toUpperCase(), f]));
+  const vox = [...files].filter(f => /(^|\/)vox\/[^/]+\.vox$/i.test(f.webkitRelativePath || f.name));   // voices, read a line at a time
+  if (vox.length) { state.vox = new Map(vox.map(f => [f.name.toUpperCase(), f])); voice.tables.clear(); voice.lines.clear(); }
   const rank = f => GAME_FILES.findIndex(re => re.test(f.name.toUpperCase()));
   const pick = top.filter(f => rank(f) >= 0).sort((a, b) => rank(a) - rank(b));
   if (!pick.some(f => /^RESS\.HQR$/i.test(f.name))) { status('That folder has no RESS.HQR: pick the game folder with the .HQR and .ILE files (Common in the GOG release).', true); return; }
@@ -23437,6 +23517,7 @@ window.lba2 = { animEdit, encodeAnim, animSet, work, markDirty, undoOrder, undoN
   scriptToText, assembleScript, editableText, applyScriptText, scriptPatches, relinkInto, setScriptEdit,
   textFile, encodeTextFile, buildEditedText, openDialogue, setDialText, addDialText, dialEdit, dialUndo, findInGame, openScenePlace,
   gameLimitList, sceneLimits, isleLimits, itemName, behaviourName, islandName, scenePlace, parseArrows, varName,
+  voice, voiceBuffer, voicePlay, voiceStop, voxTable, imaWav, anim3dsFrame, anim3dsOf,
   modelEdit, moveBodyPoints, commitModel, modelUndo, setModelEdit, refreshModel, changedModels, saveModels,
   uniqObjs, recKey, makeUnique, shareToAll, shareAgain, decorKey, secOfDecor, scopeObj, selRK,
   lightCfg, lampCfg, lampPow, isleGizmo, gizmoPivot, isleGizmoFrame, lightBase, keepOrbitAhead, setLook, lightIcons, lightIconAt, grabLight, lightSelOf, objEdit, enterObjEdit, exitObjEdit, selectLayer, setPicked, togglePicked, objLayers, objPieces, makeModelUnique, discardObjEdit, revertObjEdit, updateEditPanel, editHit, setHover, oblOriginal, islandModelSrc, startObjEdit, bodyParts, encodeBody, detachParts, flickAt, flickSeed, roomLamps, get roomLampSel() { return roomLampSel; }, roomLampPick, updateRoomLampUi, paintLampGlow, roomView, roomFx, syncRoomFx, roomLightSwap, roomFlickPaint, roomCtxOpen, roomMenuAct, lampFlameSpot, get roomProf() { return roomProf; }, roomObjectCells, roomMoveStart, roomMoveStep, roomMoveEnd, roomLightAt, roomActorLightFn, roomRecolor, recolorLut, recolorOpen, recolorSource, toOklab, roomLooks, roomLook, roomLookEnter, lampDefaults, roomHiBuild, paintRoomHighlights, roomGlowBuild, roomGlowColour, lampSpots, roomFree, lampMove, get roomLightCfg() { return roomLightCfg; }, lightVals, brickIsThing, litSphereGeo, msel, grpCfg, grpLive, isleGroups, groupsResolve, mselSet, mselToggle, mselGroup, mselUngroup, mselCopy, mselPaste, mselDelete, mselNudge, mselApply, mselSnap, pickGroup, mselMulti, mselCenter, freeListOf, mselClick, mselClear, mselBar, keysFollow, keysSnapshot, get keySnapSize() { return keySnap.size; }, get multiClip() { return multiClip; }, skyU, isleShade, bakeGroundShade, scheduleGroundShade, buildHeightMap, copyTextures, pageNow, pageUsed, pageSource, palMap, texFaces, freeRect, trayPartBytes, applyPagePatches, magnetStart, magnetAdjust, magnetEnd, magnetGuide, deletePicked, gz, matCopy, matPaste, matCopyObject, matPasteObject, get matClip() { return matClip; }, kitMatTarget, kitPartMaterial, kitGlow, kitMatSet, kitCarryLooks, placeMatBox, editPreview, objBadges, updateBadges, copyBodyToTray, currentPose, editKey, selOfEdited, editPickLight, updateMeLights, ctxEditOpen, editMenuAct, emitFrame, lookFrame, setPicked, editHit, extractBody, flattenBody, barBody, extraMeshes, partQuat, tilted, trayAdd, copyToTray, renderTray, trayStartPlacing, trayStopPlacing, trayPlaceClick, barStart, barClick, barStop, surfacePoint, addKitPart, kitById, kitPlaced, kitDragStart, kitDragMove, kitDragEnd, kitTarget, modelLookKey, meMatTarget, updateMeMat, glowPolys, ctxOpen, ctxClose, ctxm, play, playStart, playStop, playStep, playKeys, heroAnim, heroBodyNum, groundWord, standable, supportAt, heroTryMove, sfx, sfxPlay, file3dActions, heroAnimRec, sfxBuf, imaWav, playTalk, dialogNext, playActorsFrame, playSceneOf, musicName, gameCamCut, footSound, actorLines, zoneLines, omItems, omRender, omPick, scenePick, lightFocused, pickLightSel, updateInspector, worldApply, worldApplyId, worldSnap, WORLD_PRESETS, worldUi, renderWorldMenu, dirtyFiles, editorHidden, applyHidden, emitFrame, emitView, addGlowFace, addFreeLight, setLightAdding, lightName, selKey, collectLights, lightsAll: () => lightsAll, selRecord, setIsleTool, scaleBodyPoints, scaleStep, setGizmoMode, openModelPick, modelThumbs, mThumbs, startAdding, placeIslePanel, kitAddAt, kitEdit, kitStore, putInKit, openKit, closeKit, writeKit, mergeKitModel, kitStartPlacing, kitClick, kitPaste, kitCopy, kitGround, kitNudge, editKitPart, addKitPart, restoreKitState, kitState, buildKitLayer, renderKitLib, deleteKit, exportKits, importKits, kitTarget, kitPartGroup, kitToWorld, kitKey, updateKitPanel, kitHash, rebuildHqr, packEntry, placeBodyPoints, partNudge, saveObl, objEditClick, refreshIsleModel, partPivot, objLook, lookEdit, lookState, copySelected, pasteAtMouse, moveCfg, wasd, wasdFrame, actorGroups, actorKey, thingLight, thingOf, showLpTab, updateLookBlock, lookFrame, glowNow, removeSelLight, updateLightSel, saveLampDefs, artCfg, applyArt, rimU, contactFrame, openGameFolder, lightEdit, editLightClick, decorLight, atmo, lampGlow, lampShadow, puddle, renderPuddleReflection, rainCfg, rainMesh, rainFrame, paintIso, glowSpot, lampSpot, isleLampFrame, isleEdit, setSkyPreset, atmoFrame, cyclePreset, clockLight, applyCycle, gradeColour, skyDome, enhU, renderShadowMap, updateLightPanel, terrainNormals, sunVector, renderer, scene, roomLight, relightRoom, roomShapeH, drawRoom, isoView, showRoom };

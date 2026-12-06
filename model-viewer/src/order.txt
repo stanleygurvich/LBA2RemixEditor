@@ -85,6 +85,7 @@ js/living-eyes.js
 js/cord.js
 js/motion.js
 js/hits.js
+js/voices.js
 js/twinsen-in-scene.js
 js/emitters.js
 js/land-brush.js

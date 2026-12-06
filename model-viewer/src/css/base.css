@@ -262,6 +262,8 @@
   .dl-row:hover { background: #1d2127; }
   .dl-row.focus { background: #2e2714; }
   .dl-num { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .dl-say { float: left; padding: 0 4px; margin: 0; min-width: 0; height: 16px; line-height: 14px; font-size: 9px; border-radius: 3px; background: #262b34; border: 1px solid #39404c; color: #9fd0ff; cursor: pointer; }
+  .dl-say:hover { background: #2f3846; color: #fff; }
   .dl-text { white-space: pre-wrap; line-height: 1.45; }
   .dl-tag { font-size: 10px; color: #c7a2ff; border: 1px solid #4a3d66; border-radius: 3px; padding: 0 4px; margin-left: 4px; }
   .dl-edit { display: flex; flex-direction: column; gap: 4px; }

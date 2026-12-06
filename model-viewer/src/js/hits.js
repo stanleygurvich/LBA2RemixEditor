@@ -352,14 +352,14 @@ function starsClear() { for (const S of stars) { scene.remove(S.m); S.m.material
 function actorLines(A) {
   const S = sceneScripts(A.sc).find(s => s.index === A.o.index); if (!S || !S.readLife) return [];
   const nums = []; for (const i of S.readLife.ins) for (const g of i.args) if (g.k === 'x' && !nums.includes(g.v)) nums.push(g.v);
-  return nums.slice(0, 3).map(n => gameText(3 + A.sc.island, n)).filter(Boolean);
+  return nums.slice(0, 3).map(n => ({ str: gameText(3 + A.sc.island, n), file: 3 + A.sc.island, num: n })).filter(l => l.str);
 }
 function zoneLines() {
   const sc = playSceneOf(play.x, play.z); if (!sc) return [];
   const lx = play.x - sc.cubeX * SECTION, lz = play.z - sc.cubeY * SECTION, out = [];
   for (const z of sc.zones) {
     if (z.type !== 5) continue; const b = z.box;
-    if (lx >= b[0] - 300 && lx <= b[3] + 300 && lz >= b[2] - 300 && lz <= b[5] + 300 && play.y >= b[1] - 300 && play.y <= b[4] + 300) { const t = gameText(3 + sc.island, z.num); if (t) out.push(t); }
+    if (lx >= b[0] - 300 && lx <= b[3] + 300 && lz >= b[2] - 300 && lz <= b[5] + 300 && play.y >= b[1] - 300 && play.y <= b[4] + 300) { const t = gameText(3 + sc.island, z.num); if (t) out.push({ str: t, file: 3 + sc.island, num: z.num }); }
   }
   return out;
 }
@@ -374,12 +374,13 @@ function playTalk() {
   const lines = (best ? actorLines(best) : []).concat(best ? [] : zoneLines());
   if (!lines.length) { if (heroAnim(play.beh, GEN.action)) heroSetAnim(GEN.action, true, true); return; }   // nobody: he searches
   if (best && !play.talkNoted) { play.talkNoted = true; status("A preview of what they say: the first texts their script names. The game picks by the script's conditions (Play does not run scripts)."); }
-  play.dialog = { lines, i: 0, shown: 0, t0: performance.now() }; dialogShow();
+  play.dialog = { lines: lines.map(l => l.str), voices: lines, i: 0, shown: 0, t0: performance.now() }; dialogShow();
 }
 function dialogShow() {
   const D = play.dialog, box = opt('playDialog');
-  if (!D) { box.hidden = true; return; }
+  if (!D) { box.hidden = true; voiceStop(); return; }
   box.hidden = false; D.t0 = performance.now(); D.shown = 0;
+  const v = D.voices && D.voices[D.i]; if (v && !sfx.muted) voicePlay(v.file, v.num, scriptView.lang); else voiceStop();
   opt('playDialogText').textContent = ''; opt('playDialog').classList.remove('done');
 }
 function dialogFrame(now) {
@@ -483,6 +484,7 @@ function playStart(fromScene) {   // fromScene: where the scene itself starts hi
   status(state.samples ? 'Playing. Esc comes back to editing.' : 'Playing (open the game folder for sounds and music). Esc comes back to editing.');
 }
 function playStop() {
+  voiceStop();
   if (!play.on) return;
   if (renderer.domElement.style.cursor === 'crosshair') renderer.domElement.style.cursor = '';   // (the aim's crosshair: off with Play)
   if (rc.on) rcStop(true);

@@ -122,6 +122,7 @@ function renderDialogue() {
   const q = opt('dlFilter').value.trim().toLowerCase(), size = encodeTextFile(tf).texts.length;
   opt('dlInfo').textContent = `${tf.order.length} texts · ${size.toLocaleString()} of 40,000 bytes · ${tf.order.length} of 512 numbers${n ? ` · ${n} file${n > 1 ? 's' : ''} touched` : ''}`;
   const flagTag = f => DIAL_FLAGS.filter(([b]) => b && (f & (1 << b))).map(([, n]) => n).join(', ');
+  const voiced = hasVoices(dialEdit.file); opt('dlVoice').hidden = !state.vox;
   list.innerHTML = tf.texts.map((t, i) => {
     const num = tf.order[i];
     if (q && !String(num).startsWith(q) && !t.str.toLowerCase().includes(q)) return '';
@@ -129,7 +130,7 @@ function renderDialogue() {
       <textarea id="dlText" rows="${Math.min(10, Math.max(2, Math.ceil(t.str.length / 70)))}">${esc(t.str)}</textarea>
       <div class="dl-flags">${DIAL_FLAGS.map(([b, nm]) => `<label><input type="checkbox" data-bit="${b}" ${t.flag & (1 << b) ? 'checked' : ''}> ${nm}</label>`).join('')}</div>
       <div class="row"><button id="dlApply">Apply</button><button id="dlCancel">Cancel</button><span class="hint">Ctrl+Enter applies · @ starts a new line</span></div></div></div>`;
-    return `<div class="dl-row${num === dialEdit.focus ? ' focus' : ''}" data-i="${i}"><span class="dl-num">${num}</span><span class="dl-text">${esc(t.str) || '<span class="muted">(empty)</span>'}${flagTag(t.flag) ? ` <span class="dl-tag">${flagTag(t.flag)}</span>` : ''}</span></div>`;
+    return `<div class="dl-row${num === dialEdit.focus ? ' focus' : ''}" data-i="${i}"><span class="dl-num">${voiced ? `<button class="dl-say" data-num="${num}" title="Hear its voice">▶</button>` : ''}${num}</span><span class="dl-text">${esc(t.str) || '<span class="muted">(empty)</span>'}${flagTag(t.flag) ? ` <span class="dl-tag">${flagTag(t.flag)}</span>` : ''}</span></div>`;
   }).join('');
   const ed = opt('dlText');
   if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); ed.closest('.dl-row').scrollIntoView({ block: 'nearest' }); }
@@ -144,6 +145,7 @@ function applyDialEdit() {
 opt('dlFile').innerHTML = TEXT_FILES.map((n, i) => `<option value="${i}">${i} · ${esc(n)}</option>`).join('');
 opt('dlFile').addEventListener('change', e => { dialEdit.file = +e.target.value; dialEdit.editing = -1; dialEdit.focus = null; renderDialogue(); });
 opt('dlLang').addEventListener('change', e => { dialEdit.lang = +e.target.value; dialEdit.editing = -1; renderDialogue(); });
+opt('dlVoice').addEventListener('change', e => { voice.lang = e.target.value === '' ? null : +e.target.value; renderDialogue(); });
 opt('dlFilter').addEventListener('input', () => { dialEdit.editing = -1; renderDialogue(); });
 opt('dlNew').addEventListener('click', addDialText);
 opt('dlUndo').addEventListener('click', () => dialUndo(false));
@@ -152,6 +154,8 @@ opt('dlSave').addEventListener('click', saveText);
 opt('dlClose').addEventListener('click', () => { opt('dialPanel').hidden = true; });
 opt('dialBtn').addEventListener('click', () => { const p = opt('dialPanel'); if (p.hidden) openDialogue(); else p.hidden = true; });
 opt('dlList').addEventListener('click', e => {
+  const say = e.target.closest('.dl-say');
+  if (say) { const n = +say.dataset.num; voicePlay(dialEdit.file, n, dialEdit.lang).then(ok => { if (!ok) status(`Text ${n} has no voice in ${['English', 'French', 'German'][voiceLang(dialEdit.lang)]}.`); }); return; }
   if (e.target.id === 'dlApply') { applyDialEdit(); return; }
   if (e.target.id === 'dlCancel') { dialEdit.editing = -1; renderDialogue(); return; }
   const row = e.target.closest('.dl-row'); if (!row || row.classList.contains('editing')) return;
