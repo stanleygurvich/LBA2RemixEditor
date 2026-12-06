@@ -2,9 +2,14 @@
    Rendering
    ========================================================================== */
 const view = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-const pxCfg = { cap: 2 };   // the most pixels drawn for each of the page's (2: full; less is lighter on the graphics card)
-try { const v = +localStorage.getItem('lba2.px'); if (v >= 1 && v <= 2) pxCfg.cap = v; } catch { }
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });   // (nothing reads the picture back: renders for thumbnails and shots go to their own targets)
+// Quality (View): one choice for what the graphics card is asked for. px: the most pixels drawn for each of the page's
+// (2: full); shadow: the sun's shadow map's size; mirror: the sea's and puddles' mirror at half the picture's size, or a
+// quarter; lampSh: how many lamps cast shadows at night
+const QUALITY = { high: { px: 2, shadow: 4096, mirror: 0, lampSh: 4 }, balanced: { px: 1.5, shadow: 2048, mirror: 0, lampSh: 2 }, light: { px: 1, shadow: 2048, mirror: 1, lampSh: 1 } };
+const quality = { name: 'high', ...QUALITY.high };
+try { let q = localStorage.getItem('lba2.quality'); if (!QUALITY[q]) { const v = +localStorage.getItem('lba2.px'); q = v === 1 ? 'light' : v === 1.5 ? 'balanced' : 'high'; } Object.assign(quality, QUALITY[q], { name: q }); } catch { }
+const pxCfg = { cap: quality.px };
 renderer.setPixelRatio(Math.min(devicePixelRatio, pxCfg.cap));
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();

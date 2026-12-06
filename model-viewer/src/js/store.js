@@ -26,7 +26,7 @@ function bigDel(k) { if (!bigStore.map.has(k)) return; bigStore.map.delete(k); t
 const lsRaw = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, del: Storage.prototype.removeItem };
 // conveniences (panel layout, folds, tabs, the last generator knobs…): kept, and carried in the project, but changing one
 // alone is not "your work changed"
-const QUIET_KEYS = /^lba2\.(projectAt|projectName|projectOpened|carryBackup|ui|side|sideList|panel|lpTab|infoFold|om|ipSecs|px|wasd|wasdSpeed|tlStep|lightIcons|orbitSel|musicVol|playAim|gen)$/;
+const QUIET_KEYS = /^lba2\.(projectAt|projectName|projectOpened|carryBackup|ui|side|sideList|panel|lpTab|infoFold|om|ipSecs|px|quality|wasd|wasdSpeed|tlStep|lightIcons|orbitSel|musicVol|playAim|gen)$/;
 let storeWarned = 0;
 Storage.prototype.getItem = function (k) { if (this === localStorage && bigStore.map.has(k)) return bigStore.map.get(k); return lsRaw.get.call(this, k); };
 Storage.prototype.setItem = function (k, v) {

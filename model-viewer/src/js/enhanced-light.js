@@ -34,7 +34,7 @@ const lampPow = () => lampCfg.on ? lampCfg.pow : 0;   // the top bar's Lights to
 const lightEdit = { on: false, sel: null, marker: null };   // editing lights one by one (island)
 try { const saved = JSON.parse(localStorage.getItem('lba2.lamps') || 'null'); if (saved && typeof saved === 'object') lampCfg.defs = new Map(Object.entries(saved).filter(([, v]) => Number.isInteger(v))); } catch { }
 function saveLampDefs() { try { localStorage.setItem('lba2.lamps', JSON.stringify(Object.fromEntries(lampCfg.defs))); } catch { } }
-const lightCfg = { on: false, shadows: true, sun: 'island', bodySun: 'island', elev: 45, azim: 135, size: 4096, ao: 0.6, shadowReach: 1, shadowFade: 0.35, shadowFadeA: 0.35 };
+const lightCfg = { on: false, shadows: true, sun: 'island', bodySun: 'island', elev: 45, azim: 135, size: quality.shadow, ao: 0.6, shadowReach: 1, shadowFade: 0.35, shadowFadeA: 0.35 };
 try { const j = JSON.parse(localStorage.getItem('lba2.shadow') || 'null'); if (j) { if (j.reach > 0) lightCfg.shadowReach = +j.reach; if (j.fade >= 0) lightCfg.shadowFade = +j.fade; lightCfg.shadowFadeA = j.afade >= 0 ? +j.afade : lightCfg.shadowFade; } } catch { }   // bodySun: models lit from the camera ('island') or as set
 const shadowPass = { rt: null, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200000),
   // depth packed into the four bytes of a colour (as three.js packs its own shadow maps): reliable everywhere

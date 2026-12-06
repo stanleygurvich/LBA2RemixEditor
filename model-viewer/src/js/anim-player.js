@@ -183,8 +183,12 @@ function resize() {
   camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(view); resize();
-{ const sel = document.getElementById('optPx'); sel.value = String(pxCfg.cap);
-  sel.addEventListener('change', () => { pxCfg.cap = +sel.value || 2; try { localStorage.setItem('lba2.px', String(pxCfg.cap)); } catch { } renderer.setPixelRatio(Math.min(devicePixelRatio, pxCfg.cap)); resize(); }); }
+{ const sel = document.getElementById('optPx'); sel.value = quality.name;
+  sel.addEventListener('change', () => {
+    const q = QUALITY[sel.value] ? sel.value : 'high'; Object.assign(quality, QUALITY[q], { name: q }); try { localStorage.setItem('lba2.quality', q); } catch { }
+    pxCfg.cap = quality.px; lightCfg.size = quality.shadow; renderer.setPixelRatio(Math.min(devicePixelRatio, pxCfg.cap)); resize();
+    status(`Quality: ${sel.options[sel.selectedIndex].text}.`);
+  }); }
 // Photo mode: the editor's own drawings are left out of the picture (only while it is drawn; they stay as they were)
 const photo = { on: false, t: 0 };
 function photoOverlays() {

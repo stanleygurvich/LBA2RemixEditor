@@ -1112,7 +1112,7 @@
       </div></details>
       <details class="tog menu" id="viewMenu"><summary title="What to show">View ▾</summary><div class="menu-pop">
         <button class="mi" id="profBtn" title="Where a frame's time goes: every pass and every shader feature, measured">Frame cost</button>
-        <label class="tog" title="How sharp the picture is drawn. Sharp: every pixel of the screen (as before). Balanced and Fast draw fewer and scale them up: lighter on the graphics card, a softer picture.">Picture <select id="optPx"><option value="2">Sharp</option><option value="1.5">Balanced</option><option value="1">Fast</option></select></label>
+        <label class="tog" title="How much the graphics card is asked for. High: every pixel of the screen, the sharpest shadows, four lamps casting shadows. Balanced: fewer pixels scaled up, softer shadows, two lamps. Light: fewer still, a quarter-size sea mirror, one lamp: for a slower machine or a laptop on battery.">Quality <select id="optPx"><option value="high">High</option><option value="balanced">Balanced</option><option value="light">Light</option></select></label>
         <button class="mi" id="photoBtn" title="Only the picture: hides the panels, the bulb icons, boxes and handles (P, or Esc, brings them back)">Photo mode <span class="muted">P</span></button>
         <div class="mi-sep"></div>
         <label class="tog not-room"><input type="checkbox" id="optAuth" checked> Palette shading</label>
@@ -1844,7 +1844,7 @@ function bigDel(k) { if (!bigStore.map.has(k)) return; bigStore.map.delete(k); t
 const lsRaw = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, del: Storage.prototype.removeItem };
 // conveniences (panel layout, folds, tabs, the last generator knobs…): kept, and carried in the project, but changing one
 // alone is not "your work changed"
-const QUIET_KEYS = /^lba2\.(projectAt|projectName|projectOpened|carryBackup|ui|side|sideList|panel|lpTab|infoFold|om|ipSecs|px|wasd|wasdSpeed|tlStep|lightIcons|orbitSel|musicVol|playAim|gen)$/;
+const QUIET_KEYS = /^lba2\.(projectAt|projectName|projectOpened|carryBackup|ui|side|sideList|panel|lpTab|infoFold|om|ipSecs|px|quality|wasd|wasdSpeed|tlStep|lightIcons|orbitSel|musicVol|playAim|gen)$/;
 let storeWarned = 0;
 Storage.prototype.getItem = function (k) { if (this === localStorage && bigStore.map.has(k)) return bigStore.map.get(k); return lsRaw.get.call(this, k); };
 Storage.prototype.setItem = function (k, v) {
@@ -2397,9 +2397,14 @@ function tickTexAnim(now) {
    Rendering
    ========================================================================== */
 const view = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-const pxCfg = { cap: 2 };   // the most pixels drawn for each of the page's (2: full; less is lighter on the graphics card)
-try { const v = +localStorage.getItem('lba2.px'); if (v >= 1 && v <= 2) pxCfg.cap = v; } catch { }
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });   // (nothing reads the picture back: renders for thumbnails and shots go to their own targets)
+// Quality (View): one choice for what the graphics card is asked for. px: the most pixels drawn for each of the page's
+// (2: full); shadow: the sun's shadow map's size; mirror: the sea's and puddles' mirror at half the picture's size, or a
+// quarter; lampSh: how many lamps cast shadows at night
+const QUALITY = { high: { px: 2, shadow: 4096, mirror: 0, lampSh: 4 }, balanced: { px: 1.5, shadow: 2048, mirror: 0, lampSh: 2 }, light: { px: 1, shadow: 2048, mirror: 1, lampSh: 1 } };
+const quality = { name: 'high', ...QUALITY.high };
+try { let q = localStorage.getItem('lba2.quality'); if (!QUALITY[q]) { const v = +localStorage.getItem('lba2.px'); q = v === 1 ? 'light' : v === 1.5 ? 'balanced' : 'high'; } Object.assign(quality, QUALITY[q], { name: q }); } catch { }
+const pxCfg = { cap: quality.px };
 renderer.setPixelRatio(Math.min(devicePixelRatio, pxCfg.cap));
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -3278,8 +3283,12 @@ function resize() {
   camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(view); resize();
-{ const sel = document.getElementById('optPx'); sel.value = String(pxCfg.cap);
-  sel.addEventListener('change', () => { pxCfg.cap = +sel.value || 2; try { localStorage.setItem('lba2.px', String(pxCfg.cap)); } catch { } renderer.setPixelRatio(Math.min(devicePixelRatio, pxCfg.cap)); resize(); }); }
+{ const sel = document.getElementById('optPx'); sel.value = quality.name;
+  sel.addEventListener('change', () => {
+    const q = QUALITY[sel.value] ? sel.value : 'high'; Object.assign(quality, QUALITY[q], { name: q }); try { localStorage.setItem('lba2.quality', q); } catch { }
+    pxCfg.cap = quality.px; lightCfg.size = quality.shadow; renderer.setPixelRatio(Math.min(devicePixelRatio, pxCfg.cap)); resize();
+    status(`Quality: ${sel.options[sel.selectedIndex].text}.`);
+  }); }
 // Photo mode: the editor's own drawings are left out of the picture (only while it is drawn; they stay as they were)
 const photo = { on: false, t: 0 };
 function photoOverlays() {
@@ -9811,7 +9820,7 @@ const lampPow = () => lampCfg.on ? lampCfg.pow : 0;   // the top bar's Lights to
 const lightEdit = { on: false, sel: null, marker: null };   // editing lights one by one (island)
 try { const saved = JSON.parse(localStorage.getItem('lba2.lamps') || 'null'); if (saved && typeof saved === 'object') lampCfg.defs = new Map(Object.entries(saved).filter(([, v]) => Number.isInteger(v))); } catch { }
 function saveLampDefs() { try { localStorage.setItem('lba2.lamps', JSON.stringify(Object.fromEntries(lampCfg.defs))); } catch { } }
-const lightCfg = { on: false, shadows: true, sun: 'island', bodySun: 'island', elev: 45, azim: 135, size: 4096, ao: 0.6, shadowReach: 1, shadowFade: 0.35, shadowFadeA: 0.35 };
+const lightCfg = { on: false, shadows: true, sun: 'island', bodySun: 'island', elev: 45, azim: 135, size: quality.shadow, ao: 0.6, shadowReach: 1, shadowFade: 0.35, shadowFadeA: 0.35 };
 try { const j = JSON.parse(localStorage.getItem('lba2.shadow') || 'null'); if (j) { if (j.reach > 0) lightCfg.shadowReach = +j.reach; if (j.fade >= 0) lightCfg.shadowFade = +j.fade; lightCfg.shadowFadeA = j.afade >= 0 ? +j.afade : lightCfg.shadowFade; } } catch { }   // bodySun: models lit from the camera ('island') or as set
 const shadowPass = { rt: null, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200000),
   // depth packed into the four bytes of a colour (as three.js packs its own shadow maps): reliable everywhere
@@ -11826,7 +11835,8 @@ function applyAtmo() {
 function atmoFrame() {
   if (atmo.playing && atmo.preset === 'dayCycle' && enhU.uAtmo.value) {   // the day cycle playing: hours per second
     const now = performance.now(), dt = atmo.last ? Math.min((now - atmo.last) / 1000, 0.1) : 0;
-    atmo.last = now; atmo.time = (atmo.time + dt * atmo.speed) % 24; applyCycle();
+    atmo.last = now; atmo.time = (atmo.time + dt * atmo.speed) % 24;
+    if (now - (atmo.cycleAt || 0) > 80) { atmo.cycleAt = now; applyCycle(); }   // (the sun, sky and panel a dozen times a second: each pass regrades the palette and redraws the panel)
   } else atmo.last = 0;
   const P = currentPreset(); if (!P || !enhU.uAtmo.value || !atmo.dome) return;
   atmo.dome.position.copy(camera.position);
@@ -11999,7 +12009,7 @@ enhU.uLampShadowMap.value = lampShadow.rt.texture;
 // the lamps' shadow maps: while the view holds still and the lamps stay where they are, drawn every sixth frame (the maps
 // keep what they held in between: each is the scene drawn once more)
 function renderLampShadows(list, n) {
-  const k = lightCfg.shadows ? Math.min(n, 4, lampShadowMax) : 0;
+  const k = lightCfg.shadows ? Math.min(n, quality.lampSh, lampShadowMax) : 0;
   let key = k + '|' + lampCfg.reach; for (let i = 0; i < k; i++) key += `|${list[i][0]},${list[i][1]},${list[i][2]},${list[i][7] || 1},${list[i][8] || ''}`;
   if (k && still.n >= still.wait && key === lampShadow.key && still.frame % still.every !== 5) { enhU.uLampShadowN.value = lampShadow.lastN || 0; return; }
   lampShadow.key = key; renderLampShadowsNow(list, n, k); lampShadow.lastN = enhU.uLampShadowN.value;
@@ -12891,7 +12901,7 @@ function renderPuddleReflection() {
   const isle = state.isleShown;
   const wetOn = enhU.uWet.value > 0, seaOn = seaCfg.refl > 0 && lightCfg.on && seaU.uSeaFx.value !== 0 && state.mode === 'isle' && !!(isle && isle.parsed) && seaOnScreen(isle);   // (no sea in sight: no mirror to draw)
   if (state.mode !== 'isle' || !(wetOn || seaOn) || !isle || !isle.parsed) { enhU.uReflOn.value = 0; return; }
-  const W = Math.max(2, renderer.domElement.width >> 1), H = Math.max(2, renderer.domElement.height >> 1);
+  const W = Math.max(2, renderer.domElement.width >> (1 + quality.mirror)), H = Math.max(2, renderer.domElement.height >> (1 + quality.mirror));
   if (puddle.rt.width !== W || puddle.rt.height !== H) puddle.rt.setSize(W, H);
   // the mirror's height: the ground under the point the camera orbits. It holds still while you turn and zoom
   // (a height chased every frame made the puddles swim until the camera stopped)
@@ -13466,6 +13476,7 @@ function rayBeamsFrame(list, k) {
   M.count = rays.length; M.visible = true; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true;
 }
 
+const lightCarriers = { key: '', isle: null, n: 0, list: [] };
 function collectLights(isle, t, pow) {   // [x, y, z, distance², group, colour, intensity, reach, key, { day, halo, shadow, mood, kind }]
   if (isle.parsed && isleEdit.groupOf && !isle.shareDone) shareMigrate(isle);
   const all = [], v = new THREE.Vector3();
@@ -13500,9 +13511,20 @@ function collectLights(isle, t, pow) {   // [x, y, z, distance², group, colour,
     });
   };
   beaconSeen.clear();
-  for (const sec of isle.parsed.sections) for (const d of sec.decors) {
-    const g = isleEdit.groupOf.get(d); if (!g) continue;
-    const th = { key: decorKey(isle, sec, d), rk: recKey(isle, sec, d), g, d, sec }, L = thingLight(isle, th); if (L) take(th, L);
+  // the objects that carry a light, glowing faces or beacons: found again when your work changes (or every half second),
+  // and only those looked at each frame (their light read fresh, so a fader shows at once)
+  const ck = `${isle.name}|${work.gen}|${isleEdit.groupOf.size}`;
+  if (ck !== lightCarriers.key || lightCarriers.isle !== isle || ++lightCarriers.n > 30) {
+    lightCarriers.key = ck; lightCarriers.isle = isle; lightCarriers.n = 0; lightCarriers.list = [];
+    for (const sec of isle.parsed.sections) for (const d of sec.decors) {
+      const g = isleEdit.groupOf.get(d); if (!g) continue;
+      const th = { key: decorKey(isle, sec, d), rk: recKey(isle, sec, d), g, d, sec }, r = lampCfg.inst.get(tk(th));
+      if (thingLight(isle, th) || (r && ((r.emits && r.emits.length) || (r.beacons && r.beacons.length)))) lightCarriers.list.push(th);
+    }
+  }
+  for (const th0 of lightCarriers.list) {
+    const g = isleEdit.groupOf.get(th0.d); if (!g) continue;
+    const th = g === th0.g ? th0 : { ...th0, g }, L = thingLight(isle, th); if (L) take(th, L);
     faces(th); beacons(th);
   }
   const pre = isle.name + ':a', acts = actorGroups();

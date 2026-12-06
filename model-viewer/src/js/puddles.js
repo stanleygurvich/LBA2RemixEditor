@@ -25,7 +25,7 @@ function renderPuddleReflection() {
   const isle = state.isleShown;
   const wetOn = enhU.uWet.value > 0, seaOn = seaCfg.refl > 0 && lightCfg.on && seaU.uSeaFx.value !== 0 && state.mode === 'isle' && !!(isle && isle.parsed) && seaOnScreen(isle);   // (no sea in sight: no mirror to draw)
   if (state.mode !== 'isle' || !(wetOn || seaOn) || !isle || !isle.parsed) { enhU.uReflOn.value = 0; return; }
-  const W = Math.max(2, renderer.domElement.width >> 1), H = Math.max(2, renderer.domElement.height >> 1);
+  const W = Math.max(2, renderer.domElement.width >> (1 + quality.mirror)), H = Math.max(2, renderer.domElement.height >> (1 + quality.mirror));
   if (puddle.rt.width !== W || puddle.rt.height !== H) puddle.rt.setSize(W, H);
   // the mirror's height: the ground under the point the camera orbits. It holds still while you turn and zoom
   // (a height chased every frame made the puddles swim until the camera stopped)

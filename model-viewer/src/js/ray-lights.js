@@ -43,6 +43,7 @@ function rayBeamsFrame(list, k) {
   M.count = rays.length; M.visible = true; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true;
 }
 
+const lightCarriers = { key: '', isle: null, n: 0, list: [] };
 function collectLights(isle, t, pow) {   // [x, y, z, distance², group, colour, intensity, reach, key, { day, halo, shadow, mood, kind }]
   if (isle.parsed && isleEdit.groupOf && !isle.shareDone) shareMigrate(isle);
   const all = [], v = new THREE.Vector3();
@@ -77,9 +78,20 @@ function collectLights(isle, t, pow) {   // [x, y, z, distance², group, colour,
     });
   };
   beaconSeen.clear();
-  for (const sec of isle.parsed.sections) for (const d of sec.decors) {
-    const g = isleEdit.groupOf.get(d); if (!g) continue;
-    const th = { key: decorKey(isle, sec, d), rk: recKey(isle, sec, d), g, d, sec }, L = thingLight(isle, th); if (L) take(th, L);
+  // the objects that carry a light, glowing faces or beacons: found again when your work changes (or every half second),
+  // and only those looked at each frame (their light read fresh, so a fader shows at once)
+  const ck = `${isle.name}|${work.gen}|${isleEdit.groupOf.size}`;
+  if (ck !== lightCarriers.key || lightCarriers.isle !== isle || ++lightCarriers.n > 30) {
+    lightCarriers.key = ck; lightCarriers.isle = isle; lightCarriers.n = 0; lightCarriers.list = [];
+    for (const sec of isle.parsed.sections) for (const d of sec.decors) {
+      const g = isleEdit.groupOf.get(d); if (!g) continue;
+      const th = { key: decorKey(isle, sec, d), rk: recKey(isle, sec, d), g, d, sec }, r = lampCfg.inst.get(tk(th));
+      if (thingLight(isle, th) || (r && ((r.emits && r.emits.length) || (r.beacons && r.beacons.length)))) lightCarriers.list.push(th);
+    }
+  }
+  for (const th0 of lightCarriers.list) {
+    const g = isleEdit.groupOf.get(th0.d); if (!g) continue;
+    const th = g === th0.g ? th0 : { ...th0, g }, L = thingLight(isle, th); if (L) take(th, L);
     faces(th); beacons(th);
   }
   const pre = isle.name + ':a', acts = actorGroups();

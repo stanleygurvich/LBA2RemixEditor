@@ -183,7 +183,8 @@ function applyAtmo() {
 function atmoFrame() {
   if (atmo.playing && atmo.preset === 'dayCycle' && enhU.uAtmo.value) {   // the day cycle playing: hours per second
     const now = performance.now(), dt = atmo.last ? Math.min((now - atmo.last) / 1000, 0.1) : 0;
-    atmo.last = now; atmo.time = (atmo.time + dt * atmo.speed) % 24; applyCycle();
+    atmo.last = now; atmo.time = (atmo.time + dt * atmo.speed) % 24;
+    if (now - (atmo.cycleAt || 0) > 80) { atmo.cycleAt = now; applyCycle(); }   // (the sun, sky and panel a dozen times a second: each pass regrades the palette and redraws the panel)
   } else atmo.last = 0;
   const P = currentPreset(); if (!P || !enhU.uAtmo.value || !atmo.dome) return;
   atmo.dome.position.copy(camera.position);
