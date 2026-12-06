@@ -373,7 +373,7 @@ function playTalk() {
   }
   const lines = (best ? actorLines(best) : []).concat(best ? [] : zoneLines());
   if (!lines.length) { if (heroAnim(play.beh, GEN.action)) heroSetAnim(GEN.action, true, true); return; }   // nobody: he searches
-  if (best && !play.talkNoted) { play.talkNoted = true; status('A preview of what they say: the first texts their script names. The game picks by the script's conditions (Play does not run scripts).'); }
+  if (best && !play.talkNoted) { play.talkNoted = true; status("A preview of what they say: the first texts their script names. The game picks by the script's conditions (Play does not run scripts)."); }
   play.dialog = { lines, i: 0, shown: 0, t0: performance.now() }; dialogShow();
 }
 function dialogShow() {
