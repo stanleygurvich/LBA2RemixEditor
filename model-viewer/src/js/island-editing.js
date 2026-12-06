@@ -110,7 +110,7 @@ function commitIsleEdit(touch, label) {
   if (isle.newSecs && isle.newSecs.length) { entry.addedSecs = isle.newSecs.filter(s => isle.parsed.sections.includes(s)); isle.newSecs = []; }   // sections this step made
   if (kitsMoved) entry.kits = kitsMoved;
   h.undo.push(entry); h.redo.length = 0; isle.unsaved = true; markDirty(true);
-  updateIsleUi(); status(`${label[0].toUpperCase()}${label.slice(1)}`);
+  updateIsleUi(); const over = overDecorsNote(touch.keys()); status(`${label[0].toUpperCase()}${label.slice(1)}${over}`, !!over);
 }
 function isleUndo(redo) { return undoOrder(redo); }   // (the toolbar's Undo: the newest step, whichever history holds it)
 function isleUndoStep(redo) {   // this island's own newest step
@@ -281,7 +281,6 @@ function addDecorAt(isle, point, keep) {
   buildIsleObjects(isle); commitIsleEdit(touch, `added object (model ${d.body}) in section ${sec.cx},${sec.cz}`);
   if (!keep) { isleEdit.adding = false; removeGhost(); }
   selectDecor(d);
-  if (sec.decors.length > 160) status(`Section ${sec.cx},${sec.cz} now has ${sec.decors.length} objects; the most in the shipped game is 160, so very old setups with little memory may struggle.`);
 }
 function removeGhost() { if (isleEdit.ghost) { islandRoot.remove(isleEdit.ghost); isleEdit.ghost = null; } }
 function showGhost(point) {
@@ -458,6 +457,7 @@ function keepOnGround(isle, touch) {
   kitSave(); buildKitLayer(); return { before: kit0, after: kitState(isle) };
 }
 function buildEditedIle(isle) {
+  { const over = isleLimits(isle); if (over.length) throw new Error(over.map(p => p.what).join('; ')); }
   const P = isle.parsed, E = isle.ile, replace = new Map(), touched = [], warn = [];
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   let EE = E;   // (longer, when sections were made here)

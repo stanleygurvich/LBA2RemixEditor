@@ -166,6 +166,7 @@ opt('fdKind').addEventListener('change', runFind);
 opt('fdQuery').addEventListener('input', () => { clearTimeout(findState.t); findState.t = setTimeout(runFind, 200); });
 opt('fdResults').addEventListener('click', e => {
   const row = e.target.closest('.fd-row'); if (!row) return; const r = findState.results[+row.dataset.k]; if (!r) return;
+  if (r.go) { r.go(); return; }
   if (r.dial) { openDialogue(r.dial.file, r.dial.num); return; }
   const shown = openScenePlace(r.sc);
   if (r.zone !== undefined) { if (shown && state.mode === 'room') { setTool('zones'); selectZone({ sc: r.sc, index: r.zone }); } else if (shown) { setIsleTool('zones'); selectZone({ sc: r.sc, index: r.zone }); } }

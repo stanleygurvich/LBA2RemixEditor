@@ -242,12 +242,13 @@ function nudgeSceneSel(dx, dy, dz, dbeta) {
 }
 function deleteSceneSel() {
   const sel = sceneEdit.sel; if (!sel) return;
+  if (sel.kind === 'actor' && sel.index === 1) { status("Actor 1 stays: it is the Meca-Penguin's place in every scene, and the game takes it over when Twinsen uses the penguin.", true); return; }
   if (sel.kind === 'actor') { if (sceneChange(sel.sc, `deleted actor ${sel.index}`, () => removeActorFrom(sel.sc, sel.index))) selectSceneThing(null); }
   else status(sel.kind === 'hero' ? "Twinsen's start can't be deleted." : 'Track points are numbered by the scripts, so they can be moved but not deleted.', true);
 }
 function duplicateSceneSel() {
   const sel = sceneEdit.sel; if (!sel || sel.kind !== 'actor') return;
-  let c = null; if (sceneChange(sel.sc, `duplicated actor ${sel.index}`, () => { c = duplicateActorIn(sel.sc, sel.index); c.x = Math.max(-32768, Math.min(32767, c.x + 512)); })) selectSceneThing({ sc: sel.sc, kind: 'actor', index: c.index });
+  let c = null; if (sceneChange(sel.sc, `duplicated actor ${sel.index}`, () => { if (sel.sc.actors.length >= GAME_MAX.actors) return `the scene has ${sel.sc.actors.length} actors besides Twinsen, the most the game holds`; c = duplicateActorIn(sel.sc, sel.index); c.x = Math.max(-32768, Math.min(32767, c.x + 512)); })) selectSceneThing({ sc: sel.sc, kind: 'actor', index: c.index });
 }
 for (const [id, field, label] of [['apX', 0, 'x'], ['apY', 1, 'y'], ['apZ', 2, 'z']]) opt(id).addEventListener('change', e => {
   const v = Math.round(+e.target.value); if (!Number.isFinite(v)) return;
@@ -283,7 +284,7 @@ function buildEditedScenes() {
     new DataView(data.buffer).setUint32(data.sumAt, fileSum, true);   // (compared with the file as the file has it)
     if (data.length === orig.length && data.every((v, i) => v === orig[i])) continue;
     new DataView(data.buffer).setUint32(data.sumAt, sceneSum(data, fileSum), true);
-    if (data.length > 32767) throw new Error(`scene ${n} would be ${data.length} bytes; its patch offsets are 16-bit, so 32767 is the most`);
+    { const why = sceneOverLimits(sc, data); if (why) throw new Error(`scene ${n}: ${why}`); }
     const back = parseScene(data, n);   // read it back as the viewer reads the game's file
     if (!back.exact || String(writeScene({ ...back, raw: data })) !== String(data) || back.actors.length !== sc.actors.length) throw new Error(`scene ${n} did not read back`);
     replace.set(n + 1, packEntry(data)); changed.push(n); max = Math.max(max, data.length);

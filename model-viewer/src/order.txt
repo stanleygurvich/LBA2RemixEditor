@@ -33,6 +33,7 @@ js/zones.js
 js/script-editing.js
 js/dialogue.js
 js/find.js
+js/limits.js
 js/timeline.js
 js/model-editing.js
 js/head-swap.js

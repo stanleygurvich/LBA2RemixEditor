@@ -4769,7 +4769,7 @@ function commitIsleEdit(touch, label) {
   if (isle.newSecs && isle.newSecs.length) { entry.addedSecs = isle.newSecs.filter(s => isle.parsed.sections.includes(s)); isle.newSecs = []; }   // sections this step made
   if (kitsMoved) entry.kits = kitsMoved;
   h.undo.push(entry); h.redo.length = 0; isle.unsaved = true; markDirty(true);
-  updateIsleUi(); status(`${label[0].toUpperCase()}${label.slice(1)}`);
+  updateIsleUi(); const over = overDecorsNote(touch.keys()); status(`${label[0].toUpperCase()}${label.slice(1)}${over}`, !!over);
 }
 function isleUndo(redo) { return undoOrder(redo); }   // (the toolbar's Undo: the newest step, whichever history holds it)
 function isleUndoStep(redo) {   // this island's own newest step
@@ -4940,7 +4940,6 @@ function addDecorAt(isle, point, keep) {
   buildIsleObjects(isle); commitIsleEdit(touch, `added object (model ${d.body}) in section ${sec.cx},${sec.cz}`);
   if (!keep) { isleEdit.adding = false; removeGhost(); }
   selectDecor(d);
-  if (sec.decors.length > 160) status(`Section ${sec.cx},${sec.cz} now has ${sec.decors.length} objects; the most in the shipped game is 160, so very old setups with little memory may struggle.`);
 }
 function removeGhost() { if (isleEdit.ghost) { islandRoot.remove(isleEdit.ghost); isleEdit.ghost = null; } }
 function showGhost(point) {
@@ -5117,6 +5116,7 @@ function keepOnGround(isle, touch) {
   kitSave(); buildKitLayer(); return { before: kit0, after: kitState(isle) };
 }
 function buildEditedIle(isle) {
+  { const over = isleLimits(isle); if (over.length) throw new Error(over.map(p => p.what).join('; ')); }
   const P = isle.parsed, E = isle.ile, replace = new Map(), touched = [], warn = [];
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   let EE = E;   // (longer, when sections were made here)
@@ -7808,12 +7808,13 @@ function nudgeSceneSel(dx, dy, dz, dbeta) {
 }
 function deleteSceneSel() {
   const sel = sceneEdit.sel; if (!sel) return;
+  if (sel.kind === 'actor' && sel.index === 1) { status("Actor 1 stays: it is the Meca-Penguin's place in every scene, and the game takes it over when Twinsen uses the penguin.", true); return; }
   if (sel.kind === 'actor') { if (sceneChange(sel.sc, `deleted actor ${sel.index}`, () => removeActorFrom(sel.sc, sel.index))) selectSceneThing(null); }
   else status(sel.kind === 'hero' ? "Twinsen's start can't be deleted." : 'Track points are numbered by the scripts, so they can be moved but not deleted.', true);
 }
 function duplicateSceneSel() {
   const sel = sceneEdit.sel; if (!sel || sel.kind !== 'actor') return;
-  let c = null; if (sceneChange(sel.sc, `duplicated actor ${sel.index}`, () => { c = duplicateActorIn(sel.sc, sel.index); c.x = Math.max(-32768, Math.min(32767, c.x + 512)); })) selectSceneThing({ sc: sel.sc, kind: 'actor', index: c.index });
+  let c = null; if (sceneChange(sel.sc, `duplicated actor ${sel.index}`, () => { if (sel.sc.actors.length >= GAME_MAX.actors) return `the scene has ${sel.sc.actors.length} actors besides Twinsen, the most the game holds`; c = duplicateActorIn(sel.sc, sel.index); c.x = Math.max(-32768, Math.min(32767, c.x + 512)); })) selectSceneThing({ sc: sel.sc, kind: 'actor', index: c.index });
 }
 for (const [id, field, label] of [['apX', 0, 'x'], ['apY', 1, 'y'], ['apZ', 2, 'z']]) opt(id).addEventListener('change', e => {
   const v = Math.round(+e.target.value); if (!Number.isFinite(v)) return;
@@ -7849,7 +7850,7 @@ function buildEditedScenes() {
     new DataView(data.buffer).setUint32(data.sumAt, fileSum, true);   // (compared with the file as the file has it)
     if (data.length === orig.length && data.every((v, i) => v === orig[i])) continue;
     new DataView(data.buffer).setUint32(data.sumAt, sceneSum(data, fileSum), true);
-    if (data.length > 32767) throw new Error(`scene ${n} would be ${data.length} bytes; its patch offsets are 16-bit, so 32767 is the most`);
+    { const why = sceneOverLimits(sc, data); if (why) throw new Error(`scene ${n}: ${why}`); }
     const back = parseScene(data, n);   // read it back as the viewer reads the game's file
     if (!back.exact || String(writeScene({ ...back, raw: data })) !== String(data) || back.actors.length !== sc.actors.length) throw new Error(`scene ${n} did not read back`);
     replace.set(n + 1, packEntry(data)); changed.push(n); max = Math.max(max, data.length);
@@ -8078,6 +8079,7 @@ function newZone() {
   if (state.mode === 'isle') { const t = controls.target; cx = Math.round(t.x - sc.cubeX * SECTION); cz = Math.round(t.z - sc.cubeY * SECTION); const g = groundHeight(state.isleShown.parsed, t.x, t.z); cy = Math.round(g ?? t.y); }
   const sn = v => Math.round(v / 512) * 512;
   if (sceneChange(sc, `added a ${ZONE_TYPES[type]} zone`, () => {
+    if (sc.zones.length >= GAME_MAX.zones) return `the scene has ${sc.zones.length} zones, the most the game holds`;
     const info = [0, 0, 0, 0, 0, 0, 0, 0];
     if (type === 0 || type === 1) info[7] = 1;   // on at start
     if (type === 6 || type === 9) info[0] = 1;
@@ -8086,7 +8088,7 @@ function newZone() {
 }
 function duplicateZone() {
   const sel = zoneEdit.sel; if (!sel) return;
-  if (sceneChange(sel.sc, `duplicated zone ${sel.index}`, () => { const z = selZone(), c = { ...z, box: z.box.slice(), info: z.info.slice(), index: sel.sc.zones.length }; c.box[0] += 512; c.box[3] += 512; sel.sc.zones.push(c); }))
+  if (sceneChange(sel.sc, `duplicated zone ${sel.index}`, () => { if (sel.sc.zones.length >= GAME_MAX.zones) return `the scene has ${sel.sc.zones.length} zones, the most the game holds`; const z = selZone(), c = { ...z, box: z.box.slice(), info: z.info.slice(), index: sel.sc.zones.length }; c.box[0] += 512; c.box[3] += 512; sel.sc.zones.push(c); }))
     selectZone({ sc: sel.sc, index: sel.sc.zones.length - 1 });
 }
 function deleteZone() {
@@ -8581,7 +8583,7 @@ window.addEventListener('beforeunload', e => { if (dialEdit.unsaved && !projectH
    Every scene's scripts, actors and zones, searched for a game or cube variable, a text, a model, a sprite,
    a way into a scene, an inventory item, music, a sound, an instruction, or words in the dialogue. */
 const FIND_KINDS = [['var', 'Game variable'], ['cubevar', 'Cube variable'], ['text', 'Text number'], ['words', 'Words in the dialogue'], ['scene', 'Ways into scene'],
-  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name']];
+  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name'], ['limits', "Past the game's limits"]];
 const TEXT_OPS = new Set([25, 44, 78, 88, 104, 68, 69, 91, 154]), SAMPLE_OPS = { life: new Set([122, 123, 124, 125, 126, 152]), track: new Set([14, 27, 28, 29, 32]) };
 const ITEM_OPS = new Set([46, 67, 111]);
 function insSummary(i) {
@@ -8596,6 +8598,7 @@ function insSummary(i) {
   return `${i.name}${p.length ? ' ' + p.join(' ') : ''}`;
 }
 function findInGame(kind, q) {
+  if (kind === 'limits') return gameLimitList();
   const out = [], n = Number(q), isNum = q !== '' && Number.isInteger(n), word = String(q).toLowerCase();
   if (kind === 'words') {
     if (!state.text || word.length < 2) return out;
@@ -8643,11 +8646,68 @@ function openScenePlace(sc) {
 }
 function runFind() {
   const kind = opt('fdKind').value, q = opt('fdQuery').value.trim(), box = opt('fdResults');
-  if (!q) { box.innerHTML = ''; return; }
+  opt('fdQuery').disabled = kind === 'limits';
+  if (!q && kind !== 'limits') { box.innerHTML = ''; return; }
   const res = findInGame(kind, q); findState.results = res;
   box.innerHTML = res.length ? `<div class="muted" style="margin-bottom:4px">${res.length.toLocaleString()} found${res.length > 400 ? ' · showing 400' : ''}</div>` + res.slice(0, 400).map((r, k) =>
     `<div class="fd-row" data-k="${k}"><div class="fd-where">${esc(r.where)}</div><div class="fd-what">${esc(r.what.length > 120 ? r.what.slice(0, 117) + '…' : r.what)}</div></div>`).join('')
-    : `<div class="muted">${kind === 'words' && !state.text ? 'Open TEXT.HQR to search the dialogue.' : kind !== 'op' && kind !== 'words' && !Number.isInteger(Number(q)) ? 'Type a number.' : 'Nothing found.'}</div>`;
+    : kind === 'limits' ? `<div class="muted">Nothing is past what the game holds.</div>` : `<div class="muted">${kind === 'words' && !state.text ? 'Open TEXT.HQR to search the dialogue.' : kind !== 'op' && kind !== 'words' && !Number.isInteger(Number(q)) ? 'Type a number.' : 'Nothing found.'}</div>`;
+}
+/* --- What the game can hold ---
+   The engine's tables have fixed sizes and it fills them without checking, so a file past one of them corrupts the
+   game's memory instead of failing cleanly. Export (File > Export changed game files) leaves such a file out and says
+   why; Find in the game > "Past the game's limits" lists every such place, and a click opens it. From the source:
+   - objects in one section: 200. Each section drawn adds every object in view to ListTriExt (DECORS.CPP), which holds
+     MAX_OBJ_DECORS = 200 (EXTFUNC.CPP). The shipped game's fullest section has 160.
+   - actors in a scene: 100 with Twinsen (ListObjet[MAX_OBJETS], GLOBAL.CPP; LoadScene reads the count unchecked).
+   - actor 1 of every scene is the Meca-Penguin's slot (NUM_PINGOUIN, OBJECT.CPP): the game takes it over when Twinsen
+     uses the penguin. All 222 shipped scenes keep it as model type 14 with empty scripts, so it is never deleted here.
+   - zones and track points: 255 each (MAX_ZONES, MAX_TRACKS; a script names a track point with one byte).
+   - a scene: 32767 bytes (its patch offsets are 16-bit).
+   Models (550 points and faces) and a section's texture list are held to theirs where they are edited. */
+const GAME_MAX = { decors: 200, actors: 99, zones: 255, tracks: 255, sceneBytes: 32767 };
+const PENGUIN_FILE3D = 14;
+// what in a scene is past what the game holds (stop: the game would break) or only odd (a note)
+function sceneLimits(sc) {
+  const out = [];
+  if (sc.actors.length > GAME_MAX.actors) out.push({ stop: true, tool: 'actors', what: `${sc.actors.length} actors besides Twinsen: the game holds ${GAME_MAX.actors}` });
+  if (sc.zones.length > GAME_MAX.zones) out.push({ stop: true, tool: 'zones', what: `${sc.zones.length} zones: the game holds ${GAME_MAX.zones}` });
+  if (sc.tracks.length > GAME_MAX.tracks) out.push({ stop: true, tool: 'actors', what: `${sc.tracks.length} track points: the game holds ${GAME_MAX.tracks}` });
+  const p = sc.actors[0];
+  if (!p || p.file3d !== PENGUIN_FILE3D || (p.flags & SPRITE_3D)) out.push({ tool: 'actors', actor: p ? 1 : null, what: "actor 1 is not the Meca-Penguin's slot (model type 14): the game turns actor 1 into the penguin when Twinsen uses it" });
+  else if (p.lifeScript.size > 1 || p.trackScript.size > 1) out.push({ tool: 'actors', actor: 1, what: "actor 1 (the Meca-Penguin's slot) has scripts: they run when Twinsen uses the penguin" });
+  let refs = []; try { refs = actorRefs(sc); } catch { }
+  const past = refs.filter(r => !r.value && r.v > sc.actors.length);
+  if (past.length) out.push({ actor: past[0].owner, kind: 'life', at: past[0].at, what: `${past.length} script place${past.length > 1 ? 's name actors' : ' names an actor'} past the last (${sc.actors.length}), such as ${past[0].owner ? `actor ${past[0].owner}` : 'Twinsen'}'s ${past[0].name} ${past[0].v}` });
+  return out;
+}
+function sceneOverLimits(sc, bytes) {   // why the game could not take this scene, or null
+  const stop = sceneLimits(sc).filter(p => p.stop).map(p => p.what);
+  if (bytes && bytes.length > GAME_MAX.sceneBytes) stop.push(`${bytes.length} bytes: its patch offsets are 16-bit, so ${GAME_MAX.sceneBytes} is the most`);
+  return stop.length ? stop.join('; ') : null;
+}
+function isleLimits(isle) {
+  const P = isle.parsed; if (!P) return [];
+  return P.sections.filter(s => s.decors.length > GAME_MAX.decors).map(s => ({ stop: true, sec: s, what: `${s.decors.length} objects in section ${s.cx},${s.cz}: the game draws at most ${GAME_MAX.decors} per section` }));
+}
+function overDecorsNote(secs) {   // (said when an edit takes a section past the game's limit)
+  const s = [...secs].find(x => x && x.decors && x.decors.length > GAME_MAX.decors);
+  return s ? ` Section ${s.cx},${s.cz} now has ${s.decors.length} objects: the game draws at most ${GAME_MAX.decors} per section, so this island is left out of the export until it has ${GAME_MAX.decors} or fewer.` : '';
+}
+// every place past the game's limits, for Find in the game (a click opens it)
+function gameLimitList() {
+  const out = [];
+  for (const isle of state.isles.values()) for (const p of isleLimits(isle)) out.push({ ...p, where: `${isle.name} · section ${p.sec.cx},${p.sec.cz}`, what: `${p.stop ? 'Breaks the game: ' : ''}${p.what}`,
+    go: () => { if (state.isleShown !== isle) selectIsland(isle.name); if (state.isleShown === isle) { setIsleTool('objects'); const g = groundHeight(isle.parsed, (p.sec.cx + 0.5) * SECTION, (p.sec.cz + 0.5) * SECTION); goTo((p.sec.cx + 0.5) * SECTION, g ?? 0, (p.sec.cz + 0.5) * SECTION); } } });
+  for (const sc of state.scenes || []) if (sc) {
+    const room = roomOfScene(sc.num), place = room >= 0 ? `room ${room}` : `${ISLE_NAMES[sc.island] || `island ${sc.island}`} ${sc.cubeX},${sc.cubeY}`;
+    for (const p of sceneLimits(sc)) out.push({ ...p, sc, where: `scene ${sc.num} (${place})${sceneEdit.changed.has(sc.num) ? ' · changed' : ''}`, what: `${p.stop ? 'Breaks the game: ' : ''}${p.what}`,
+      go: () => { const shown = openScenePlace(sc); if (!shown) { status(`Scene ${sc.num} is ${room >= 0 ? 'indoors: open LBA_BKG.HQR' : `on ${ISLE_NAMES[sc.island] || `island ${sc.island}`}: open its .ILE and .OBL`} to see it.`); return; }
+        if (p.at !== undefined) { showScripts(sc, p.actor); scriptView.tab = p.kind; renderScripts(); flashLine(p.at); return; }
+        if (state.mode === 'room') setTool(p.tool || 'actors'); else setIsleTool(p.tool || 'actors');
+        if (p.actor) focusActor(sc, p.actor); } });
+  }
+  return out.sort((a, b) => (b.stop ? 1 : 0) - (a.stop ? 1 : 0));
 }
 /* --- Story timeline: the game's story in steps (research_notes' game-timeline.json, read from the game's scripts: 59 steps,
    chapters 0-10, each with its scenes, island, where Twinsen arrives, the game's variables, inventory, magic, music and a
@@ -8817,6 +8877,7 @@ opt('fdKind').addEventListener('change', runFind);
 opt('fdQuery').addEventListener('input', () => { clearTimeout(findState.t); findState.t = setTimeout(runFind, 200); });
 opt('fdResults').addEventListener('click', e => {
   const row = e.target.closest('.fd-row'); if (!row) return; const r = findState.results[+row.dataset.k]; if (!r) return;
+  if (r.go) { r.go(); return; }
   if (r.dial) { openDialogue(r.dial.file, r.dial.num); return; }
   const shown = openScenePlace(r.sc);
   if (r.zone !== undefined) { if (shown && state.mode === 'room') { setTool('zones'); selectZone({ sc: r.sc, index: r.zone }); } else if (shown) { setIsleTool('zones'); selectZone({ sc: r.sc, index: r.zone }); } }

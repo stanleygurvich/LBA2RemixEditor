@@ -209,6 +209,7 @@ function newZone() {
   if (state.mode === 'isle') { const t = controls.target; cx = Math.round(t.x - sc.cubeX * SECTION); cz = Math.round(t.z - sc.cubeY * SECTION); const g = groundHeight(state.isleShown.parsed, t.x, t.z); cy = Math.round(g ?? t.y); }
   const sn = v => Math.round(v / 512) * 512;
   if (sceneChange(sc, `added a ${ZONE_TYPES[type]} zone`, () => {
+    if (sc.zones.length >= GAME_MAX.zones) return `the scene has ${sc.zones.length} zones, the most the game holds`;
     const info = [0, 0, 0, 0, 0, 0, 0, 0];
     if (type === 0 || type === 1) info[7] = 1;   // on at start
     if (type === 6 || type === 9) info[0] = 1;
@@ -217,7 +218,7 @@ function newZone() {
 }
 function duplicateZone() {
   const sel = zoneEdit.sel; if (!sel) return;
-  if (sceneChange(sel.sc, `duplicated zone ${sel.index}`, () => { const z = selZone(), c = { ...z, box: z.box.slice(), info: z.info.slice(), index: sel.sc.zones.length }; c.box[0] += 512; c.box[3] += 512; sel.sc.zones.push(c); }))
+  if (sceneChange(sel.sc, `duplicated zone ${sel.index}`, () => { if (sel.sc.zones.length >= GAME_MAX.zones) return `the scene has ${sel.sc.zones.length} zones, the most the game holds`; const z = selZone(), c = { ...z, box: z.box.slice(), info: z.info.slice(), index: sel.sc.zones.length }; c.box[0] += 512; c.box[3] += 512; sel.sc.zones.push(c); }))
     selectZone({ sc: sel.sc, index: sel.sc.zones.length - 1 });
 }
 function deleteZone() {

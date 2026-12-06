@@ -2,7 +2,7 @@
    Every scene's scripts, actors and zones, searched for a game or cube variable, a text, a model, a sprite,
    a way into a scene, an inventory item, music, a sound, an instruction, or words in the dialogue. */
 const FIND_KINDS = [['var', 'Game variable'], ['cubevar', 'Cube variable'], ['text', 'Text number'], ['words', 'Words in the dialogue'], ['scene', 'Ways into scene'],
-  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name']];
+  ['model', 'Actor model type'], ['sprite', 'Sprite'], ['item', 'Inventory item'], ['music', 'Music'], ['sample', 'Sound sample'], ['op', 'Instruction name'], ['limits', "Past the game's limits"]];
 const TEXT_OPS = new Set([25, 44, 78, 88, 104, 68, 69, 91, 154]), SAMPLE_OPS = { life: new Set([122, 123, 124, 125, 126, 152]), track: new Set([14, 27, 28, 29, 32]) };
 const ITEM_OPS = new Set([46, 67, 111]);
 function insSummary(i) {
@@ -17,6 +17,7 @@ function insSummary(i) {
   return `${i.name}${p.length ? ' ' + p.join(' ') : ''}`;
 }
 function findInGame(kind, q) {
+  if (kind === 'limits') return gameLimitList();
   const out = [], n = Number(q), isNum = q !== '' && Number.isInteger(n), word = String(q).toLowerCase();
   if (kind === 'words') {
     if (!state.text || word.length < 2) return out;
@@ -64,9 +65,10 @@ function openScenePlace(sc) {
 }
 function runFind() {
   const kind = opt('fdKind').value, q = opt('fdQuery').value.trim(), box = opt('fdResults');
-  if (!q) { box.innerHTML = ''; return; }
+  opt('fdQuery').disabled = kind === 'limits';
+  if (!q && kind !== 'limits') { box.innerHTML = ''; return; }
   const res = findInGame(kind, q); findState.results = res;
   box.innerHTML = res.length ? `<div class="muted" style="margin-bottom:4px">${res.length.toLocaleString()} found${res.length > 400 ? ' · showing 400' : ''}</div>` + res.slice(0, 400).map((r, k) =>
     `<div class="fd-row" data-k="${k}"><div class="fd-where">${esc(r.where)}</div><div class="fd-what">${esc(r.what.length > 120 ? r.what.slice(0, 117) + '…' : r.what)}</div></div>`).join('')
-    : `<div class="muted">${kind === 'words' && !state.text ? 'Open TEXT.HQR to search the dialogue.' : kind !== 'op' && kind !== 'words' && !Number.isInteger(Number(q)) ? 'Type a number.' : 'Nothing found.'}</div>`;
+    : kind === 'limits' ? `<div class="muted">Nothing is past what the game holds.</div>` : `<div class="muted">${kind === 'words' && !state.text ? 'Open TEXT.HQR to search the dialogue.' : kind !== 'op' && kind !== 'words' && !Number.isInteger(Number(q)) ? 'Type a number.' : 'Nothing found.'}</div>`;
 }
