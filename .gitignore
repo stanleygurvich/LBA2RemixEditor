@@ -12,3 +12,8 @@ model-viewer/parts/*.before-*.js
 *.ILE
 *.OBL
 *.lba2.json
+# pictures rendered from the game's art (studies, mockups, option sheets): local only, never committed
+model-viewer/parts/*.png
+!model-viewer/parts/sea-glint.png
+model-viewer/docs/*.png
+research_notes/_local_images/
