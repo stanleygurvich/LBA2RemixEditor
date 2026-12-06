@@ -31,3 +31,12 @@
   #genPanel .gn-btns { display: flex; gap: 6px; }
   #genPanel .gn-btns button { flex: 1 1 0; }
   #genPanel button.primary { border-color: var(--accent); color: var(--on-fg); background: var(--on-bg); }
+
+  /* in the dock: a panel like the others, in front of the tool's own while it is open */
+  #dock #genPanel { position: static; width: auto; max-height: none; overflow: visible; z-index: auto; box-shadow: none; border: 0; border-radius: 0; background: none; padding: 10px; }
+  #dock #genPanel[hidden] { display: none !important; }
+  .dock-pane[data-pane="edit"]:has(> #genPanel:not([hidden])) > div:not(#genPanel) { display: none !important; }
+  #dock #gnMap { width: 100%; height: auto; aspect-ratio: 1; }
+  /* the status line: a message fades after a while */
+  #status { transition: opacity .8s; }
+  #status.faded { opacity: .45; }

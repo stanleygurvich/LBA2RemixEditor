@@ -2,7 +2,8 @@
    UI: files, entry list, info panel
    ========================================================================== */
 const statusEl = document.getElementById('status');
-function status(msg, bad = false) { statusEl.textContent = msg; statusEl.className = bad ? 'bad' : ''; }
+let statusFade = 0;
+function status(msg, bad = false) { statusEl.textContent = msg; statusEl.className = bad ? 'bad' : ''; clearTimeout(statusFade); statusFade = setTimeout(() => statusEl.classList.add('faded'), bad ? 25000 : 8000); }
 
 async function openFiles(files, ordered) {
   // islands are drawn once the whole batch is in, so .ILE + .OBL + RESS.HQR dropped together draw once

@@ -8,7 +8,7 @@ try { Object.assign(uiCfg, JSON.parse(localStorage.getItem('lba2.ui') || '{}'));
 const saveUi = () => { try { localStorage.setItem('lba2.ui', JSON.stringify(uiCfg)); } catch { } };
 const uiShell = { queued: false, picked: '', panels: null };
 const setHid = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (only a change: a mutation observer sees every write)
-const DOCK_NAMES = { emitPanel: 'Emitter', bodyPanel: 'Model', actorPanel: 'Actors', zonePanel: 'Zones', modelPanel: 'Model', blockPanel: 'Blocks' };
+const DOCK_NAMES = { genPanel: 'Generate', emitPanel: 'Emitter', bodyPanel: 'Model', actorPanel: 'Actors', zonePanel: 'Zones', modelPanel: 'Model', blockPanel: 'Blocks' };
 function uiSync() {
   uiShell.queued = false;
   const app = opt('app'), dock = opt('dock'), lp = opt('lightPanel'); if (!dock) return;

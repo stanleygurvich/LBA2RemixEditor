@@ -436,6 +436,7 @@ function playMouseAim() {
 renderer.domElement.addEventListener('pointermove', e => { if (typeof play !== 'undefined' && play.on) play.mouse = { x: e.clientX, y: e.clientY }; });
 function playStart(fromScene) {   // fromScene: where the scene itself starts him (the scene of the section you look at)
   const isle = state.isleShown;
+  if (typeof gen === 'object' && gen.open) genClose();
   if (state.mode !== 'isle' || !isle || !isle.parsed) return;
   if (!state.file3d) { status('Open RESS.HQR, BODY.HQR and ANIM.HQR too (File ▾ → Open game folder): Twinsen comes from them.', true); return; }
   const bn = heroBodyNum(0), H = bn !== null ? heroMeshes(bn) : null;

@@ -35,7 +35,8 @@ function genBuild() {
     <div class="gn-row" title="The island's own models planted as trees and as bushes (numbers in its .OBL, comma between)"><span>Trees</span><input type="text" id="gnTrees" placeholder="models"><span>Bushes</span><input type="text" id="gnBushes" placeholder="models"><span>Palms</span><input type="text" id="gnPalms" placeholder="models"></div>
     <div id="gnStats" class="muted"></div>
     <div class="gn-btns"><button id="gnApply" class="primary" title="Lay it into the island (one undo step)">Generate</button><button id="gnAgain" title="Undo the last one and lay a new seed in its place">Again</button><button id="gnReset" title="Every knob back to its default">Defaults</button></div>`;
-  document.body.appendChild(el);
+  const pane = document.querySelector('.dock-pane[data-pane="edit"]');
+  if (pane) { pane.prepend(el); if (typeof uiShell === 'object') uiShell.panels = null; } else document.body.appendChild(el);   // (the dock finds its panels again)
   const K = el.querySelector('#gnKnobs');
   K.innerHTML = GEN_GROUPS.map(([g, ks], gi) => `<details class="gn-sec"${gi < 3 ? ' open' : ''}><summary>${g}</summary>${ks.map(([k, label, mn, mx, st, tip]) =>
     mx === 1 && st === 1 ? `<label class="gn-k" title="${tip}"><span>${label}</span><input type="checkbox" data-k="${k}"></label>`
@@ -64,6 +65,7 @@ async function genOpen(at) {
   try { await genLoad(); } catch (e) { status(e.message, true); return; }
   if (!opt('genPanel')) genBuild();
   gen.o = genSettings(); gen.at = { x: at.x, z: at.z }; gen.open = true; opt('genPanel').hidden = false; genSync(); genPreview();
+  if (typeof dockShow === 'function') dockShow(); if (typeof worldUi === 'object' && worldUi.panel && typeof setWorldOpen === 'function') setWorldOpen(false);
 }
 function genClose() { gen.open = false; const el = opt('genPanel'); if (el) el.hidden = true; if (gen.box) gen.box.visible = false; }
 function genPreviewSoon() { clearTimeout(gen.t); gen.t = setTimeout(genPreview, 120); }
