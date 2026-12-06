@@ -482,6 +482,7 @@ opt('optModelEdit').addEventListener('change', e => setModelEdit(e.target.checke
 document.querySelectorAll('#mpTools button').forEach(b => b.addEventListener('click', () => { const was = modelEdit.tool; modelEdit.tool = b.dataset.tool; modelEdit.hover = null; if (was === 'head' && modelEdit.tool !== 'head') { headEd.key = null; headDotsClear(); refreshModel(); } if (was === 'eyes' && modelEdit.tool !== 'eyes') { eyeEd.key = null; refreshModel(); } else if (modelEdit.tool === 'eyes' && was !== 'eyes') { eyeEd.key = null; } updateModelOverlay(); updateModelPanel(); }));
 opt('mpPalette').addEventListener('click', e => { const c = e.target.dataset.c; if (c === undefined) return; modelEdit.colour = +c; updateModelPanel(); });
 opt('mpReplace').addEventListener('click', replaceColour);
+for (const id of ['mpRamp', 'mpBone']) opt(id).addEventListener('change', updateModelPanel);
 opt('mpUndo').addEventListener('click', () => modelUndo(false));
 opt('mpRedo').addEventListener('click', () => modelUndo(true));
 opt('mpSave').addEventListener('click', saveModels);

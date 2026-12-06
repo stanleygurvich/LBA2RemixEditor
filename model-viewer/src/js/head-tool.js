@@ -265,19 +265,29 @@ renderer.domElement.addEventListener('pointerup', e => {
   const out = bytes.slice(), c = modelEdit.colour;
   if (e.altKey) {   // pick up a colour
     const v = hit.poly !== undefined ? b.polys[hit.poly].color : hit.sphere !== undefined ? b.spheres[hit.sphere].color : b.lines[hit.line].color;
-    modelEdit.colour = modelEdit.from = v & 255; updateModelPanel(); status(`Picked colour ${v & 255}`); return;
+    modelEdit.colour = modelEdit.from = v & 255;
+    const pv = hit.poly !== undefined ? b.polys[hit.poly].verts[0] : hit.sphere !== undefined ? b.spheres[hit.sphere].p : b.lines[hit.line].p1;   // (its part: the bone of its first point)
+    modelEdit.fromBone = b.pointGroup ? b.pointGroup[pv] : null; updateModelPanel(); status(`Picked colour ${v & 255}${modelEdit.fromBone !== null && modelEdit.fromBone !== undefined ? ` (on part ${modelEdit.fromBone})` : ''}`); return;
   }
   if (hit.poly !== undefined) { if ((b.polys[hit.poly].color & 255) === c) return; out[b.polys[hit.poly].off + 8] = c; commitModel(`painted face ${hit.poly} colour ${c}`, out); }
   else if (hit.sphere !== undefined) { out[b.header.off_spheres + hit.sphere * 8 + 2] = c; commitModel(`painted sphere ${hit.sphere} colour ${c}`, out); }
   else if (hit.line !== undefined) { out[b.header.off_lines + hit.line * 8 + 2] = c; commitModel(`painted line ${hit.line} colour ${c}`, out); }
 });
+// Recolour: every face, sphere and line of colour `from` to the colour picked; with Whole shade ramp, every shade of
+// from's 16-colour ramp to the same shade of the new one (characters shade within a ramp: a tunic is several shades); with
+// Only that part, only on the bone of what was Alt+clicked
 function replaceColour() {
   const b = state.body, f = modelEdit.from, c = modelEdit.colour; if (!b || f === null || f === c) return;
+  const ramp = opt('mpRamp') && opt('mpRamp').checked, bone = opt('mpBone') && opt('mpBone').checked && modelEdit.fromBone !== null && modelEdit.fromBone !== undefined ? modelEdit.fromBone : null;
+  const to = col => { if (!ramp) return col === f ? c : null; if ((col & 0xf0) !== (f & 0xf0)) return null; return (c & 0xf0) | (col & 15); };
+  const onBone = pts => bone === null || !b.pointGroup || pts.some(p => b.pointGroup[p] === bone);
   const out = hqrEntryData(editedItem().entry).slice(); let n = 0;
-  b.polys.forEach(p => { if ((p.color & 255) === f) { out[p.off + 8] = c; n++; } });
-  b.spheres.forEach((q, k) => { if ((q.color & 255) === f) { out[b.header.off_spheres + k * 8 + 2] = c; n++; } });
-  b.lines.forEach((q, k) => { if ((q.color & 255) === f) { out[b.header.off_lines + k * 8 + 2] = c; n++; } });
-  if (n) commitModel(`recoloured ${n} part${n > 1 ? 's' : ''} from ${f} to ${c}`, out); modelEdit.from = c; updateModelPanel();
+  b.polys.forEach(p => { const t = to(p.color & 255); if (t !== null && t !== (p.color & 255) && onBone(p.verts)) { out[p.off + 8] = t; n++; } });
+  b.spheres.forEach((q, k) => { const t = to(q.color & 255); if (t !== null && t !== (q.color & 255) && onBone([q.p])) { out[b.header.off_spheres + k * 8 + 2] = t; n++; } });
+  b.lines.forEach((q, k) => { const t = to(q.color & 255); if (t !== null && t !== (q.color & 255) && onBone([q.p1, q.p2])) { out[b.header.off_lines + k * 8 + 2] = t; n++; } });
+  const what = ramp ? `ramp ${f >> 4} → ramp ${c >> 4}` : `${f} → ${c}`;
+  if (n) commitModel(`recoloured ${n} part${n > 1 ? 's' : ''} (${what}${bone !== null ? `, part ${bone} only` : ''})`, out); else status('Nothing of that colour to recolour there.');
+  modelEdit.from = c; updateModelPanel();
 }
 function updateModelPanel() {
   const panel = opt('modelPanel'); panel.hidden = !(modelEdit.on && state.mode === 'body' && state.body);
@@ -298,7 +308,7 @@ function updateModelPanel() {
   grid.querySelectorAll('span').forEach(el => el.classList.toggle('on', +el.dataset.c === modelEdit.colour));
   opt('mpColour').textContent = `colour ${modelEdit.colour} (ramp ${modelEdit.colour >> 4}, shade ${modelEdit.colour & 15})`;
   opt('mpReplace').disabled = modelEdit.from === null || modelEdit.from === modelEdit.colour;
-  opt('mpReplace').textContent = modelEdit.from === null ? 'Alt+click a part to choose a colour to replace' : `Recolour everything ${modelEdit.from} → ${modelEdit.colour}`;
+  opt('mpReplace').textContent = modelEdit.from === null ? 'Alt+click a part to choose a colour to replace' : opt('mpRamp') && opt('mpRamp').checked ? `Recolour ramp ${modelEdit.from >> 4} → ramp ${modelEdit.colour >> 4} (every shade)` : `Recolour everything ${modelEdit.from} → ${modelEdit.colour}`;
   const b = state.body, sel = [...modelEdit.sel];
   opt('mpVertInfo').textContent = sel.length ? `${sel.length} point${sel.length > 1 ? 's' : ''} selected${sel.length === 1 ? ` · point ${sel[0]}, group ${b.pointGroup[sel[0]]} · ${[0, 1, 2].map(k => b.world[sel[0] * 3 + k]).join(', ')}` : ''}` : 'Click a point (Shift+click adds); drag the arrows to move them.';
   const q = b.spheres[modelEdit.sphere];
