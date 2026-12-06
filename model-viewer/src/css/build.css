@@ -94,3 +94,10 @@
   .anim-ed .ae-ax { display: grid; grid-template-columns: 34px minmax(0, 1fr) 56px; gap: 6px; align-items: center; margin: 2px 0; }
   .anim-ed .ae-ax span { color: var(--muted); font-size: 11px; }
   .anim-ed .ae-ax input[type=range] { accent-color: var(--accent); min-width: 0; }
+
+  /* the top bar, narrower than it needs (the panel open, a small window): compact, on one row */
+  #toolbar { container-type: inline-size; }
+  @container (max-width: 760px) {
+    #toolbar .tb-long { display: none; }
+    #toolbar .seg > button, #toolbar > .tog, #toolbar > details > summary { padding-left: 5px; padding-right: 5px; }
+  }

@@ -211,7 +211,7 @@ function setPhoto(on) {
 }
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName) || (document.activeElement && document.activeElement.isContentEditable)) return;
-  if ((e.key === 'p' || e.key === 'P') && !e.repeat) { setPhoto(!photo.on); e.preventDefault(); e.stopImmediatePropagation(); }
+  if ((e.key === 'p' || e.key === 'P') && !e.repeat && !(typeof play === 'object' && play && play.on)) { setPhoto(!photo.on); e.preventDefault(); e.stopImmediatePropagation(); }
   else if (e.key === 'Escape' && photo.on) { setPhoto(false); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 document.getElementById('photoBtn').addEventListener('click', () => setPhoto(true));

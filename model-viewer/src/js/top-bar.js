@@ -1,5 +1,11 @@
 /* --- The top bar: File, View and World menus close when you click elsewhere (and File after a pick); Save writes every
    file you changed; ☰ folds the side bar away for more room --- */
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const open = ['fileMenu', 'viewMenu', 'worldMenu'].map(opt).filter(m => m && m.open);
+  if (open.length) { for (const m of open) m.open = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (!opt('ctxMenu').hidden) { ctxClose(); e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 for (const id of ['fileMenu', 'worldMenu']) document.addEventListener('pointerdown', e => { const m = opt(id); if (m.open && !m.contains(e.target)) m.open = false; });
 opt('fileMenu').addEventListener('click', e => { if (e.target.closest('button, label.mi')) setTimeout(() => { opt('fileMenu').open = false; }, 0); });
 opt('demoBtn2').addEventListener('click', () => opt('demoBtn').click());

@@ -1053,6 +1053,13 @@
   .anim-ed .ae-ax { display: grid; grid-template-columns: 34px minmax(0, 1fr) 56px; gap: 6px; align-items: center; margin: 2px 0; }
   .anim-ed .ae-ax span { color: var(--muted); font-size: 11px; }
   .anim-ed .ae-ax input[type=range] { accent-color: var(--accent); min-width: 0; }
+
+  /* the top bar, narrower than it needs (the panel open, a small window): compact, on one row */
+  #toolbar { container-type: inline-size; }
+  @container (max-width: 760px) {
+    #toolbar .tb-long { display: none; }
+    #toolbar .seg > button, #toolbar > .tog, #toolbar > details > summary { padding-left: 5px; padding-right: 5px; }
+  }
   /* ==========================================================================================================
      STEP 17: Generate land, a card over the view: the map it will make, a seed, the knobs in folding groups
      ========================================================================================================== */
@@ -1173,7 +1180,7 @@
       
       
     <span class="tb-fill"></span>
-      <details class="tog menu" id="worldMenu"><summary title="The world's look: time of day, weather and lights, in one click">World: <b id="worldLbl">As the game</b> ▾</summary><div class="menu-pop wp-pop">
+      <details class="tog menu" id="worldMenu"><summary title="The world's look: time of day, weather and lights, in one click"><span class="tb-long">World: </span><b id="worldLbl">As the game</b> ▾</summary><div class="menu-pop wp-pop">
         <div class="wp-tog">
           <label class="tog" title="Per-pixel light and real-time shadows (rooms: from the room's own bricks), still drawn through the game's palette shading"><input type="checkbox" id="optEnh"> Enhanced lighting</label>
           <label class="tog only-isle" hidden title="Rain and wet ground (turns on Enhanced lighting)"><input type="checkbox" id="optRain"> Rain</label>
@@ -3319,7 +3326,7 @@ function setPhoto(on) {
 }
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName) || (document.activeElement && document.activeElement.isContentEditable)) return;
-  if ((e.key === 'p' || e.key === 'P') && !e.repeat) { setPhoto(!photo.on); e.preventDefault(); e.stopImmediatePropagation(); }
+  if ((e.key === 'p' || e.key === 'P') && !e.repeat && !(typeof play === 'object' && play && play.on)) { setPhoto(!photo.on); e.preventDefault(); e.stopImmediatePropagation(); }
   else if (e.key === 'Escape' && photo.on) { setPhoto(false); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 document.getElementById('photoBtn').addEventListener('click', () => setPhoto(true));
@@ -16706,6 +16713,12 @@ function animLive() { if (state.body) { player.playing = false; opt('animPlay').
 }
 /* --- The top bar: File, View and World menus close when you click elsewhere (and File after a pick); Save writes every
    file you changed; ☰ folds the side bar away for more room --- */
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const open = ['fileMenu', 'viewMenu', 'worldMenu'].map(opt).filter(m => m && m.open);
+  if (open.length) { for (const m of open) m.open = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (!opt('ctxMenu').hidden) { ctxClose(); e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 for (const id of ['fileMenu', 'worldMenu']) document.addEventListener('pointerdown', e => { const m = opt(id); if (m.open && !m.contains(e.target)) m.open = false; });
 opt('fileMenu').addEventListener('click', e => { if (e.target.closest('button, label.mi')) setTimeout(() => { opt('fileMenu').open = false; }, 0); });
 opt('demoBtn2').addEventListener('click', () => opt('demoBtn').click());
@@ -23698,6 +23711,10 @@ renderer.domElement.addEventListener('pointermove', e => { bld.mouse = { x: e.cl
 window.addEventListener('keydown', e => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !(e.target.type === 'checkbox' || e.target.type === 'range')) return;
   if (e.key === '?' && !e.ctrlKey && !e.metaKey) { keySheet(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !(typeof play === 'object' && play && play.on) && opt('ctxMenu').hidden) {   // anywhere: the panel, the whole place
+    if (e.key.toLowerCase() === 'n') { setDockOff(!uiCfg.dockOff); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.key === 'Home' && !bbIsle()) { opt('resetBtn').click(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+  }
   const isle = bbIsle(); if (!isle || (typeof play === 'object' && play && play.on) || !opt('ctxMenu').hidden) return;
   const k = e.key.toLowerCase(), ctl = e.ctrlKey || e.metaKey, sh = e.shiftKey, alt = e.altKey, done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   const holding = !!(isleEdit.adding || kitEdit.placing || (kitEdit.placingPart && kitEdit.placingPart !== 'copy'));
@@ -23711,7 +23728,6 @@ window.addEventListener('keydown', e => {
   if (alt && k === 'h') { let n = 0; for (const s of isle.parsed.sections) for (const d of s.decors) if (editorHidden.delete(d)) n++; applyHidden(); omRender(true); status(n ? `Showing ${n} hidden object${n === 1 ? '' : 's'} again.` : 'Nothing was hidden.'); done(); return; }
   if (alt) return;
   if (k === 'h' && isleEdit.sel && isleEdit.tool === 'objects') { const d = isleEdit.sel; editorHidden.add(d); applyHidden(); selectDecor(null); omRender(true); status(`Model ${d.body} hidden while you work (Alt+H shows everything again).`); done(); return; }
-  if (k === 'n') { setDockOff(!uiCfg.dockOff); done(); return; }
   // 1 to 9: a piece from the hotbar (in Look too: it takes up the Objects tool)
   if (k === 'b') { if (isleEdit.tool !== 'objects') setIsleTool('objects'); bbMenu(); done(); return; }
   if (k === 'home') { frameIsland(); done(); return; }
@@ -23752,13 +23768,32 @@ function bbTab() {
   return true;
 }
 // ? : every key, in one sheet
+// every key, by where it works: [where, section, keys (space between, _ for a space in one), what]
+const KEYS = [
+  ['any', 'Everywhere', 'Ctrl+Z Ctrl+Y', 'undo, redo (the newest step you can reach from here)'], ['any', 'Everywhere', 'Ctrl+S', 'write the project now'], ['any', 'Everywhere', 'Ctrl+Shift+S', 'export the changed game files'],
+  ['any', 'Everywhere', 'N', 'show or hide the panel'], ['any', 'Everywhere', 'P', 'photo mode (P or Esc back)'], ['any', 'Everywhere', '?', 'this sheet'], ['any', 'Everywhere', 'Esc', 'close a menu; else let go of what is picked'],
+  ['isle', 'The view', 'Right-drag', 'turn it (in Look: left-drag)'], ['isle', 'The view', 'Middle-drag', 'pan'], ['isle', 'The view', 'Wheel', 'zoom'], ['isle', 'The view', 'Home', 'the whole island'], ['isle', 'The view', 'Num_.', 'go to what is picked'],
+  ['isle', 'The view', 'W A S D', 'fly (when switched on in View; R/E up, F/Q down, Shift faster)'],
+  ['isle', 'Building', 'B', 'build menu'], ['isle', 'Building', '1 … 9', 'a piece from the hotbar'], ['isle', 'Building', 'Shift+A', 'add at the pointer'], ['isle', 'Building', 'Z X', 'turn what is in hand (Shift: finer)'],
+  ['isle', 'Building', 'Click', 'put it down'], ['isle', 'Building', 'Shift+Click', 'put down more'], ['isle', 'Building', 'Right-click Esc', 'put it away'],
+  ['isle', 'What is picked', 'Arrows', 'move it, as the view faces (Shift: further)'], ['isle', 'What is picked', 'PgUp PgDn', 'raise, lower'], ['isle', 'What is picked', 'Z X Q E', 'turn it'], ['isle', 'What is picked', 'T', 'gizmo: move or turn'],
+  ['isle', 'What is picked', '+ −', 'scale its model'], ['isle', 'What is picked', 'G', 'put it on the ground'], ['isle', 'What is picked', 'Shift+D Ctrl+D', 'duplicate'], ['isle', 'What is picked', 'Ctrl+C Ctrl+V', 'copy, paste at the pointer'],
+  ['isle', 'What is picked', 'H Alt+H', 'hide while you work; show everything again'], ['isle', 'What is picked', 'Tab', 'edit its model (and back)'], ['isle', 'What is picked', 'Del', 'delete'],
+  ['ground', 'Ground', '1 … 8', 'select, raise, lower, level, smooth, ramp, land, water'], ['ground', 'Ground', '[ ]', 'brush size'], ['ground', 'Ground', 'Shift Alt', 'add to / take from the selection; Alt: the other way'],
+  ['ground', 'Ground', 'Ctrl+C Ctrl+V', 'copy the selected ground, paste it (R turns it)'], ['ground', 'Ground', 'Del', 'remove the selected ground (and what stood on it)'], ['ground', 'Ground', 'Arrows', 'move the selection; Shift+← → turns it'],
+  ['room', 'Rooms', 'V B E I A Z', 'inspect, place, erase, pick, actors, zones'], ['room', 'Rooms', 'PgUp PgDn', 'the level up, down'], ['room', 'Rooms', '↑ ↓', 'the next room, the one before'],
+  ['body', 'Models', '↑ ↓', 'the next model, the one before'], ['body', 'Models', '← →', 'the next animation, the one before'], ['body', 'Models', 'Space', 'play or pause the animation'],
+  ['body', 'Models', 'Alt+Click', 'pick up a colour (Paint)'], ['body', 'Models', 'Arrows PgUp PgDn', 'move the picked points (Points; Shift: further)'],
+  ['play', 'Playing', '↑ ↓ ← →', 'walk, turn'], ['play', 'Playing', 'E', 'talk, or search'], ['play', 'Playing', 'Esc', 'stop playing'],
+];
 function keySheet(open) {
   const el = opt('keySheet'), on = open === undefined ? el.hidden : !!open; el.hidden = !on; if (!on) return;
   const K = (keys, what) => `<div class="ks-r"><span class="ks-k">${keys.split(' ').map(x => `<kbd>${esc(x).replace(/_/g, ' ')}</kbd>`).join('')}</span><span>${esc(what)}</span></div>`;
-  el.innerHTML = `<div class="ks-head"><b>Keys</b><button data-ks="x" title="Esc">✕</button></div><div class="ks-cols">
-    <div><div class="ks-h">The view</div>${K('Right-drag', 'turn it (in Look: left-drag)')}${K('Middle-drag', 'pan')}${K('Wheel', 'zoom')}${K('Home', 'the whole island')}${K('Num_.', 'go to what is picked')}${K('N', 'show or hide the panel')}${K('P', 'photo mode')}
-      <div class="ks-h">Building</div>${K('B', 'build menu')}${K('1 … 9', 'a piece from the hotbar')}${K('Shift+A', 'add at the pointer')}${K('Z X', 'turn what is in hand (Shift: finer)')}${K('Click', 'put it down')}${K('Shift+Click', 'put down more')}${K('Esc', 'put it away')}</div>
-    <div><div class="ks-h">What is picked</div>${K('Arrows', 'move it, as the view faces (Shift: further)')}${K('PgUp PgDn', 'raise, lower')}${K('Z X', 'turn it')}${K('T', 'gizmo: move or turn')}${K('+ −', 'scale its model')}${K('G', 'put it on the ground')}${K('Shift+D Ctrl+D', 'duplicate')}${K('Ctrl+C Ctrl+V', 'copy, paste at the pointer')}${K('H', 'hide while you work')}${K('Alt+H', 'show everything again')}${K('Tab', 'edit its model (and back)')}${K('Del', 'delete')}${K('Ctrl+Z Ctrl+Y', 'undo, redo')}</div></div>`;
+  const where = typeof play === 'object' && play && play.on ? ['play'] : state.mode === 'isle' ? ['isle'].concat(isleEdit.tool === 'sculpt' || isleEdit.tool === 'paint' ? ['ground'] : []) : state.mode === 'room' ? ['room'] : ['body'];
+  const secs = []; for (const [w, s, k, t] of KEYS) { if (w !== 'any' && !where.includes(w)) continue; let x = secs.find(q => q.s === s); if (!x) secs.push(x = { s, rows: [] }); x.rows.push(K(k, t)); }
+  const half = Math.ceil(secs.reduce((a, s) => a + s.rows.length + 1, 0) / 2); let n = 0; const cols = [[], []];
+  for (const s of secs) { cols[n < half ? 0 : 1].push(`<div class="ks-h">${esc(s.s)}</div>${s.rows.join('')}`); n += s.rows.length + 1; }
+  el.innerHTML = `<div class="ks-head"><b>Keys</b><span class="muted" style="margin-left:8px">here, and everywhere</span><button data-ks="x" title="Esc">✕</button></div><div class="ks-cols"><div>${cols[0].join('')}</div><div>${cols[1].join('')}</div></div>`;
 }
 opt('keySheet').addEventListener('click', e => { if (e.target.closest('[data-ks]') || e.target === opt('keySheet')) keySheet(false); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && !opt('keySheet').hidden) { keySheet(false); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
