@@ -216,7 +216,11 @@ function roomActorLayer(r, sc) {
     // its box in cells (a level 256 high, a cell 512 wide); along the view a step of t cells in x and z rises 1.6 levels
     const bx0 = (ox + Math.min(b[0], b[1])) / 512, bx1 = (ox + Math.max(b[0], b[1])) / 512, by0 = (o.y + Math.min(b[2], b[3])) / 256, by1 = (o.y + Math.max(b[2], b[3])) / 256, bz0 = (oz + Math.min(b[4], b[5])) / 512, bz1 = (oz + Math.max(b[4], b[5])) / 512;
     if (!(bx1 > bx0 && bz1 > bz0 && by1 > by0)) continue;
-    if (!A) A = { m: new Uint8Array(w * h), idx: new Uint8Array(w * h), cell: new Int32Array(w * h), bk: new Uint8Array(w * h * 4), blk: new Uint8Array(w * h), k: new Int16Array(w * h).fill(-1) };
+    if (!A) {
+      A = roomActorLayer.bufs;
+      if (!A || A.bw !== w || A.bh !== h) A = roomActorLayer.bufs = { bw: w, bh: h, m: new Uint8Array(w * h), idx: new Uint8Array(w * h), cell: new Int32Array(w * h), bk: new Uint8Array(w * h * 4), blk: new Uint8Array(w * h), k: new Int16Array(w * h).fill(-1), touched: [] };
+      else { for (const q of A.touched) { A.m[q] = 0; A.idx[q] = 0; A.cell[q] = 0; A.blk[q] = 0; A.k[q] = -1; A.bk.fill(0, q * 4, q * 4 + 4); } A.touched.length = 0; }
+    }
     const blkId = 255 - (n % 24); n++;
     sig = (sig * 31 + k * 7 + (ox | 0) + (o.y | 0) * 3 + (oz | 0) * 5 + o.sprite * 11) | 0;
     for (let j = 0; j < spr.h; j++) for (let i = 0; i < spr.w; i++) {
@@ -234,6 +238,7 @@ function roomActorLayer(r, sc) {
       const cx = Math.max(0, Math.min(63, Math.floor(X - 1e-3))), cz = Math.max(0, Math.min(63, Math.floor(Z - 1e-3))), cy = Math.max(0, Math.min(CUBE_Y - 1, Math.floor(Yc - 1e-3)));
       const S = Math.max(0, Math.min(4, (X - cx) + (Z - cz)));
       const nn = v3n([f[0] + VN[0] * 0.35, f[1] + VN[1] * 0.35, f[2] + VN[2] * 0.35]), e = octEnc(nn), q = iy * w + ix, o4 = q * 4;
+      if (!A.m[q]) A.touched.push(q);
       A.m[q] = 1; A.idx[q] = spr.px[t0]; A.cell[q] = (cz * 64 + cx) * CUBE_Y + cy; A.blk[q] = blkId; A.k[q] = k;
       A.bk[o4] = e[0]; A.bk[o4 + 1] = e[1]; A.bk[o4 + 2] = Math.round(S / 4 * 255); A.bk[o4 + 3] = Math.max(1, Dm[t0]);
     }
@@ -348,6 +353,45 @@ function wallTops(r, x0, y0, w, h, BK, D0, AL) {
   }
   return done;
 }
+const ROOM_LIGHT_SKIP = new Set(['uAct', 'uActH', 'uActN', 'uPass', 'uLightTex', 'uHiTex', 'uDepth', 'uShadowTex', 'uShTex', 'uFlk', 'uFlkS', 'uFlkE', 'uFlkTex', 'uDeltaOut', 'uSwing', 'uLampColN', 'uPalTex', 'uLutOf']);
+function roomLightKey(U) {
+  let s = JSON.stringify(roomFx) + '|' + (roomView.see || 0) + '|' + (lampCfg.flick ?? '');
+  const val = v => typeof v === 'number' || typeof v === 'boolean' ? String(v) : !v ? '-' : v.isVector2 ? v.x + ' ' + v.y : v.isVector3 ? v.x + ' ' + v.y + ' ' + v.z : v.isVector4 ? v.x + ' ' + v.y + ' ' + v.z + ' ' + v.w : v.isColor ? v.r + ' ' + v.g + ' ' + v.b : v.isTexture ? 't' + picId(v) + '.' + v.version : '?';
+  for (const k in U) {
+    if (ROOM_LIGHT_SKIP.has(k)) continue;
+    const v = U[k].value; s += ',' + k + ':';
+    if (Array.isArray(v) || ArrayBuffer.isView(v)) { for (let i = 0; i < v.length; i++) s += val(v[i]) + ';'; } else s += val(v);
+  }
+  return s;
+}
+// what the actors' light changes between two lists of them (each one's shadow, swept away from the sun down to the floor, and
+// the shade at its feet), as a box in the picture: 'same' when none moved, null when too much of the picture
+function castRegion(A, B, x0, y0, w, h, R) {
+  if (A.length !== B.length) return null;
+  const S = enhU.uSunW.value, L = Math.hypot(S.x, S.y, S.z) || 1, sx = S.x / L, sy = S.y / L, sz = S.z / L, soft = roomFx.soft || 0;
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity, any = false;
+  const corner = (X, Y, Z) => { const [a, b] = isoProject(X, Y, Z); if (a < bx0) bx0 = a; if (a > bx1) bx1 = a; if (b < by0) by0 = b; if (b > by1) by1 = b; };
+  const add = c => {
+    const [x, y, z, r, hh] = c, t = sy > 0.05 ? Math.min((y + hh) / sy, 24576) : 24576, g = r * 1.3 + t * 0.32 * soft;
+    for (let k = 0; k < 8; k++) corner(x + (k & 1 ? 1.8 : -1.8) * r, y - hh + (k & 2 ? hh * 2 : -1.3 * r), z + (k & 4 ? 1.8 : -1.8) * r);   // (the shade at its feet, and itself)
+    for (let k = 0; k < 8; k++) corner(x - sx * t + (k & 1 ? g : -g), y - sy * t + (k & 2 ? hh + g : -hh - g), z - sz * t + (k & 4 ? g : -g));   // (where its shadow ends)
+  };
+  for (let i = 0; i < A.length; i++) { const a = A[i], b = B[i]; if (a.some((v, k) => v !== b[k])) { add(a); add(b); any = true; } }
+  if (!any) return 'same';
+  const m = 12 + R, rx0 = Math.max(0, Math.floor(bx0 - x0 - m)), ry0 = Math.max(0, Math.floor(by0 - y0 - m)), rx1 = Math.min(w, Math.ceil(bx1 - x0 + m)), ry1 = Math.min(h, Math.ceil(by1 - y0 + m));
+  if (rx1 <= rx0 || ry1 <= ry0) return 'same';
+  return (rx1 - rx0) * (ry1 - ry0) > 0.5 * w * h ? null : [rx0, ry0, rx1, ry1];
+}
+function roomPalTex(pal, rc) {
+  const key = `${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`; if (roomLight.palKey === key && roomLight.palTex) return;
+  const rows = rc ? rc.luts.length : 1, D = new Uint8Array(256 * rows * 4);
+  for (let q = 0; q < rows; q++) { const Pq = q === 0 ? pal : rc.luts[q]; for (let c = 0; c < 256; c++) { const o = (q * 256 + c) * 4; D[o] = Pq[c * 3]; D[o + 1] = Pq[c * 3 + 1]; D[o + 2] = Pq[c * 3 + 2]; D[o + 3] = 255; } }
+  if (roomLight.palTex) roomLight.palTex.dispose();
+  const t = roomLight.palTex = new THREE.DataTexture(D, 256, rows, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
+  if (!roomLight.lutOf) { const L = roomLight.lutOf = new THREE.DataTexture(new Uint8Array(256), 256, 1, THREE.RedFormat); L.magFilter = L.minFilter = THREE.NearestFilter; L.unpackAlignment = 1; }
+  roomLight.lutOf.image.data.fill(0); if (rc) roomLight.lutOf.image.data.set(rc.of); roomLight.lutOf.needsUpdate = true;
+  roomLight.palKey = key;
+}
 // a brick drawn lower or thinner than its cube: a wall's cap, a piece of an arc or a moulding, a small part, a floor set low
 // in its cell (its cube is solid to walk on, but what is drawn of it doesn't fill it: it closes in no corner)
 function brickPartial(bkg, brick) { const I = brickInfo(bkg, brick); return !!I && (I.cap || I.piece || I.small || (I.flat && I.spr.hy > 3)); }
@@ -357,11 +401,18 @@ function relightRoom(r, grid, sc, clut, pal) {
   const vKey = `${roomLight.geoKey}|${roomFx.bake === false ? 0 : 1}|${picId(state.bkg)}`, newV = roomLight.vKey !== vKey;
   const lampOf = new Int16Array(256).fill(-1);   // which blocks are lamps here, lit from which of their bricks
   for (let b = 1; b < 256; b++) { const v = lampCfg.defs.get(`${grid.style}:${b - 1}`); if (Number.isInteger(v) && v >= 0 && v < 256) lampOf[b] = v; }
-  if (newV) V.fill(0);
-  for (let z = 0; z < CUBE_Z; z++) for (let x = 0; x < CUBE_X; x++) for (let y = 0; y <= isoView.maxY; y++) {
-    const ci = ((z * 64 + x) * CUBE_Y + y) * 2, b = C[ci]; if (!b) continue;   // drawn bricks only: invisible ones cast no shadow
-    const blk = lib.blocks[b - 1], e = blk && blk.bricks[C[ci + 1]]; if (!e || !e.brick || e.brick === forbidden) continue;
-    if (newV) { const th = !(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)); V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 63) | (th ? 128 : !th && e.shape === 1 && brickPartial(state.bkg, e.brick) ? 64 : 0); }
+  if (newV) {
+    V.fill(0); const drawn = [];
+    for (let z = 0; z < CUBE_Z; z++) for (let x = 0; x < CUBE_X; x++) for (let y = 0; y <= isoView.maxY; y++) {
+      const ci = ((z * 64 + x) * CUBE_Y + y) * 2, b = C[ci]; if (!b) continue;   // drawn bricks only: invisible ones cast no shadow
+      const blk = lib.blocks[b - 1], e = blk && blk.bricks[C[ci + 1]]; if (!e || !e.brick || e.brick === forbidden) continue;
+      const th = !(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)); V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 63) | (th ? 128 : !th && e.shape === 1 && brickPartial(state.bkg, e.brick) ? 64 : 0);
+      drawn.push(ci);
+    }
+    roomLight.drawnCi = Int32Array.from(drawn);
+  }
+  for (const ci of roomLight.drawnCi || []) {
+    const b = C[ci], cell = ci >> 1, y = cell % CUBE_Y, xz = (cell / CUBE_Y) | 0, x = xz % 64, z = (xz / 64) | 0;
     if (lampOf[b] === C[ci + 1] && lamps.length < 64) { const key = `${grid.n}:${x},${y},${z}`, def = lampDefaults.get(`${grid.style}:${b - 1}`) || null, rc = def ? { ...def, ...(roomLamps.get(key) || {}) } : roomLamps.get(key) || {}, au = lampAuto(grid, x, y, z, b - 1), kind = rc.kind || (au.candle ? 'candle' : 'ambient'); const sp = rc.off || lampSpots.get(`${grid.style}:${b - 1}`) || ((kind === 'candle' || au.flame) && au.spot) || [0, 0, 0]; lamps.push([(x + 0.5 + sp[0]) * 512, (y + 0.5 + sp[1]) * 256, (z + 0.5 + sp[2]) * 512, key, rc, [x, y, z], b - 1, null, au, def]); }
   }
   if (newV) { roomLight.vox.needsUpdate = true; roomField(V); roomLight.vKey = vKey; }
@@ -369,9 +420,11 @@ function relightRoom(r, grid, sc, clut, pal) {
   for (const f of roomFree.get(String(grid.n)) || []) if (lamps.length < 64) {   // lights added to this room
     const key = `${grid.n}:f${f.id}`; lamps.push([f.p[0], f.p[1], f.p[2], key, roomLamps.get(key) || {}, [Math.floor(f.p[0] / 512), Math.floor(f.p[1] / 256), Math.floor(f.p[2] / 512)], -1, f]);
   }
-  const T = roomLight.tone.image.data;   // each colour's brightness, for the overlay-like weighting
-  for (let c = 0; c < 256; c++) T[c] = Math.round(0.299 * pal[c * 3] + 0.587 * pal[c * 3 + 1] + 0.114 * pal[c * 3 + 2]);
-  roomLight.tone.needsUpdate = true;
+  if (roomLight.toneOf !== pal) {   // each colour's brightness, for the overlay-like weighting
+    const T = roomLight.tone.image.data;
+    for (let c = 0; c < 256; c++) T[c] = Math.round(0.299 * pal[c * 3] + 0.587 * pal[c * 3 + 1] + 0.114 * pal[c * 3 + 2]);
+    roomLight.tone.needsUpdate = true; roomLight.toneOf = pal;
+  }
   if (roomLight.clutOf !== clut) { roomLight.clut.image.data.set(clut); roomLight.clut.needsUpdate = true; roomLight.U.uNeutral.value = neutralLine(clut); roomLight.clutOf = clut; roomLight.lineGain = null; }
   if (!roomLight.lineGain) {   // how bright each step of the colour table really is, against the drawn step (for the actors' light)
     const nl = roomLight.U.uNeutral.value, lum = i => 0.299 * pal[i * 3] + 0.587 * pal[i * 3 + 1] + 0.114 * pal[i * 3 + 2], G = new Float32Array(16); let base = 0;
@@ -433,35 +486,73 @@ function relightRoom(r, grid, sc, clut, pal) {
     else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtD') roomLight.depthGeo = null; }
   }
   profMark('relight: textures');
+  const mkRT = k => {
+    if (!roomLight[k]) roomLight[k] = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+    else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtS') roomLight.shKey = null; }
+  };
   U.uSize.value.set(w, h); U.uDepth.value = null; U.uLightTex.value = null;   // a texture being drawn into can't be read in the same pass
   // pass 0: the picture's depth from the bricks' shapes (only when the room changed); pass 1: the light, with shadows from that picture
   if (roomLight.depthGeo !== geo) { U.uPass.value = 0; isoGL.setRenderTarget(roomLight.rtD); isoGL.render(roomLight.sc, roomLight.cam); roomLight.depthGeo = geo; }
   profMark('relight: depth pass');
-  U.uPass.value = 1; U.uDepth.value = roomLight.rtD.texture;
+  U.uDepth.value = roomLight.rtD.texture;
+  // pass 6: the sun's shadows, kept while what they come from is the same
+  const SN = enhU.uSunW.value, shKey = `${geo}|${SN.x},${SN.y},${SN.z}|${U.uSoft.value}|${U.uWallShadows.value}|${U.uUseBake.value}|${U.uCurve.value}`;
+  U.uShTex.value = 0; U.uShadowTex.value = null;
+  if (lightCfg.shadows) {
+    mkRT('rtS');
+    if (roomLight.shKey !== shKey) { U.uPass.value = 6; isoGL.setRenderTarget(roomLight.rtS); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); roomLight.shKey = shKey; }
+    U.uShadowTex.value = roomLight.rtS.texture; U.uShTex.value = 1;
+  }
+  profMark('relight: sun shadows');
+  roomLight.flkRaw = null; roomLight.out = null; roomLight.outW = w;
+  roomLight.lit = U.uDebug.value !== 0 || roomView.see ? null : { w, h, cap: U.uNeutral.value, k: 15 * (1 - enhU.uBaked.value), tint: roomFx.lampTint ?? 0.5,
+    cols: lamps.map(q => { const c = q[4].col || (roomLampKind(q) === 'candle' ? CANDLE_COL : [1, 0.84, 0.6]), m = Math.max(c[0], c[1], c[2], 0.01); return [c[0] / m, c[1] / m, c[2] / m]; }) };
+  const rc = roomRecolorFor(grid, pal); roomPalTex(pal, rc);
+  // an actor dragged: only where its shadow and the shade at its feet were and are, when nothing else changed since
+  const drag = !!(sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved), lkey = drag ? roomLightKey(U) + '|' + roomLight.palKey : null;
+  let part = null;
+  if (drag && roomLight.lkey === lkey && roomLight.pixW === w && roomLight.pix && roomLight.pix.length === N * 4 && roomLight.castLast) part = castRegion(roomLight.castLast, cast, x0, y0, w, h, U.uBlurR.value);
+  roomLight.lkey = lkey; roomLight.castLast = cast.map(a => a.slice()); roomLight.dirty = null;
+  if (part === 'same') { roomLight.dirty = [0, 0, 0, 0]; roomLight.active = true; return; }   // (nothing that casts moved: the picture as it was)
+  const go = (rt, grow) => {   // a pass into rt: all of it, or only the part (grown by what the pass after it reads around each pixel)
+    if (part) { const gx0 = Math.max(0, part[0] - grow), gy0 = Math.max(0, part[1] - grow), gx1 = Math.min(w, part[2] + grow), gy1 = Math.min(h, part[3] + grow); rt.scissor.set(gx0, gy0, gx1 - gx0, gy1 - gy0); rt.scissorTest = true; }
+    isoGL.setRenderTarget(rt); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); rt.scissorTest = false;
+  };
+  U.uPass.value = 1;
   if (U.uBlurR.value >= 1 && U.uDebug.value < 2) {   // pass 1: the change of light; pass 2: smoothed over each surface, then the colours
-    isoGL.setRenderTarget(roomLight.rtL); isoGL.render(roomLight.sc, roomLight.cam);
+    go(roomLight.rtL, U.uBlurR.value + 1);
     U.uPass.value = 2; U.uLightTex.value = roomLight.rtL.texture;
   }
-  isoGL.setRenderTarget(roomLight.rt); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1; U.uLightTex.value = null;
-  const out = new Uint8Array(N * 4); isoGL.readRenderTargetPixels(roomLight.rt, 0, 0, w, h, out);
-  profMark('relight: light passes + read');
-  // each pixel: its colour (into the picture), its light level, the lamps' share and the lamp giving most of it
-  roomLight.flkRaw = null; roomLight.out = out; roomLight.outW = w;
-  roomLight.lit = U.uDebug.value !== 0 || roomView.see ? null : { out, w, h, cap: U.uNeutral.value, k: 15 * (1 - enhU.uBaked.value), tint: roomFx.lampTint ?? 0.5,
-    cols: lamps.map(q => { const c = q[4].col || (roomLampKind(q) === 'candle' ? CANDLE_COL : [1, 0.84, 0.6]), m = Math.max(c[0], c[1], c[2], 0.01); return [c[0] / m, c[1] / m, c[2] / m]; }) };
-  profMark('relight: unpack');
+  go(roomLight.rt, 0); U.uPass.value = 1; U.uLightTex.value = null;
+  profMark('relight: light passes');
   // the highlights: the main light's and every lamp's in one pass, put into the picture's colours (not drawn over it each frame)
-  roomLight.hiRGB = null; roomLight.hiRaw = null; roomLight.hi = null;
-  if (roomFx.hiK > 0 && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
-    if (!roomLight.rtH) roomLight.rtH = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-    else if (roomLight.rtH.width !== w || roomLight.rtH.height !== h) roomLight.rtH.setSize(w, h);
-    const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
-    isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;
-    const buf = new Uint8Array(N * 4); isoGL.readRenderTargetPixels(roomLight.rtH, 0, 0, w, h, buf);
-    const u = new Uint32Array(buf.buffer); let any = false; for (let i = 0; i < N; i++) if (u[i] & 0xffffff) { any = true; break; }   // (any light at all: red, green or blue)
-    roomLight.hiRGB = any ? buf : null;   // (as read: red, green, blue and an unused fourth byte a pixel)
+  if (!part) {
+    roomLight.hiRGB = null; roomLight.hiRaw = null; roomLight.hi = null; roomLight.hiOn = false;
+    if (roomFx.hiK > 0 && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
+      mkRT('rtH');
+      const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
+      isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;
+      roomLight.hiOn = true;   // (read by pass 5; the flicker reads its pixels' share where it needs them)
+    }
   }
-  profMark('relight: highlight passes');
+  profMark('relight: highlight pass');
+  // pass 5: the colours, read back once into the picture (or the part of it)
+  U.uPalTex.value = roomLight.palTex; U.uLutOf.value = roomLight.lutOf; U.uSee.value = roomView.see || 0; U.uCapL.value = U.uNeutral.value; U.uKL.value = 15 * (1 - enhU.uBaked.value); U.uTintK.value = roomFx.lampTint ?? 0.5;
+  U.uSwing.value.fill(0); U.uHasHi.value = roomLight.hiOn ? 1 : 0; U.uHiTex.value = roomLight.hiOn ? roomLight.rtH.texture : null;
+  if (roomLight.lit) lamps.forEach((q, i) => { if (!part) U.uSwing.value[i] = 0.125 * Math.min(4, lampFlick(q) * 8); const c = roomLight.lit.cols[i]; U.uLampColN.value[i].set(c[0], c[1], c[2]); });
+  mkRT('rtC');
+  U.uPass.value = 5; U.uLightTex.value = roomLight.rt.texture;
+  go(roomLight.rtC, 0);
+  U.uPass.value = 1; U.uLightTex.value = null; U.uHiTex.value = null;
+  if (part) {
+    const pw = part[2] - part[0], ph = part[3] - part[1], buf = new Uint8Array(pw * ph * 4); isoGL.readRenderTargetPixels(roomLight.rtC, part[0], part[1], pw, ph, buf);
+    for (let j = 0; j < ph; j++) roomLight.pix.set(buf.subarray(j * pw * 4, (j + 1) * pw * 4), ((part[1] + j) * w + part[0]) * 4);
+    roomLight.dirty = part;
+  } else {
+    if (!roomLight.pix || roomLight.pix.length !== N * 4) roomLight.pix = new Uint8Array(N * 4);
+    isoGL.readRenderTargetPixels(roomLight.rtC, 0, 0, w, h, roomLight.pix); roomLight.pixW = w;
+  }
+  profMark('relight: colours + read');
   roomLight.active = true;
 }
 function pickLamp(e) {

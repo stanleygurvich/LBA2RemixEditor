@@ -47,6 +47,8 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     return normalize(n);
   }
   int bakeFlags(ivec2 q) { return uUseBake == 1 ? int(texelFetch(uBake, q, 0).a * 255.0 + 0.5) : 0; }
+  uniform sampler2D uShadowTex; uniform int uShTex;   // the sun's shadows as kept (pass 6)
+  uniform sampler2D uHiTex, uPalTex, uLutOf; uniform int uHasHi, uSee; uniform float uCapL, uKL, uTintK, uSwing[64]; uniform vec3 uLampColN[64];   // pass 5: the colours
   uniform sampler2D uLightTex; uniform int uRelight; uniform float uBlurR; uniform int uDebug;   // uDebug: 1 light, 2 shadows, 3 corners, 4 faces   // pass 2: the light's change, smoothed; faces shaded by the sun or not   // the block this pixel is part of: its own parts don't shade it
   out vec4 fragColor;
   int rawAt(ivec3 c) {
@@ -248,6 +250,21 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec4 tin = texelFetch(uIn, px, 0);
     int c = int(tin.r * 255.0 + 0.5);
+    if (uPass == 5) {   // the picture's colours from the light pass (uLightTex: the shaded colour, light level, lamps' share, lamp)
+      if (tin.g + tin.b + tin.a <= 0.0) { fragColor = vec4(0.0); return; }   // (no brick, no sprite object: clear)
+      vec4 lo = texelFetch(uLightTex, px, 0);
+      if (uSee > 0) { fragColor = uSee == 4 ? vec4(lo.rgb, 1.0) : vec4(lo.rrr, 1.0); return; }   // seeing the light: grey (the faces: their facing)
+      int li = int(lo.a * 255.0 + 0.5) - 1;
+      float t0 = texelFetch(uTone, ivec2(c, 0), 0).r, dL = uKL * (0.35 + 2.6 * t0 * (1.0 - t0)) * float(int(lo.b * 255.0 + 0.5)) * (4.0 / 255.0);
+      if (li >= 0 && dL * uSwing[li] > 0.12) { fragColor = vec4(lo.g, lo.b, lo.a, 254.0 / 255.0); return; }   // a flickering lamp's: its light, lit on the CPU
+      float bk = texelFetch(uBlk, px, 0).r * 255.0; int lut = bk > 231.5 ? 0 : int(texelFetch(uLutOf, ivec2(int(bk + 0.5), 0), 0).r * 255.0 + 0.5);
+      vec3 col = texelFetch(uPalTex, ivec2(int(lo.r * 255.0 + 0.5), lut), 0).rgb * 255.0;
+      float Lf = float(int(lo.g * 255.0 + 0.5)) * (24.0 / 255.0), over = Lf > uCapL ? (Lf - uCapL) / 12.0 : 0.0;
+      if (li >= 0) { vec3 lc = uLampColN[li]; float t = min(dL / 12.0, 1.0) * uTintK; col *= (vec3(1.0 - t) + t * lc) * (vec3(1.0) + over * lc); }
+      else if (over > 0.0) col *= 1.0 + over;
+      if (uHasHi == 1) col += floor(texelFetch(uHiTex, px, 0).rgb * 255.0 + 0.5);
+      fragColor = vec4(min(col, vec3(255.0)) / 255.0, 1.0); return;
+    }
     if (uPass == 3) {   // the flicker's steps: the light with the lamps' share scaled by uFlkS, a step's colour in each channel
       vec4 dc = texelFetch(uDepth, px, 0); float d0 = (dc.r + dc.g / 255.0) * 128.0;
       float sum = 0.0, lsum = 0.0, wsum = 0.0; int R = int(uBlurR);
@@ -337,6 +354,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
       fragColor = vec4(hiB, fract(dp * 255.0), texelFetch(uBlk, px, 0).r, thing || isAct ? 1.0 : 0.0); return;   // depth in two bytes, its block, whether a thing
     }
     vec3 P = vec3((float(x) + u) * 512.0, (float(y) + v) * 256.0, (float(z) + w) * 512.0);
+    if (uPass == 6) { float s6 = 1.0; if (uShadows == 1 && dot(n, uSun) > -0.1) s6 = softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)); fragColor = vec4(s6, 0.0, 0.0, 1.0); return; }   // the sun's shadows, kept
     float tone0 = texelFetch(uTone, ivec2(c, 0), 0).r;
     vec3 nL = (uRelief > 0.0 || uEdge > 0.0) && !outline ? artNormal(px, n, thing && !baked, tone0) : n;   // the art's shape, for the light
     if (uPass == 4 && outline) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }   // an outline takes no highlight
@@ -347,7 +365,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
       if (uMain > 0.02) {
         float d = max(dot(nL, uSun), 0.0), d0 = max(dot(nB, uSun), 0.0);
         float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine));
-        if (hl * uMain > lim && uShadows == 1) hl *= spriteShadow(P / W + n * vec3(0.03, 0.06, 0.03), normalize(uSun / W));
+        if (hl * uMain > lim && uShadows == 1) hl *= uShTex == 1 ? texelFetch(uShadowTex, px, 0).r : spriteShadow(P / W + n * vec3(0.03, 0.06, 0.03), normalize(uSun / W));
         hc = hl * uMain > lim ? uHiCol * hl * uMain : vec3(0.0);
       }
       for (int i = 0; i < 64; i++) {
@@ -364,7 +382,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     }
     float nl = max(dot(nL, uSun), 0.0), sh = 1.0;
     float nG = dot(n, uSun);   // (its own facing: the art's bumps don't decide where shadows fall)
-    if (uShadows == 1 && nG > -0.1 && uFlk == 0) sh = mix(1.0, softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)) * actorShade(P), smoothstep(-0.1, 0.12, nG));
+    if (uShadows == 1 && nG > -0.1 && uFlk == 0) sh = mix(1.0, (uShTex == 1 ? texelFetch(uShadowTex, px, 0).r : softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03))) * actorShade(P), smoothstep(-0.1, 0.12, nG));
     float ao = uAO > 0.0 ? mix(1.0, occlusion(P, n), uAO) : 1.0;
     float upr = 1.0 - smoothstep(0.35, 0.75, abs(n.y));   // how upright it is
     if (uWallGrad > 0.0 && !thing && upr > 0.0) {
@@ -418,7 +436,8 @@ const roomLight = (() => {
     uShadows: { value: 1 }, uAO: { value: 0.6 }, uNeutral: { value: 12 }, uActN: { value: 0 },
     uAct: { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, uActH: { value: new Array(48).fill(1) },
     uLampN: { value: 0 }, uLamp: { value: Array.from({ length: 64 }, () => new THREE.Vector4()) }, uLampK: { value: new Array(64).fill(1) }, uLampCol: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 0.84, 0.6)) }, uLampPow: { value: 1 }, uMain: { value: 1 },
-    uPass: { value: 1 }, uDepth: { value: null }, uBlk: { value: null }, uSoft: { value: 0.5 }, uWallGrad: { value: 0.5 }, uWallShadows: { value: 0 }, uLightTex: { value: null }, uRelief: { value: 0.6 }, uEdge: { value: 0.8 }, uHiK: { value: 0.6 }, uShine: { value: 3 }, uHiLamp: { value: -1 }, uHiCol: { value: new THREE.Vector3(1, 0.94, 0.82) }, uFlk: { value: 0 }, uDeltaOut: { value: 0 }, uFlkE: { value: 0 }, uFlkS: { value: new THREE.Vector4(1, 1, 1, 1) }, uFlkTex: { value: null }, uRelight: { value: 0 }, uBlurR: { value: 3 }, uDebug: { value: 0 }, uTone: { value: tone }, uSize: { value: new THREE.Vector2() }, uContactK: { value: 0.6 }, uBake: { value: null }, uUseBake: { value: 1 }, uField: { value: null }, uCurve: { value: 1 }, uLampBlk: { value: new Float32Array(64).fill(-1) } };
+    uPass: { value: 1 }, uDepth: { value: null }, uBlk: { value: null }, uSoft: { value: 0.5 }, uWallGrad: { value: 0.5 }, uWallShadows: { value: 0 }, uLightTex: { value: null }, uRelief: { value: 0.6 }, uEdge: { value: 0.8 }, uHiK: { value: 0.6 }, uShine: { value: 3 }, uHiLamp: { value: -1 }, uHiCol: { value: new THREE.Vector3(1, 0.94, 0.82) }, uFlk: { value: 0 }, uDeltaOut: { value: 0 }, uFlkE: { value: 0 }, uFlkS: { value: new THREE.Vector4(1, 1, 1, 1) }, uFlkTex: { value: null }, uRelight: { value: 0 }, uBlurR: { value: 3 }, uDebug: { value: 0 }, uTone: { value: tone }, uSize: { value: new THREE.Vector2() }, uContactK: { value: 0.6 }, uBake: { value: null }, uUseBake: { value: 1 }, uField: { value: null }, uCurve: { value: 1 }, uLampBlk: { value: new Float32Array(64).fill(-1) },
+    uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) } };
   const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: ROOM_LIGHT_FRAG });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;

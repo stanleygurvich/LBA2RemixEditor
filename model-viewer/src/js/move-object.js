@@ -117,24 +117,29 @@ function roomFlickPaint(t) {
   if (A) {   // the actors: their lamps' share of their light, scaled as the lamp flickers
     const D = A.img.data;
     for (let n = 0, N = A.q.length; n < N; n++) { const k = 1 + A.frac[n] * 0.125 * (lv[A.lamp[n]] || 0), q = A.q[n], r = A.rgb[n * 3] * k, g = A.rgb[n * 3 + 1] * k, b = A.rgb[n * 3 + 2] * k; D[q] = r > 255 ? 255 : r; D[q + 1] = g > 255 ? 255 : g; D[q + 2] = b > 255 ? 255 : b; }
-    A.ctx.putImageData(A.img, 0, 0, A.box[0], A.box[1], A.box[2] - A.box[0], A.box[3] - A.box[1]);
+    putParts(A.ctx, A.img, [A.box]);
   }
   const F = roomLight.flk; if (!F || !roomLight.lit) return;
-  const D = F.img.data, cols = roomLight.lit.cols, W = F.w, dith = !!enhU.uDither.value, pat = enhU.uDitherPat.value, dpx = enhU.uDitherPx.value || 1, cap = F.cap, CL = F.clut, tintK = roomLight.lit.tint, HI = F.hi;
-  const POS = F.pos, LA = F.lamp, C0 = F.c0, LB = F.Lb, DL = F.dL, TR = F.tr, PID = F.pid, T0 = performance.now();
-  const step = F.step || 1; F.phase = ((F.phase || 0) + 1) % step;   // a big room: a share of its pixels each frame, in turn
-  for (let n = F.phase, N = POS.length; n < N; n += step) {
-    const i = POS[n], li = LA[n], s = 1 + 0.125 * (lv[li] || 0), Ls = LB[n] + DL[n] * (s - 1), Lc = Ls < 0 ? 0 : Ls > cap ? cap : Ls;
+  const T0 = performance.now(), step = F.step || 1; F.phase = ((F.phase || 0) + 1) % step;   // a big room: a share of its pixels each frame, in turn
+  roomFlickPixels(F, lv, step, F.phase);
+  const took = performance.now() - T0; if (took > 6 && step < 4) F.step = step + 1; else if (took < 2 && step > 1) F.step = step - 1;
+  putParts(F.ctx, F.img, [F.box]);
+}
+// the flickering pixels lit with each lamp's step (lv; none: all at rest), every step-th from phase
+function roomFlickPixels(F, lv, step, phase) {
+  if (!roomLight.lit) return;
+  const D = F.img.data, cols = roomLight.lit.cols, dith = !!enhU.uDither.value, pat = enhU.uDitherPat.value, cap = F.cap, CL = F.clut, tintK = roomLight.lit.tint, HV = F.hv;
+  const POS = F.pos, LA = F.lamp, C0 = F.c0, LB = F.Lb, DL = F.dL, TR = F.tr, PID = F.pid;
+  for (let n = phase, N = POS.length; n < N; n += step) {
+    const i = POS[n], li = LA[n], s = 1 + 0.125 * (lv ? lv[li] || 0 : 0), Ls = LB[n] + DL[n] * (s - 1), Lc = Ls < 0 ? 0 : Ls > cap ? cap : Ls;
     let thr = 0.5;
     if (dith) thr = pat === 1 ? ((Lc - Math.floor(Lc)) * F.dx[n] + F.dro[n]) % 1 : F.db[n];
     let line = Math.floor(Lc + thr); if (line > 15) line = 15;
-    const c3 = CL[line * 256 + C0[n]] * 3, P = F.luts && PID[n] ? F.luts[PID[n]] : F.pal, col = cols[li], tt = TR[n] * s, t = (tt < 1 ? tt : 1) * tintK, over = Ls > cap ? (Ls - cap) / 12 : 0, o = i * 4;
+    const c3 = CL[line * 256 + C0[n]] * 3, P = F.luts && PID[n] ? F.luts[PID[n]] : F.pal, col = cols[li] || [1, 1, 1], tt = TR[n] * s, t = (tt < 1 ? tt : 1) * tintK, over = Ls > cap ? (Ls - cap) / 12 : 0, o = i * 4;
     let R = P[c3] * (1 - t + t * col[0]) * (1 + over * col[0]), G = P[c3 + 1] * (1 - t + t * col[1]) * (1 + over * col[1]), B = P[c3 + 2] * (1 - t + t * col[2]) * (1 + over * col[2]);
-    if (HI) { R += HI[i * 4]; G += HI[i * 4 + 1]; B += HI[i * 4 + 2]; }
+    if (HV) { R += HV[n * 3]; G += HV[n * 3 + 1]; B += HV[n * 3 + 2]; }
     D[o] = R > 255 ? 255 : R; D[o + 1] = G > 255 ? 255 : G; D[o + 2] = B > 255 ? 255 : B;
   }
-  const took = performance.now() - T0; if (took > 6 && step < 4) F.step = step + 1; else if (took < 2 && step > 1) F.step = step - 1;
-  F.ctx.putImageData(F.img, 0, 0, F.box[0], F.box[1], F.box[2] - F.box[0], F.box[3] - F.box[1]);
 }
 // flicker turned on where it was off everywhere: the room's steps are worked out
 function roomFlickNeed() { if (state.mode === 'room' && !roomLight.flk) relightRoomSoon(); }

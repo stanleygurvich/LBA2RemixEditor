@@ -216,42 +216,68 @@ function drawRoom(refit) {
   const { cv, ctx, img } = keep;
   const lit = roomLight.active && roomLight.lit && roomLight.lit.w === w ? roomLight.lit : null;   // lamps: their colour, and their light past the drawn colour
   const rc = roomRecolorFor(grid, pal);   // recoloured blocks: their colours
-  const Dd = img.data, HI = lit && roomLight.hiRGB, IN = lit ? roomLight.inTex.image.data : null, TN = roomLight.tone.image.data, OUT = roomLight.active && roomLight.outW === w ? roomLight.out : null;
+  const Dd = img.data, IN = lit ? roomLight.inTex.image.data : null, TN = roomLight.tone.image.data;
+  const PIX = roomLight.active && roomLight.pixW === w && roomLight.pix && roomLight.pix.length === w * h * 4 ? roomLight.pix : null;   // (lit: the GPU's colours, relightRoom's pass 5)
   // the room's own colours, without a light of its own (as the game draws it), are what they were while nothing they come
   // from changed: then only where actors were drawn last time are they coloured again (an actor dragged across a big room:
   // a few small patches, not millions of pixels)
-  const baseKey = OUT ? null : `${geoKey}|${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`, rects = baseKey && keep.key === baseKey ? prev : null;
-  const RP = rc ? (rects && keep.rp && keep.rp.length === w * h ? keep.rp : new Uint8Array(w * h)) : null;
+  const baseKey = PIX ? null : `${geoKey}|${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`, rects = baseKey && keep.key === baseKey ? prev : null;
+  const RP = rc && !PIX ? (rects && keep.rp && keep.rp.length === w * h ? keep.rp : new Uint8Array(w * h)) : null;
   roomLight.recolPid = RP; roomLight.recolLuts = rc ? rc.luts : null;
-  const cap = lit ? lit.cap : 12, K = lit ? lit.k : 0, tintK = lit ? lit.tint : 0, cols = lit ? lit.cols : null, ACT = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null;
-  const swing = lit ? roomLight.lamps.map(q => 0.125 * Math.min(4, lampFlick(q) * 8)) : [];   // how far each lamp's light wavers (its share × this)
-  let FP = swing.some(v => v > 0) ? new Int32Array(65536) : null, fn = 0;
+  const cap = lit ? lit.cap : 12, K = lit ? lit.k : 0;
+  const ghostAt = (k, o) => {   // an invisible brick: tinted over whatever is behind it
+    const c = r.idx[k] * 3, t = r.ghost[k] === 2 ? [255, 130, 235] : [190, 70, 175], under = r.solid[k] ? [pal[c], pal[c + 1], pal[c + 2]] : [20, 22, 26];
+    for (let q = 0; q < 3; q++) Dd[o + q] = under[q] * 0.45 + t[q] * 0.55;
+    Dd[o + 3] = 255;
+  };
   const colour = (xa, ya, xb, yb) => { for (let y = ya; y < yb; y++) { Dd.fill(0, (y * w + xa) * 4, (y * w + xb) * 4); if (RP) RP.fill(0, y * w + xa, y * w + xb); for (let x = xa; x < xb; x++) {
     const k = (y + y0) * ISO_W + x + x0, i = y * w + x, o = i * 4;
-    if (r.ghost && r.ghost[k]) {   // an invisible brick: tinted over whatever is behind it
-      const c = r.idx[k] * 3, t = r.ghost[k] === 2 ? [255, 130, 235] : [190, 70, 175], under = r.solid[k] ? [pal[c], pal[c + 1], pal[c + 2]] : [20, 22, 26];
-      for (let q = 0; q < 3; q++) Dd[o + q] = under[q] * 0.45 + t[q] * 0.55;
-      Dd[o + 3] = 255; continue;
-    }
-    const isA = OUT && ACT && ACT.m[i];   // a sprite object, lit with the room
-    if (r.who[k] < 0 && !isA) continue;
-    if (roomView.see && OUT) { const v = OUT[o]; if (roomView.see === 4) { Dd[o] = v; Dd[o + 1] = OUT[o + 1]; Dd[o + 2] = OUT[o + 2]; } else Dd[o] = Dd[o + 1] = Dd[o + 2] = v; Dd[o + 3] = 255; continue; }   // seeing the light: grey (the faces: their facing as colour)
-    const c = (OUT ? OUT[o] : r.idx[k]) * 3; let P = pal;
-    if (rc && !isA) { const li = rc.of[grid.cells[r.who[k] * 2]] || 0; if (li) { P = rc.luts[li]; RP[i] = li; } }
-    let R = P[c], G = P[c + 1], B = P[c + 2];
-    if (lit) {   // the lamp's colour by its share of the light, and the light past the drawn colour in that colour
-      const Lf = OUT[o + 1] * (24 / 255), over = Lf > cap ? (Lf - cap) / 12 : 0, li = OUT[o + 3] - 1;
-      if (li >= 0) {
-        const col = cols[li], t0 = TN[IN[o]] / 255, dL = K * (0.35 + 2.6 * t0 * (1 - t0)) * OUT[o + 2] * (4 / 255), tr = dL / 12, t = (tr < 1 ? tr : 1) * tintK;
-        R *= (1 - t + t * col[0]) * (1 + over * col[0]); G *= (1 - t + t * col[1]) * (1 + over * col[1]); B *= (1 - t + t * col[2]) * (1 + over * col[2]);
-        if (FP && dL * swing[li] > 0.12) { if (fn === FP.length) { const g = new Int32Array(fn * 2); g.set(FP); FP = g; } FP[fn++] = i; }
-      } else if (over > 0) { R *= 1 + over; G *= 1 + over; B *= 1 + over; }
-      if (HI) { R += HI[i * 4]; G += HI[i * 4 + 1]; B += HI[i * 4 + 2]; }
-    }
-    Dd[o] = R > 255 ? 255 : R; Dd[o + 1] = G > 255 ? 255 : G; Dd[o + 2] = B > 255 ? 255 : B; Dd[o + 3] = 255;
+    if (r.ghost && r.ghost[k]) { ghostAt(k, o); continue; }
+    if (r.who[k] < 0) continue;
+    const c = r.idx[k] * 3; let P = pal;
+    if (rc) { const li = rc.of[grid.cells[r.who[k] * 2]] || 0; if (li) { P = rc.luts[li]; RP[i] = li; } }
+    Dd[o] = P[c]; Dd[o + 1] = P[c + 1]; Dd[o + 2] = P[c + 2]; Dd[o + 3] = 255;
   } } };
-  if (rects) for (const q of rects) colour(q[0], q[1], q[2], q[3]); else colour(0, 0, w, h);
+  let FP = null, fn = 0, FPB = null;   // (lit: the pixels a flickering lamp reaches, and their light as the GPU left it)
+  const DT = PIX && roomLight.dirty && keep.litKey === geoKey ? roomLight.dirty : null, litRects = DT ? prev.concat(DT[2] > DT[0] ? [DT] : []) : null;
+  if (DT) {   // (an actor dragged: the light worked out again there, and where the actors were last time)
+    for (const q of litRects) for (let y = Math.max(0, q[1]); y < Math.min(h, q[3]); y++) {
+      const a = (y * w + Math.max(0, q[0])) * 4, b = (y * w + Math.min(w, q[2])) * 4; if (b > a) Dd.set(PIX.subarray(a, b), a);
+      if (r.ghost) { const kb = (y + y0) * ISO_W + x0; for (let x = Math.max(0, q[0]); x < Math.min(w, q[2]); x++) if (r.ghost[kb + x]) ghostAt(kb + x, (y * w + x) * 4); }
+    }
+  } else if (PIX) {
+    Dd.set(PIX); keep.litKey = geoKey;
+    if (r.ghost) for (let y = 0; y < h; y++) { const kb = (y + y0) * ISO_W + x0; for (let x = 0; x < w; x++) if (r.ghost[kb + x]) ghostAt(kb + x, (y * w + x) * 4); }
+    if (lit && roomLight.lamps.some(q => lampFlick(q) > 0)) {
+      const U32 = new Uint32Array(Dd.buffer, Dd.byteOffset, w * h); FP = new Int32Array(65536); FPB = new Uint8Array(65536 * 3);
+      for (let i = 0, N = w * h; i < N; i++) if ((U32[i] >>> 24) === 254) {
+        if (fn === FP.length) { const g = new Int32Array(fn * 2); g.set(FP); FP = g; const gb = new Uint8Array(fn * 6); gb.set(FPB); FPB = gb; }
+        const o = i * 4; FP[fn] = i; FPB[fn * 3] = Dd[o]; FPB[fn * 3 + 1] = Dd[o + 1]; FPB[fn * 3 + 2] = Dd[o + 2]; Dd[o + 3] = 255; fn++;
+      }
+    }
+  } else { if (rects) for (const q of rects) colour(q[0], q[1], q[2], q[3]); else colour(0, 0, w, h); keep.litKey = null; }
   keep.key = baseKey; keep.rp = RP;
+  // the lamps' flickering pixels: their light, lamp and colour, lit now at the lamps' rest (and each frame after, move-object.js)
+  let FLK = null;
+  if (fn) {
+    const m = fn, pos = FP.slice(0, m), lamp = new Uint8Array(m), c0 = new Uint8Array(m), Lb = new Float32Array(m), dL = new Float32Array(m), tr = new Float32Array(m), pid = new Uint8Array(m), Bk = roomLight.blkTex.image.data;
+    let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+    for (let j = 0; j < m; j++) {
+      const i = pos[j], t0 = TN[IN[i * 4]] / 255, d = K * (0.35 + 2.6 * t0 * (1 - t0)) * FPB[j * 3 + 1] * (4 / 255);
+      lamp[j] = FPB[j * 3 + 2] - 1; c0[j] = IN[i * 4]; Lb[j] = FPB[j * 3] * (24 / 255); dL[j] = d; tr[j] = d / 12; pid[j] = rc && Bk[i] <= 231 ? rc.of[Bk[i]] : 0;
+      const px = i % w, py = (i / w) | 0; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py;
+    }
+    const dpx = enhU.uDitherPx.value || 1, dx = new Uint16Array(m), dro = new Float32Array(m), db = new Float32Array(m);
+    for (let j = 0; j < m; j++) { const i = pos[j], xx = Math.floor((i % w) / dpx), yy = Math.floor(((i / w) | 0) / dpx); dx[j] = xx; dro[j] = (yy * 0.61803 + Math.floor(yy * 0.5) * 0.25) % 1; db[j] = BAYER16[((yy & 3) << 2) | (xx & 3)]; }
+    let hv = null;
+    if (roomLight.hiOn && roomLight.rtH) {   // their highlights (only their rows read back)
+      const nh = by1 - by0 + 1, hb = new Uint8Array(w * nh * 4); isoGL.readRenderTargetPixels(roomLight.rtH, 0, by0, w, nh, hb); hv = new Uint8Array(m * 3);
+      for (let j = 0; j < m; j++) { const i = pos[j], q = (((i / w) | 0) - by0) * w * 4 + (i % w) * 4; hv[j * 3] = hb[q]; hv[j * 3 + 1] = hb[q + 1]; hv[j * 3 + 2] = hb[q + 2]; }
+    }
+    FLK = { dx, dro, db, pos, lamp, c0, Lb, dL, tr, pid, hv, luts: roomLight.recolLuts, img, ctx, pal, clut, cap, w, box: [bx0, by0, bx1 + 1, by1 + 1] };
+    roomFlickPixels(FLK, null, 1, 0);
+    for (const i of pos) { const o = i * 4; PIX[o] = Dd[o]; PIX[o + 1] = Dd[o + 1]; PIX[o + 2] = Dd[o + 2]; PIX[o + 3] = 255; }   // (the GPU's picture: these at rest too)
+  }
   profMark('colours');
   const sc = state.scenes && isoView.sceneNum !== undefined ? state.scenes[isoView.sceneNum] : null;
   isoView.scene = sc; isoView.actors = null;
@@ -265,26 +291,28 @@ function drawRoom(refit) {
     E.forEach(([q, [la, fr]], i) => { Q[i] = q; LA[i] = la; FR[i] = fr; RGB[i * 3] = img.data[q]; RGB[i * 3 + 1] = img.data[q + 1]; RGB[i * 3 + 2] = img.data[q + 2]; const px = (q / 4) % w, py = Math.floor(q / 4 / w); if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; });
     roomLight.actorFlk = { q: Q, lamp: LA, frac: FR, rgb: RGB, img, ctx, box: [bx0, by0, bx1 + 1, by1 + 1] };
   }
-  // the lamps' flickering pixels (not where an actor stands), recoloured each frame from their light level
-  roomLight.flk = null;
-  if (FP && fn) {
-    const AM = isoView.actors && isoView.actors.amask; let m = 0;
-    for (let j = 0; j < fn; j++) if (!(AM && AM[FP[j]])) FP[m++] = FP[j];
-    if (m) {
-      const pos = FP.slice(0, m), lamp = new Uint8Array(m), c0 = new Uint8Array(m), Lb = new Float32Array(m), dL = new Float32Array(m), tr = new Float32Array(m), pid = new Uint8Array(m);
-      let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
-      for (let j = 0; j < m; j++) {
-        const i = pos[j], o = i * 4, t0 = TN[IN[o]] / 255, d = K * (0.35 + 2.6 * t0 * (1 - t0)) * OUT[o + 2] * (4 / 255);
-        lamp[j] = OUT[o + 3] - 1; c0[j] = IN[o]; Lb[j] = OUT[o + 1] * (24 / 255); dL[j] = d; tr[j] = d / 12; pid[j] = RP ? RP[i] : 0;
-        const px = i % w, py = (i / w) | 0; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py;
-      }
-      const dpx = enhU.uDitherPx.value || 1, dx = new Uint16Array(m), dro = new Float32Array(m), db = new Float32Array(m);
-      for (let j = 0; j < m; j++) { const i = pos[j], xx = Math.floor((i % w) / dpx), yy = Math.floor(((i / w) | 0) / dpx); dx[j] = xx; dro[j] = (yy * 0.61803 + Math.floor(yy * 0.5) * 0.25) % 1; db[j] = BAYER16[((yy & 3) << 2) | (xx & 3)]; }
-      roomLight.flk = { dx, dro, db, pos, lamp, c0, Lb, dL, tr, pid, hi: HI, luts: roomLight.recolLuts, img, ctx, pal, clut, cap, w, box: [bx0, by0, bx1 + 1, by1 + 1] };
+  // the lamps' flickering pixels, recoloured each frame (not where an actor stands)
+  if (DT && roomLight.flk) {   // (an actor dragged: as they were, but where the light was worked out again)
+    const F = roomLight.flk, AM = isoView.actors && isoView.actors.amask, keepJ = [];
+    for (let j = 0; j < F.pos.length; j++) { const i = F.pos[j], px = i % w, py = (i / w) | 0; if (!(px >= DT[0] && px < DT[2] && py >= DT[1] && py < DT[3]) && !(AM && AM[i])) keepJ.push(j); }
+    if (keepJ.length < F.pos.length) {
+      for (const k of ['pos', 'lamp', 'c0', 'Lb', 'dL', 'tr', 'pid', 'dx', 'dro', 'db']) { const A = F[k], B = new A.constructor(keepJ.length); keepJ.forEach((j, n) => { B[n] = A[j]; }); F[k] = B; }
+      if (F.hv) { const B = new Uint8Array(keepJ.length * 3); keepJ.forEach((j, n) => { B[n * 3] = F.hv[j * 3]; B[n * 3 + 1] = F.hv[j * 3 + 1]; B[n * 3 + 2] = F.hv[j * 3 + 2]; }); F.hv = B; }
     }
+    if (!F.pos.length) roomLight.flk = null;
+  } else roomLight.flk = null;
+  if (FLK) {
+    const AM = isoView.actors && isoView.actors.amask, F = FLK;
+    if (AM) {
+      const keepJ = []; for (let j = 0; j < F.pos.length; j++) if (!AM[F.pos[j]]) keepJ.push(j);
+      if (keepJ.length < F.pos.length) for (const k of ['pos', 'lamp', 'c0', 'Lb', 'dL', 'tr', 'pid', 'dx', 'dro', 'db']) { const A = F[k], B = new A.constructor(keepJ.length); keepJ.forEach((j, n) => { B[n] = A[j]; }); F[k] = B; }
+      if (F.hv && keepJ.length < F.hv.length / 3) { const B = new Uint8Array(keepJ.length * 3); keepJ.forEach((j, n) => { B[n * 3] = F.hv[j * 3]; B[n * 3 + 1] = F.hv[j * 3 + 1]; B[n * 3 + 2] = F.hv[j * 3 + 2]; }); F.hv = B; }
+    }
+    if (F.pos.length) roomLight.flk = F;
   }
   roomGlowBuild(r, img.data); profMark('overlays');
-  if (rects) { for (const q of rects.concat(roomTouched)) if (q[2] > q[0] && q[3] > q[1]) ctx.putImageData(img, 0, 0, q[0], q[1], q[2] - q[0], q[3] - q[1]); }   // (where actors were and are)
+  const putR = rects || litRects;
+  if (putR) putParts(ctx, img, putR.concat(roomTouched));   // (where actors were and are, and the light worked out again)
   else ctx.putImageData(img, 0, 0);
   // keep the room still on screen when the crop changes (height cut)
   if (!refit && isoView.box) { isoView.tx += (r.box[0] - isoView.box[0]) * isoView.scale; isoView.ty += (r.box[1] - isoView.box[1]) * isoView.scale; }
@@ -297,6 +325,17 @@ function drawRoom(refit) {
   const act = isoView.actors ? ` · ${isoView.actors.drawn} actors drawn${isoView.actors.markers.length ? `, ${isoView.actors.markers.length} as markers` : ''}` : '';
   const need = !state.scenes ? ' · open SCENE.HQR for actors' : isoView.actors && isoView.actors.markers.length && !state.archives.some(a => /^BODY/i.test(a.name)) ? ' · open BODY.HQR to draw the 3D actors' : '';
   status(`Room ${grid.n}${roomChanged(grid.n) ? ' (changed)' : ''} · style ${grid.style} · ${r.drawn.toLocaleString()} bricks drawn${r.ghost ? ` · ${r.ghosts.toLocaleString()} invisible` : ''}${scenes.length ? ` · scene${scenes.length > 1 ? 's' : ''} ${scenes.join(', ')}` : ''}${act}${need} · ${Math.round(performance.now() - t0)} ms`);
+}
+function putParts(ctx, img, rects) {
+  const W = img.width, H = img.height, D = img.data; let area = 0;
+  for (const q of rects) area += Math.max(0, q[2] - q[0]) * Math.max(0, q[3] - q[1]);
+  if (area > 0.4 * W * H) { ctx.putImageData(img, 0, 0); return; }
+  for (const q of rects) {
+    const x0 = Math.max(0, Math.floor(q[0])), y0 = Math.max(0, Math.floor(q[1])), x1 = Math.min(W, Math.ceil(q[2])), y1 = Math.min(H, Math.ceil(q[3])), w = x1 - x0, h = y1 - y0;
+    if (w <= 0 || h <= 0) continue;
+    const im = new ImageData(w, h); for (let y = 0; y < h; y++) im.data.set(D.subarray(((y0 + y) * W + x0) * 4, ((y0 + y) * W + x1) * 4), y * w * 4);
+    ctx.putImageData(im, x0, y0);
+  }
 }
 function fitRoom() {
   const img = isoView.img; if (!img) return;
