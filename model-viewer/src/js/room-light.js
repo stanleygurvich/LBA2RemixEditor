@@ -169,11 +169,14 @@ const ROOM_LIGHT_FRAG = /* glsl */`
   int gLampBest = -1; float gLampBestG = 0.0;   // the lamp giving most of a pixel's lamp light
   // the view's directions in the world: toward the viewer, the screen's right and up
   const vec3 VIEW_N = vec3(0.6155, 0.4924, 0.6155), SCR_R = vec3(0.7071, 0.0, -0.7071), SCR_U = vec3(-0.3482, 0.8704, -0.3482);
+  int gC0 = -1;   // the colour of the pixel whose relief is read
   float toneAtPx(ivec2 q, float t0) {
     if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) return t0;
     vec4 a = texelFetch(uIn, q, 0); if (a.g + a.b + a.a <= 0.0) return t0;   // the air: as flat as here
     if ((bakeFlags(q) & 4) != 0) return t0;   // an outline pixel: as the air, for the relief
-    return texelFetch(uTone, ivec2(int(a.r * 255.0 + 0.5), 0), 0).r;
+    int c1 = int(a.r * 255.0 + 0.5);
+    if (gC0 >= 0 && (c1 >> 4) == (gC0 >> 4) && abs(c1 - gC0) <= 1) return t0;   // the next step of the same ramp: banding, not a bump
+    return texelFetch(uTone, ivec2(c1, 0), 0).r;
   }
   float depthAtPx(ivec2 q) {
     if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) return -1.0;
@@ -355,7 +358,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     }
     vec3 P = vec3((float(x) + u) * 512.0, (float(y) + v) * 256.0, (float(z) + w) * 512.0);
     if (uPass == 6) { float s6 = 1.0; if (uShadows == 1 && dot(n, uSun) > -0.1) s6 = softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)); fragColor = vec4(s6, 0.0, 0.0, 1.0); return; }   // the sun's shadows, kept
-    float tone0 = texelFetch(uTone, ivec2(c, 0), 0).r;
+    float tone0 = texelFetch(uTone, ivec2(c, 0), 0).r; gC0 = c;
     vec3 nL = (uRelief > 0.0 || uEdge > 0.0) && !outline ? artNormal(px, n, thing && !baked, tone0) : n;   // the art's shape, for the light
     if (uPass == 4 && outline) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }   // an outline takes no highlight
     if (uPass == 4) {   // the highlights, all at once: the main light's and every lamp's shine on the art's bumps and edges (more than its flat surface gets), each in its colour
