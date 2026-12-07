@@ -420,6 +420,11 @@ function relightRoom(r, grid, sc, clut, pal) {
   for (const f of roomFree.get(String(grid.n)) || []) if (lamps.length < 64) {   // lights added to this room
     const key = `${grid.n}:f${f.id}`; lamps.push([f.p[0], f.p[1], f.p[2], key, roomLamps.get(key) || {}, [Math.floor(f.p[0] / 512), Math.floor(f.p[1] / 256), Math.floor(f.p[2] / 512)], -1, f]);
   }
+  roomLight.gemN = 0;
+  for (const gm of roomGems(sc)) if (lamps.length < 64) {   // gems: each a small steady light of its colour at its middle
+    const key = `${grid.n}:g${gm.o.index}`, rc = { kind: 'ambient', col: gm.col, reach: 1.25, pow: 0.42, flick: 0, glow: false, ...(roomLamps.get(key) || {}) };
+    lamps.push([gm.x, gm.y, gm.z, key, rc, null, -1, null, null, null, { gem: gm.o.index }]); roomLight.gemN++;
+  }
   if (roomLight.toneOf !== pal) {   // each colour's brightness, for the overlay-like weighting
     const T = roomLight.tone.image.data;
     for (let c = 0; c < 256; c++) T[c] = Math.round(0.299 * pal[c * 3] + 0.587 * pal[c * 3 + 1] + 0.114 * pal[c * 3 + 2]);
@@ -473,13 +478,14 @@ function relightRoom(r, grid, sc, clut, pal) {
   U.uIn.value = roomLight.inTex; U.uBox.value.set(x0, y0); U.uSunRef.value.copy(sceneLight(sc)); U.uShadows.value = lightCfg.shadows ? 1 : 0; U.uAO.value = lightCfg.ao; U.uSoft.value = roomFx.soft; U.uWallGrad.value = roomFx.wallGrad; U.uWallShadows.value = roomFx.wallShadows ? 1 : 0; U.uRelight.value = roomFx.relight ? 1 : 0; U.uRelief.value = roomFx.relief; U.uEdge.value = roomFx.edge; U.uHiK.value = roomFx.hiK; U.uShine.value = roomFx.shine; enhU.uSeeLight.value = roomView.see === 1 ? 1 : 0; enhU.uSeeGradeOn.value = 0; U.uDebug.value = roomView.see; U.uBlurR.value = roomFx.smooth ? Math.round(2 + 4 * roomFx.soft) : 0;
   roomLight.lamps = lamps; U.uLampN.value = lamps.length;
   const lampBlk = q => {   // the block a lamp sits in (its fixture), as the block texture holds it
+    if (!q[5]) return -1;   // (a gem's light: no fixture)
     const [cx, cy, cz] = q[5]; if (cx < 0 || cz < 0 || cx >= 64 || cz >= 64 || cy < 0 || cy >= CUBE_Y) return -1;
     const b = C[((cz * 64 + cx) * CUBE_Y + cy) * 2]; return b ? (b & 255) / 255 : -1;
   };
   U.uLampBlk.value.fill(-1);
   lamps.forEach((q, i) => { U.uLampBlk.value[i] = lampBlk(q); U.uLamp.value[i].set(q[0], q[1], q[2], (q[4].reach ?? lampCfg.reach) * 512); U.uLampK.value[i] = q[4].pow ?? 1; const lc = q[4].col || (roomLampKind(q) === 'candle' ? CANDLE_COL : [1, 0.84, 0.6]); U.uLampCol.value[i].set(lc[0], lc[1], lc[2]); });
   U.uLampPow.value = lampPow(); U.uMain.value = lampCfg.main;
-  opt('lpLampInfo').textContent = lamps.length ? `${lamps.length} lamp${lamps.length > 1 ? 's' : ''} lit here` : 'no lamps marked here';
+  { const nl = lamps.length - roomLight.gemN, ng = roomLight.gemN; opt('lpLampInfo').textContent = (nl ? `${nl} lamp${nl > 1 ? 's' : ''} lit here` : 'no lamps marked here') + (ng ? ` · ${ng} gem${ng > 1 ? 's' : ''} glowing` : ''); }
   U.uActN.value = cast.length; cast.forEach((a, i) => { U.uAct.value[i].set(a[0], a[1], a[2], a[3]); U.uActH.value[i] = a[4]; });
   for (const k of ['rt', 'rtD', 'rtL']) {
     if (!roomLight[k]) roomLight[k] = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
@@ -609,7 +615,7 @@ function paintLamps() {
   if (!lampCfg.picking || !roomLight.lamps || !isoView.render) return;
   const [bx0, by0] = isoView.render.box, S = isoView.scale;
   isoCtx.save(); isoCtx.strokeStyle = '#ffe14d'; isoCtx.lineWidth = 2; isoCtx.shadowColor = '#000'; isoCtx.shadowBlur = 3;
-  for (const q of roomLight.lamps) { const [a, b] = isoProject(q[0], q[1], q[2]); isoCtx.beginPath(); isoCtx.arc(isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S, 7, 0, Math.PI * 2); isoCtx.stroke(); }
+  for (const q of roomLight.lamps) { if (q[10]) continue; const [a, b] = isoProject(q[0], q[1], q[2]); isoCtx.beginPath(); isoCtx.arc(isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S, 7, 0, Math.PI * 2); isoCtx.stroke(); }
   isoCtx.restore();
 }
 opt('lpMain').addEventListener('input', e => { lampCfg.main = +e.target.value / 100; updateLightPanel(); });

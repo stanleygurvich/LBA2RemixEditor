@@ -283,6 +283,7 @@ function drawRoom(refit) {
   isoView.scene = sc; isoView.actors = null;
   if (scriptView.open && scriptView.scene !== sc) { scriptView.scene = sc; scriptView.actor = 0; renderScripts(); }
   if (sc && opt('optActors').checked) isoView.actors = drawRoomActors(sc, r, img.data, w, h, pal, clut);
+  isoView.gems = roomGems(sc); roomGemsSeen(r, img.data, w, h);
   profMark('actors');
   roomLight.actorFlk = null;
   if (isoView.actors && isoView.actors.flk && isoView.actors.flk.size && roomLight.active && !roomView.see) {   // the actors' pixels the lamps reach, for the flicker
@@ -346,6 +347,7 @@ function fitRoom() {
   isoView.tx = (W - img.width * isoView.scale) / 2; isoView.ty = top + (H - img.height * isoView.scale) / 2;
 }
 function paintIso() {
+  isoView.paintAt = performance.now();
   const dpr = Math.min(devicePixelRatio, 2), W = isoCanvas.clientWidth, H = isoCanvas.clientHeight;
   if (isoCanvas.width !== Math.round(W * dpr) || isoCanvas.height !== Math.round(H * dpr)) { isoCanvas.width = Math.round(W * dpr); isoCanvas.height = Math.round(H * dpr); }
   isoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -355,6 +357,7 @@ function paintIso() {
   isoCtx.drawImage(isoView.img, isoView.tx, isoView.ty, isoView.img.width * isoView.scale, isoView.img.height * isoView.scale);
   if (typeof paintRoomHighlights === 'function') paintRoomHighlights();
   if (typeof paintLampGlow === 'function') paintLampGlow();
+  if (typeof paintGemGlow === 'function') paintGemGlow();
   const [bx0, by0] = isoView.render.box, S = isoView.scale;
   const W2S = (X, Y, Z) => { const [a, b] = isoProject(X, Y, Z); return [isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S]; };
   const sc = isoView.scene;

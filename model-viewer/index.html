@@ -1183,6 +1183,7 @@
         <label class="tog only-place" hidden title="Zones from the scene: exits, cameras, ladders, messages…"><input type="checkbox" id="optZones"> Zones</label>
         <label class="tog only-place" hidden title="Track points the scene's scripts walk actors to"><input type="checkbox" id="optTracks"> Track points</label>
         <label class="tog only-room" hidden title="Show the invisible bricks the game uses for walls and floors you can't see (they collide but are never drawn)"><input type="checkbox" id="optInvisible"> Invisible bricks</label>
+        <label class="tog only-room" hidden title="Gems glow: the red crystals (and any model you right-click ▸ Glow) get a soft light of their colour round them, with a glint now and then. With Enhanced lighting they also light what is round them. The game itself draws none of this."><input type="checkbox" id="optGemGlow" checked> Gems glow</label>
         <div class="mi-sep"></div>
         <label class="tog only-isle" hidden title="A bulb icon at every light, seen through walls: click one to pick that light"><input type="checkbox" id="optLightIcons" checked> Light icons</label>
         <label class="tog not-room" title="Move the view with W A S D, E or R up, Q or F down (Shift faster). While on, Q/E fly instead of turning objects. Right-click for the speed."><input type="checkbox" id="optWasd"> Fly with W A S D</label>
@@ -6164,6 +6165,7 @@ function drawRoom(refit) {
   isoView.scene = sc; isoView.actors = null;
   if (scriptView.open && scriptView.scene !== sc) { scriptView.scene = sc; scriptView.actor = 0; renderScripts(); }
   if (sc && opt('optActors').checked) isoView.actors = drawRoomActors(sc, r, img.data, w, h, pal, clut);
+  isoView.gems = roomGems(sc); roomGemsSeen(r, img.data, w, h);
   profMark('actors');
   roomLight.actorFlk = null;
   if (isoView.actors && isoView.actors.flk && isoView.actors.flk.size && roomLight.active && !roomView.see) {   // the actors' pixels the lamps reach, for the flicker
@@ -6227,6 +6229,7 @@ function fitRoom() {
   isoView.tx = (W - img.width * isoView.scale) / 2; isoView.ty = top + (H - img.height * isoView.scale) / 2;
 }
 function paintIso() {
+  isoView.paintAt = performance.now();
   const dpr = Math.min(devicePixelRatio, 2), W = isoCanvas.clientWidth, H = isoCanvas.clientHeight;
   if (isoCanvas.width !== Math.round(W * dpr) || isoCanvas.height !== Math.round(H * dpr)) { isoCanvas.width = Math.round(W * dpr); isoCanvas.height = Math.round(H * dpr); }
   isoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -6236,6 +6239,7 @@ function paintIso() {
   isoCtx.drawImage(isoView.img, isoView.tx, isoView.ty, isoView.img.width * isoView.scale, isoView.img.height * isoView.scale);
   if (typeof paintRoomHighlights === 'function') paintRoomHighlights();
   if (typeof paintLampGlow === 'function') paintLampGlow();
+  if (typeof paintGemGlow === 'function') paintGemGlow();
   const [bx0, by0] = isoView.render.box, S = isoView.scale;
   const W2S = (X, Y, Z) => { const [a, b] = isoProject(X, Y, Z); return [isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S]; };
   const sc = isoView.scene;
@@ -10910,6 +10914,7 @@ function roomLightAt(P) {
   const dSun = main * (1 - amb) * 0.7 * (sh - 1) - (1 - main) * 0.62 * (1 - amb);
   let lamp = 0, best = -1, bestG = 0; const cw = [0, 0, 0], cols = roomLight.lit && roomLight.lit.cols;
   (roomLight.lamps || []).forEach((q, i) => {
+    if (q[10]) return;   // (a gem's light: the bricks only)
     const R = (q[4].reach ?? lampCfg.reach) * 512, d = Math.hypot(q[0] - P[0], q[1] - P[1], q[2] - P[2]), f = 1 - d / R; if (f <= 0) return;
     let g = f * f * 0.7 * (q[4].pow ?? 1); if (g > 0.004 && lightCfg.shadows && !roomSegSeen(V, P, q)) g = 0;
     if (!(g > 0)) return; lamp += g; if (g > bestG) { bestG = g; best = i; } const c = cols && cols[i] ? cols[i] : [1, 1, 1]; cw[0] += g * c[0]; cw[1] += g * c[1]; cw[2] += g * c[2];
@@ -11410,6 +11415,11 @@ function relightRoom(r, grid, sc, clut, pal) {
   for (const f of roomFree.get(String(grid.n)) || []) if (lamps.length < 64) {   // lights added to this room
     const key = `${grid.n}:f${f.id}`; lamps.push([f.p[0], f.p[1], f.p[2], key, roomLamps.get(key) || {}, [Math.floor(f.p[0] / 512), Math.floor(f.p[1] / 256), Math.floor(f.p[2] / 512)], -1, f]);
   }
+  roomLight.gemN = 0;
+  for (const gm of roomGems(sc)) if (lamps.length < 64) {   // gems: each a small steady light of its colour at its middle
+    const key = `${grid.n}:g${gm.o.index}`, rc = { kind: 'ambient', col: gm.col, reach: 1.25, pow: 0.42, flick: 0, glow: false, ...(roomLamps.get(key) || {}) };
+    lamps.push([gm.x, gm.y, gm.z, key, rc, null, -1, null, null, null, { gem: gm.o.index }]); roomLight.gemN++;
+  }
   if (roomLight.toneOf !== pal) {   // each colour's brightness, for the overlay-like weighting
     const T = roomLight.tone.image.data;
     for (let c = 0; c < 256; c++) T[c] = Math.round(0.299 * pal[c * 3] + 0.587 * pal[c * 3 + 1] + 0.114 * pal[c * 3 + 2]);
@@ -11463,13 +11473,14 @@ function relightRoom(r, grid, sc, clut, pal) {
   U.uIn.value = roomLight.inTex; U.uBox.value.set(x0, y0); U.uSunRef.value.copy(sceneLight(sc)); U.uShadows.value = lightCfg.shadows ? 1 : 0; U.uAO.value = lightCfg.ao; U.uSoft.value = roomFx.soft; U.uWallGrad.value = roomFx.wallGrad; U.uWallShadows.value = roomFx.wallShadows ? 1 : 0; U.uRelight.value = roomFx.relight ? 1 : 0; U.uRelief.value = roomFx.relief; U.uEdge.value = roomFx.edge; U.uHiK.value = roomFx.hiK; U.uShine.value = roomFx.shine; enhU.uSeeLight.value = roomView.see === 1 ? 1 : 0; enhU.uSeeGradeOn.value = 0; U.uDebug.value = roomView.see; U.uBlurR.value = roomFx.smooth ? Math.round(2 + 4 * roomFx.soft) : 0;
   roomLight.lamps = lamps; U.uLampN.value = lamps.length;
   const lampBlk = q => {   // the block a lamp sits in (its fixture), as the block texture holds it
+    if (!q[5]) return -1;   // (a gem's light: no fixture)
     const [cx, cy, cz] = q[5]; if (cx < 0 || cz < 0 || cx >= 64 || cz >= 64 || cy < 0 || cy >= CUBE_Y) return -1;
     const b = C[((cz * 64 + cx) * CUBE_Y + cy) * 2]; return b ? (b & 255) / 255 : -1;
   };
   U.uLampBlk.value.fill(-1);
   lamps.forEach((q, i) => { U.uLampBlk.value[i] = lampBlk(q); U.uLamp.value[i].set(q[0], q[1], q[2], (q[4].reach ?? lampCfg.reach) * 512); U.uLampK.value[i] = q[4].pow ?? 1; const lc = q[4].col || (roomLampKind(q) === 'candle' ? CANDLE_COL : [1, 0.84, 0.6]); U.uLampCol.value[i].set(lc[0], lc[1], lc[2]); });
   U.uLampPow.value = lampPow(); U.uMain.value = lampCfg.main;
-  opt('lpLampInfo').textContent = lamps.length ? `${lamps.length} lamp${lamps.length > 1 ? 's' : ''} lit here` : 'no lamps marked here';
+  { const nl = lamps.length - roomLight.gemN, ng = roomLight.gemN; opt('lpLampInfo').textContent = (nl ? `${nl} lamp${nl > 1 ? 's' : ''} lit here` : 'no lamps marked here') + (ng ? ` · ${ng} gem${ng > 1 ? 's' : ''} glowing` : ''); }
   U.uActN.value = cast.length; cast.forEach((a, i) => { U.uAct.value[i].set(a[0], a[1], a[2], a[3]); U.uActH.value[i] = a[4]; });
   for (const k of ['rt', 'rtD', 'rtL']) {
     if (!roomLight[k]) roomLight[k] = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
@@ -11599,7 +11610,7 @@ function paintLamps() {
   if (!lampCfg.picking || !roomLight.lamps || !isoView.render) return;
   const [bx0, by0] = isoView.render.box, S = isoView.scale;
   isoCtx.save(); isoCtx.strokeStyle = '#ffe14d'; isoCtx.lineWidth = 2; isoCtx.shadowColor = '#000'; isoCtx.shadowBlur = 3;
-  for (const q of roomLight.lamps) { const [a, b] = isoProject(q[0], q[1], q[2]); isoCtx.beginPath(); isoCtx.arc(isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S, 7, 0, Math.PI * 2); isoCtx.stroke(); }
+  for (const q of roomLight.lamps) { if (q[10]) continue; const [a, b] = isoProject(q[0], q[1], q[2]); isoCtx.beginPath(); isoCtx.arc(isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S, 7, 0, Math.PI * 2); isoCtx.stroke(); }
   isoCtx.restore();
 }
 opt('lpMain').addEventListener('input', e => { lampCfg.main = +e.target.value / 100; updateLightPanel(); });
@@ -11729,7 +11740,7 @@ function isoPt(e) { const r = isoCanvas.getBoundingClientRect(), R = isoView.ren
 function roomLampAt(e, px) {
   if (!roomLight.lamps || !isoView.render) return null;
   const r = isoCanvas.getBoundingClientRect(), [bx0, by0] = isoView.render.box, S = isoView.scale; let best = null, bd = px;
-  for (const q of roomLight.lamps) { const [a, b] = isoProject(q[0], q[1], q[2]), d = Math.hypot(isoView.tx + (a - bx0) * S - (e.clientX - r.left), isoView.ty + (b - by0) * S - (e.clientY - r.top)); if (d < bd) { bd = d; best = q; } }
+  for (const q of roomLight.lamps) { if (q[10]) continue; const [a, b] = isoProject(q[0], q[1], q[2]), d = Math.hypot(isoView.tx + (a - bx0) * S - (e.clientX - r.left), isoView.ty + (b - by0) * S - (e.clientY - r.top)); if (d < bd) { bd = d; best = q; } }
   return best;
 }
 function lampPlace(q, X, Y, Z, save) {
@@ -11786,10 +11797,11 @@ isoCanvas.addEventListener('pointerup', e => {
 isoCanvas.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && lampMove.q) { lampMoveEnd(false); e.stopPropagation(); } }, true);
 // right-click in a room: a lamp (or an added light) and what to do with it, or the brick under the mouse
-function roomLampOfCell(t) { return t && t.cell >= 0 ? (roomLight.lamps || []).find(q => q[5][0] === t.x && q[5][2] === t.z && Math.abs(q[5][1] - t.y) <= 1) || null : null; }
+function roomLampOfCell(t) { return t && t.cell >= 0 ? (roomLight.lamps || []).find(q => q[5] && q[5][0] === t.x && q[5][2] === t.z && Math.abs(q[5][1] - t.y) <= 1) || null : null; }
 function roomCtxOpen(e) {
   const t = roomTarget(e), q = roomLampAt(e, 16) || roomLampOfCell(t), g = isoView.room; if (!g) return;
-  const rc = q ? q[4] || {} : null, fk = q ? lampFlick(q) : 0, items = [];
+  const rc = q ? q[4] || {} : null, fk = q ? lampFlick(q) : 0, items = [], act = roomActorAt(e);
+  if (act) items.push(['h', `Actor ${act.index} · model ${act.file3d}`], ['r-glow', actorGlows(act) ? 'No glow (every copy of its model)' : 'Glow (every copy of its model)'], ['-']);
   if (q) {
     const spotKey = `${g.style}:${q[6]}`;
     const kd = roomLampKind(q), mark = k => (kd === k ? '● ' : '○ ');
@@ -11808,13 +11820,26 @@ function roomCtxOpen(e) {
     items.push(['h', `Block ${b - 1} · style ${g.style}`], ['r-recol', roomRecolor.has(`${g.style}:${b - 1}`) ? 'Recolour this object… (changed)' : 'Recolour this object…'], ['r-lamp', 'Make it a lamp (every copy)'], ['r-add', 'Add a light here'], ['r-glowonly', 'Add a glow here (no light)'], ['r-inspect', 'Inspect this brick']);
   } else if (t.place) items.push(['h', 'The room'], ['r-add', 'Add a light here'], ['r-glowonly', 'Add a glow here (no light)']);
   items.push(['-'], ['r-see', roomView.see === 1 ? 'See the room' : 'See the light only'], ['r-lamps', 'Lamps and light…']);
-  ctxm.hit = { room: true, t, q, x: e.clientX, y: e.clientY, idx: (() => { const [fx, fy] = isoPt(e), px = Math.floor(fx), py = Math.floor(fy), R = isoView.render, T = roomLight.inTex && roomLight.inTex.image; if (!(px >= 0 && py >= 0 && px < ISO_W && py < ISO_H) || R.who[py * ISO_W + px] < 0) return null; return T && roomLight.active ? T.data[((py - R.box[1]) * T.width + px - R.box[0]) * 4] : R.idx[py * ISO_W + px]; })() };
+  ctxm.hit = { room: true, t, q, act, x: e.clientX, y: e.clientY, idx: (() => { const [fx, fy] = isoPt(e), px = Math.floor(fx), py = Math.floor(fy), R = isoView.render, T = roomLight.inTex && roomLight.inTex.image; if (!(px >= 0 && py >= 0 && px < ISO_W && py < ISO_H) || R.who[py * ISO_W + px] < 0) return null; return T && roomLight.active ? T.data[((py - R.box[1]) * T.width + px - R.box[0]) * 4] : R.idx[py * ISO_W + px]; })() };
   { const sp = ctxFromList(items); if (!sp.title) sp.title = 'The room'; ctxShow(e.clientX, e.clientY, sp); }
 }
 function roomLightsOn() { if (!lightCfg.on) setBox('optEnh', true); if (!lampCfg.on) setBox('optLights', true); }
+function roomActorAt(e) {   // the 3D actor drawn under the mouse in a room (not Twinsen, not a sprite)
+  if (!isoView.render || !isoView.actors) return null;
+  const [fx, fy] = isoPt(e), px = Math.floor(fx), py = Math.floor(fy); if (!(px >= 0 && py >= 0 && px < ISO_W && py < ISO_H)) return null;
+  const c = isoView.render.who[py * ISO_W + px]; if (c >= -1) return null;
+  const o = isoView.actors.list[-c - 2]; return o && !o.hero && !(o.flags & SPRITE_3D) ? o : null;
+}
 function roomLampsTab() { lpTabWant = 'lamps'; showLpTab(); setWorldOpen(true); }
 function roomMenuAct(a, c) {
   const q = c.q, g = isoView.room, t = c.t; if (!g) return;
+  if (a === 'r-glow' && c.act) {
+    const o = c.act, on = !actorGlows(o), n = (isoView.scene ? isoView.scene.actors : []).filter(x => x.file3d === o.file3d).length;
+    glowModels.set(o.file3d, on); saveGlowModels();
+    if (on && !gemCfg.on) { gemCfg.on = true; opt('optGemGlow').checked = true; try { localStorage.setItem('lba2.gemGlow', '1'); } catch { } }
+    drawRoom(false);
+    status(on ? `Model ${o.file3d} glows now: every copy of it (${n} in this scene), in every room.` : `Model ${o.file3d} no longer glows.`); return;
+  }
   if (q) roomLampSel = q[3];
   const rc = q ? q[4] || {} : {}, fk = q ? lampFlick(q) : 0;
   if (a.startsWith('rl-k-')) { const kd = a.slice(5); roomLampEdit(r => { r.kind = kd; }, true); status(kd === 'candle' ? 'A candle: a small flame at its top (drag the blue ring if it sits wrong) and a warm glow.' : kd === 'ambient' ? 'An ambient glow: the mid tones and bright parts around the light glow in its colour.' : 'A specular glow: only the brightest highlights around the light shine.'); }
@@ -12352,6 +12377,120 @@ opt('optLights').addEventListener('change', e => {
 });
 opt('lpAO').addEventListener('input', e => { lightCfg.ao = +e.target.value / 100; updateLightPanel(); });
 
+/* --- Gems glow (rooms). The red crystals (FILE3D.HQR entry 229: 31 of them in 12 scenes) and any model you mark (right-click
+   an actor ▸ Glow, for every copy of its model) get a soft light of their own colour round them, breathing slowly, with a
+   glint now and then. With the room's own light on (Enhanced), each also lights what is round it a little in that colour:
+   a small steady lamp at its middle (relightRoom), so the rock under a gem takes its red. The game itself draws none of
+   this; "Gems glow" in the room's toolbar takes it all away --- */
+const GEM_MODELS = new Set([229]);   // the red crystals
+const glowModels = new Map();   // FILE3D entry → true / false: what you set, for every copy of that model
+try { const j = JSON.parse(localStorage.getItem('lba2.glowModels') || 'null'); if (j && typeof j === 'object') for (const [k, v] of Object.entries(j)) glowModels.set(+k, !!v); } catch { }
+function saveGlowModels() { try { localStorage.setItem('lba2.glowModels', JSON.stringify(Object.fromEntries(glowModels))); } catch { } }
+var gemCfg = { on: true };
+try { if (localStorage.getItem('lba2.gemGlow') === '0') gemCfg.on = false; } catch { }
+// does this actor glow: a 3D model (not a sprite, not hidden) that is a gem, or one you marked
+function actorGlows(o) {
+  if (!o || o.hero || (o.flags & (SPRITE_3D | OBJ_INVISIBLE))) return false;
+  return glowModels.has(o.file3d) ? glowModels.get(o.file3d) : GEM_MODELS.has(o.file3d);
+}
+// a gem's colour: of its model's faces (and balls), the most colourful ramp, a bright step of it, as the room's palette has it
+const gemCols = new Map();
+function gemSat(v) {   // a glow's colour: twice as far from grey as v, brightest channel 1
+  const g = (v[0] + v[1] + v[2]) / 3, s = v.map(x => Math.max(0, g + (x - g) * 2)), m = Math.max(s[0], s[1], s[2]) || 1;
+  return s.map(x => Math.round(x / m * 100) / 100);
+}
+function gemColour(m, pal) {
+  const key = `${m.bodyNum}|${picId(pal)}`; let c = gemCols.get(key); if (c) return c;
+  const wt = new Map(), B = m.body || {};
+  for (const p of B.polys || []) { const r = p.color & 0xf0; wt.set(r, (wt.get(r) || 0) + 1); }
+  for (const s of B.spheres || []) { const r = s.color & 0xf0; wt.set(r, (wt.get(r) || 0) + 1); }
+  let best = null, bs = -1;
+  for (const [r, n] of wt) {
+    const i = (r | 11) * 3, R = pal[i], G = pal[i + 1], Bl = pal[i + 2], mx = Math.max(R, G, Bl), mn = Math.min(R, G, Bl), s = (mx - mn + 24) * (mx + 1) * n;
+    if (s > bs) { bs = s; best = [R, G, Bl]; }
+  }
+  const mx = best ? Math.max(best[0], best[1], best[2], 1) : 1;
+  c = best ? gemSat(best) : [1, 0.35, 0.3];
+  gemCols.set(key, c); return c;
+}
+// a scene's glowing actors as the room shows them (a story step can move or leave out actors): their middle, size and colour
+function roomGems(sc) {
+  if (!sc || !gemCfg.on || !opt('optActors').checked) return [];
+  let list = [{ hero: true, ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, beta: 0, flags: 0, index: 0 }, ...sc.actors];
+  try { list = tlRoomList(sc, list); } catch { }
+  const { pal } = interiorPalette(), out = [];
+  for (const o of list) {
+    if (!actorGlows(o)) continue;
+    const m = actorModel(o); if (!m) continue;
+    const b = m.box, cy = b ? (b.min.y + b.max.y) / 2 : 96, rad = b ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y) / 2 : 120;
+    out.push({ o, x: o.x, y: o.y + cy, z: o.z, rad, col: gemColour(m, pal), ckey: `${m.bodyNum}|${picId(pal)}`, seen: true });
+  }
+  return out;
+}
+// after the actors are drawn: which gems show (one hidden behind the bricks in front of it gets no glow either)
+function roomGemsSeen(r, D, w, h) {
+  const G = isoView.gems, L = isoView.actors && isoView.actors.list; if (!G || !G.length) return;
+  const [x0, y0] = r.box; let changed = false;
+  for (const g of G) {
+    const k = L ? L.findIndex(q => !q.hero && q.index === g.o.index) : -1, [a, b] = isoProject(g.x, g.y, g.z), ax = Math.round(a), ay = Math.round(b);
+    const RR = Math.ceil(g.rad / 512 * 24) + 8; let n = 0, sr = 0, sg = 0, sb = 0, sw = 0;
+    if (k >= 0) for (let py = ay - RR - 4; py <= ay + RR + 4; py++) for (let px = ax - RR; px <= ax + RR; px++) {
+      if (px < 0 || py < 0 || px >= ISO_W || py >= ISO_H || r.who[py * ISO_W + px] !== -2 - k) continue;
+      n++; const ix = px - x0, iy = py - y0; if (!D || ix < 0 || iy < 0 || ix >= w || iy >= h) continue;
+      const o = (iy * w + ix) * 4, R0 = D[o], G0 = D[o + 1], B0 = D[o + 2], mx = Math.max(R0, G0, B0), wt = (mx - Math.min(R0, G0, B0)) * mx;   // (colourful and bright counts most)
+      sr += R0 * wt; sg += G0 * wt; sb += B0 * wt; sw += wt;
+    }
+    g.seen = n > 0;
+    if (sw > 0 && !roomView.see) {
+      const c = gemSat([sr, sg, sb]);
+      if (Math.abs(c[0] - g.col[0]) + Math.abs(c[1] - g.col[1]) + Math.abs(c[2] - g.col[2]) > 0.12) changed = true;
+      g.col = c; gemCols.set(g.ckey, c);
+    }
+  }
+  if (changed && lightCfg.on && roomLight.active && roomLight.gemN) relightRoomSoon();   // (the gems' light in their own colour)
+}
+// drawn over the room (paintIso): each gem's light, and a glint now and then
+function paintGemGlow() {
+  if (state.mode !== 'room' || !gemCfg.on || !isoView.render || roomView.see) return;
+  const G = isoView.gems; if (!G || !G.length) return;
+  const [bx0, by0] = isoView.render.box, S = isoView.scale, t = performance.now() / 1000; if (!(S > 0)) return;
+  const k = lightCfg.on && roomLight.active ? 0.6 + 0.6 * (1 - lampCfg.main) : 0.85;   // (with the room's own light: stronger as it goes down)
+  isoCtx.save(); isoCtx.globalCompositeOperation = 'lighter';
+  for (const g of G) {
+    if (!g.seen) continue;
+    const [a, b] = isoProject(g.x, g.y, g.z), x = isoView.tx + (a - bx0) * S, y = isoView.ty + (b - by0) * S;
+    const seed = (g.o.index * 2.399) % 6.283, br = 0.84 + 0.16 * Math.sin(t * 1.5 + seed) * Math.sin(t * 0.63 + seed * 1.7);   // slow breathing
+    const px = g.rad / 512 * 24, R = (9 + 1.6 * px) * S, c = g.col;
+    const rgba = (m, al) => `rgba(${Math.round(c[0] * 255 * m)},${Math.round(c[1] * 255 * m)},${Math.round(c[2] * 255 * m)},${al.toFixed(3)})`;
+    const grd = isoCtx.createRadialGradient(x, y, 0, x, y, R * 1.8);
+    grd.addColorStop(0, rgba(1, 0.16 * k * br)); grd.addColorStop(0.22, rgba(1, 0.34 * k * br)); grd.addColorStop(0.45, rgba(0.9, 0.14 * k * br)); grd.addColorStop(0.75, rgba(0.85, 0.04 * k * br)); grd.addColorStop(1, rgba(0.8, 0));
+    isoCtx.fillStyle = grd; isoCtx.fillRect(x - R * 1.8, y - R * 1.8, R * 3.6, R * 3.6);
+    // a glint: a small four-pointed star on its upper side, a quarter of a second every few seconds
+    const per = 2.4 + (g.o.index % 5) * 0.41, ph = ((t + seed * 0.7) % per) / per;
+    if (ph < 0.1) {
+      const f = Math.sin(ph / 0.1 * Math.PI), L = (2.5 + 5 * f) * Math.max(S, 0.8), gx = x - 0.25 * px * S, gy = y - 0.45 * px * S;
+      const w = Math.max(1, 0.9 * S), core = `rgba(255,255,255,${(0.85 * f).toFixed(3)})`, tint = rgba(1, 0.7 * f);
+      isoCtx.fillStyle = tint; isoCtx.fillRect(gx - L, gy - w / 2, 2 * L, w); isoCtx.fillRect(gx - w / 2, gy - L, w, 2 * L);
+      isoCtx.fillStyle = core; isoCtx.fillRect(gx - L * 0.45, gy - w / 2, L * 0.9, w); isoCtx.fillRect(gx - w / 2, gy - L * 0.45, w, L * 0.9);
+    }
+  }
+  isoCtx.restore();
+}
+// kept moving: the room painted again about 25 times a second while a gem shows (not when it was just painted)
+let gemPaintLast = 0;
+(function gemTick(now) {
+  requestAnimationFrame(gemTick);
+  if (state.mode !== 'room' || !gemCfg.on || document.hidden || !isoView.gems || !isoView.render) return;
+  const [bx0, by0] = isoView.render.box, S = isoView.scale, W = isoCanvas.clientWidth, H = isoCanvas.clientHeight;
+  if (!isoView.gems.some(g => { if (!g.seen) return false; const [a, b] = isoProject(g.x, g.y, g.z), x = isoView.tx + (a - bx0) * S, y = isoView.ty + (b - by0) * S; return x > -60 && y > -60 && x < W + 60 && y < H + 60; })) return;
+  if (now - gemPaintLast < 40 || now - (isoView.paintAt || 0) < 30) return;
+  gemPaintLast = now; paintIso();
+})(0);
+opt('optGemGlow').checked = gemCfg.on;
+opt('optGemGlow').addEventListener('change', e => {
+  gemCfg.on = e.target.checked; try { localStorage.setItem('lba2.gemGlow', gemCfg.on ? '1' : '0'); } catch { }
+  if (state.mode === 'room' && isoView.base) drawRoom(false);
+});
 /* --- Sky & time of day ---
    Time of day by palette swap, as the games of the time did it: each of the island's 256 colours is graded
    (greens turned toward autumn gold, the light warmed, the shade cooled) and the shading tables go on picking

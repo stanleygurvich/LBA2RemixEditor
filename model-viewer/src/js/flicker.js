@@ -115,7 +115,7 @@ function isoPt(e) { const r = isoCanvas.getBoundingClientRect(), R = isoView.ren
 function roomLampAt(e, px) {
   if (!roomLight.lamps || !isoView.render) return null;
   const r = isoCanvas.getBoundingClientRect(), [bx0, by0] = isoView.render.box, S = isoView.scale; let best = null, bd = px;
-  for (const q of roomLight.lamps) { const [a, b] = isoProject(q[0], q[1], q[2]), d = Math.hypot(isoView.tx + (a - bx0) * S - (e.clientX - r.left), isoView.ty + (b - by0) * S - (e.clientY - r.top)); if (d < bd) { bd = d; best = q; } }
+  for (const q of roomLight.lamps) { if (q[10]) continue; const [a, b] = isoProject(q[0], q[1], q[2]), d = Math.hypot(isoView.tx + (a - bx0) * S - (e.clientX - r.left), isoView.ty + (b - by0) * S - (e.clientY - r.top)); if (d < bd) { bd = d; best = q; } }
   return best;
 }
 function lampPlace(q, X, Y, Z, save) {
@@ -172,10 +172,11 @@ isoCanvas.addEventListener('pointerup', e => {
 isoCanvas.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && lampMove.q) { lampMoveEnd(false); e.stopPropagation(); } }, true);
 // right-click in a room: a lamp (or an added light) and what to do with it, or the brick under the mouse
-function roomLampOfCell(t) { return t && t.cell >= 0 ? (roomLight.lamps || []).find(q => q[5][0] === t.x && q[5][2] === t.z && Math.abs(q[5][1] - t.y) <= 1) || null : null; }
+function roomLampOfCell(t) { return t && t.cell >= 0 ? (roomLight.lamps || []).find(q => q[5] && q[5][0] === t.x && q[5][2] === t.z && Math.abs(q[5][1] - t.y) <= 1) || null : null; }
 function roomCtxOpen(e) {
   const t = roomTarget(e), q = roomLampAt(e, 16) || roomLampOfCell(t), g = isoView.room; if (!g) return;
-  const rc = q ? q[4] || {} : null, fk = q ? lampFlick(q) : 0, items = [];
+  const rc = q ? q[4] || {} : null, fk = q ? lampFlick(q) : 0, items = [], act = roomActorAt(e);
+  if (act) items.push(['h', `Actor ${act.index} · model ${act.file3d}`], ['r-glow', actorGlows(act) ? 'No glow (every copy of its model)' : 'Glow (every copy of its model)'], ['-']);
   if (q) {
     const spotKey = `${g.style}:${q[6]}`;
     const kd = roomLampKind(q), mark = k => (kd === k ? '● ' : '○ ');
@@ -194,13 +195,26 @@ function roomCtxOpen(e) {
     items.push(['h', `Block ${b - 1} · style ${g.style}`], ['r-recol', roomRecolor.has(`${g.style}:${b - 1}`) ? 'Recolour this object… (changed)' : 'Recolour this object…'], ['r-lamp', 'Make it a lamp (every copy)'], ['r-add', 'Add a light here'], ['r-glowonly', 'Add a glow here (no light)'], ['r-inspect', 'Inspect this brick']);
   } else if (t.place) items.push(['h', 'The room'], ['r-add', 'Add a light here'], ['r-glowonly', 'Add a glow here (no light)']);
   items.push(['-'], ['r-see', roomView.see === 1 ? 'See the room' : 'See the light only'], ['r-lamps', 'Lamps and light…']);
-  ctxm.hit = { room: true, t, q, x: e.clientX, y: e.clientY, idx: (() => { const [fx, fy] = isoPt(e), px = Math.floor(fx), py = Math.floor(fy), R = isoView.render, T = roomLight.inTex && roomLight.inTex.image; if (!(px >= 0 && py >= 0 && px < ISO_W && py < ISO_H) || R.who[py * ISO_W + px] < 0) return null; return T && roomLight.active ? T.data[((py - R.box[1]) * T.width + px - R.box[0]) * 4] : R.idx[py * ISO_W + px]; })() };
+  ctxm.hit = { room: true, t, q, act, x: e.clientX, y: e.clientY, idx: (() => { const [fx, fy] = isoPt(e), px = Math.floor(fx), py = Math.floor(fy), R = isoView.render, T = roomLight.inTex && roomLight.inTex.image; if (!(px >= 0 && py >= 0 && px < ISO_W && py < ISO_H) || R.who[py * ISO_W + px] < 0) return null; return T && roomLight.active ? T.data[((py - R.box[1]) * T.width + px - R.box[0]) * 4] : R.idx[py * ISO_W + px]; })() };
   { const sp = ctxFromList(items); if (!sp.title) sp.title = 'The room'; ctxShow(e.clientX, e.clientY, sp); }
 }
 function roomLightsOn() { if (!lightCfg.on) setBox('optEnh', true); if (!lampCfg.on) setBox('optLights', true); }
+function roomActorAt(e) {   // the 3D actor drawn under the mouse in a room (not Twinsen, not a sprite)
+  if (!isoView.render || !isoView.actors) return null;
+  const [fx, fy] = isoPt(e), px = Math.floor(fx), py = Math.floor(fy); if (!(px >= 0 && py >= 0 && px < ISO_W && py < ISO_H)) return null;
+  const c = isoView.render.who[py * ISO_W + px]; if (c >= -1) return null;
+  const o = isoView.actors.list[-c - 2]; return o && !o.hero && !(o.flags & SPRITE_3D) ? o : null;
+}
 function roomLampsTab() { lpTabWant = 'lamps'; showLpTab(); setWorldOpen(true); }
 function roomMenuAct(a, c) {
   const q = c.q, g = isoView.room, t = c.t; if (!g) return;
+  if (a === 'r-glow' && c.act) {
+    const o = c.act, on = !actorGlows(o), n = (isoView.scene ? isoView.scene.actors : []).filter(x => x.file3d === o.file3d).length;
+    glowModels.set(o.file3d, on); saveGlowModels();
+    if (on && !gemCfg.on) { gemCfg.on = true; opt('optGemGlow').checked = true; try { localStorage.setItem('lba2.gemGlow', '1'); } catch { } }
+    drawRoom(false);
+    status(on ? `Model ${o.file3d} glows now: every copy of it (${n} in this scene), in every room.` : `Model ${o.file3d} no longer glows.`); return;
+  }
   if (q) roomLampSel = q[3];
   const rc = q ? q[4] || {} : {}, fk = q ? lampFlick(q) : 0;
   if (a.startsWith('rl-k-')) { const kd = a.slice(5); roomLampEdit(r => { r.kind = kd; }, true); status(kd === 'candle' ? 'A candle: a small flame at its top (drag the blue ring if it sits wrong) and a warm glow.' : kd === 'ambient' ? 'An ambient glow: the mid tones and bright parts around the light glow in its colour.' : 'A specular glow: only the brightest highlights around the light shine.'); }

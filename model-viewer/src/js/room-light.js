@@ -464,6 +464,7 @@ function roomLightAt(P) {
   const dSun = main * (1 - amb) * 0.7 * (sh - 1) - (1 - main) * 0.62 * (1 - amb);
   let lamp = 0, best = -1, bestG = 0; const cw = [0, 0, 0], cols = roomLight.lit && roomLight.lit.cols;
   (roomLight.lamps || []).forEach((q, i) => {
+    if (q[10]) return;   // (a gem's light: the bricks only)
     const R = (q[4].reach ?? lampCfg.reach) * 512, d = Math.hypot(q[0] - P[0], q[1] - P[1], q[2] - P[2]), f = 1 - d / R; if (f <= 0) return;
     let g = f * f * 0.7 * (q[4].pow ?? 1); if (g > 0.004 && lightCfg.shadows && !roomSegSeen(V, P, q)) g = 0;
     if (!(g > 0)) return; lamp += g; if (g > bestG) { bestG = g; best = i; } const c = cols && cols[i] ? cols[i] : [1, 1, 1]; cw[0] += g * c[0]; cw[1] += g * c[1]; cw[2] += g * c[2];
