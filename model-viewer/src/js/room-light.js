@@ -170,6 +170,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
   // the view's directions in the world: toward the viewer, the screen's right and up
   const vec3 VIEW_N = vec3(0.6155, 0.4924, 0.6155), SCR_R = vec3(0.7071, 0.0, -0.7071), SCR_U = vec3(-0.3482, 0.8704, -0.3482);
   int gC0 = -1;   // the colour of the pixel whose relief is read
+  uniform float uRim;   // how strongly the edges of objects catch the lamps' light (pass 4)
   float toneAtPx(ivec2 q, float t0) {
     if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) return t0;
     vec4 a = texelFetch(uIn, q, 0); if (a.g + a.b + a.a <= 0.0) return t0;   // the air: as flat as here
@@ -233,6 +234,37 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     }
     vec2 g = vec2(-gx, gy) * uRelief * 1.2 + vec2(e.x, -e.y) * uEdge * 0.45;
     return normalize((thing ? VIEW_N : nGeo) + g.x * SCR_R + g.y * SCR_U);
+  }
+  // an object's edge for its rim light: open past it (nothing drawn, or another object lying behind; never the same object)
+  bool rimOpen(ivec2 q, float d0, float b0, int xz0) {
+    float dq = depthAtPx(q); if (dq < 0.0) return true;
+    if (abs(texelFetch(uBlk, q, 0).r - b0) < 0.5 / 255.0 || d0 - dq <= 0.35) return false;
+    vec4 tq = texelFetch(uIn, q, 0); int cq = int(tq.g * 255.0 + 0.5) + (int(tq.b * 255.0 + 0.5) << 8) + (int(tq.a * 255.0 + 0.5) << 16) - 1;
+    if (cq >= 0 && cq / 25 == xz0) return false;   // the cell under or over it: where it stands (a lamp on a table, a wall's cap on the wall: their pictures' depths needn't agree)
+    if (d0 - dq > 1.0) return true;
+    // just behind, only a plain wall or floor: another object's piece there is part of the same build (a cut wall's end
+    // and the moulding it meets)
+    return texelFetch(uDepth, q, 0).a < 0.5 && (bakeFlags(q) & 8) == 0;
+  }
+  bool rimOutline(ivec2 q) {
+    if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) return false;
+    if (uUseBake != 1 && texelFetch(uBlk, q, 0).r * 255.0 <= 231.5) return false;   // (bricks' flags only with their shape)
+    return (int(texelFetch(uBake, q, 0).a * 255.0 + 0.5) & 4) != 0;
+  }
+  // the screen direction an object's edge faces at its outermost pixel (or the one just inside its outline): none inside it
+  vec2 rimDir(ivec2 px, int xz0) {
+    float d0 = depthAtPx(px), b0 = texelFetch(uBlk, px, 0).r; bool edge = false;
+    for (int k = 0; k < 4; k++) {
+      ivec2 dir = k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : ivec2(0, -1);
+      if (rimOpen(px + dir, d0, b0, xz0) || (rimOutline(px + dir) && rimOpen(px + dir * 2, d0, b0, xz0))) { edge = true; break; }
+    }
+    if (!edge) return vec2(0.0);
+    vec2 o = vec2(0.0);   // (read over a few pixels around, so it turns evenly along a curve or a slanted edge)
+    for (int k = 0; k < 8; k++) {
+      ivec2 dir = k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : k == 3 ? ivec2(0, -1) : k == 4 ? ivec2(1, 1) : k == 5 ? ivec2(-1, 1) : k == 6 ? ivec2(1, -1) : ivec2(-1, -1);
+      for (int st = 1; st <= 4; st++) if (rimOpen(px + dir * st, d0, b0, xz0)) { o += normalize(vec2(dir)) * (1.0 - float(st - 1) / 4.0); break; }
+    }
+    return dot(o, o) > 0.01 ? normalize(o) : vec2(0.0);
   }
   // lamps: a pool of light around each, fading to nothing at its reach, brighter on what faces it
   float lampLight(vec3 P, vec3 n) {
@@ -361,9 +393,29 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     float tone0 = texelFetch(uTone, ivec2(c, 0), 0).r; gC0 = c;
     vec3 nL = (uRelief > 0.0 || uEdge > 0.0) && !outline ? artNormal(px, n, thing && !baked, tone0) : n;   // the art's shape, for the light
     if (uPass == 4) {   // the highlights, all at once: the main light's and every lamp's shine on the art's bumps and edges (more than its flat surface gets), each in its colour
-      vec3 nB = n, hc = vec3(0.0), W = vec3(512.0, 256.0, 512.0); float m = smoothstep(0.1, 0.45, tone0);   // dark crevices don't shine
+      vec3 nB = n, hc = vec3(0.0), rc = vec3(0.0), W = vec3(512.0, 256.0, 512.0); float m = smoothstep(0.1, 0.45, tone0);   // dark crevices don't shine
       float hk = outline ? 0.0 : m * uHiK;   // (an outline takes none)
-      if (hk <= 0.004) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      if (uRim > 0.0 && !outline && uLampN > 0 && uLampPow > 0.0 && (thing || isAct || (bfl & 8) != 0)) {   // the lamps' rim light, along an object's edge facing each
+        vec2 o = rimDir(px, xz);
+        if (dot(o, o) > 0.0) {
+          vec3 eN = normalize(o.x * SCR_R - o.y * SCR_U); float rA = 0.0; vec3 rT = vec3(0.0);
+          for (int i = 0; i < 64; i++) {
+            if (i >= uLampN) break;
+            vec4 Lm = uLamp[i]; vec3 dv = Lm.xyz - P; float dist = length(dv), f = 1.0 - dist / (2.0 * Lm.w);   // (a glint on an edge carries further than the lamp's pool)
+            if (f <= 0.0 || abs(gBlk - uLampBlk[i]) < 0.5 / 255.0) continue;   // (nor on the lamp's own fixture: its art is drawn lit)
+            float g = smoothstep(0.15, 0.7, dot(eN, dv / max(dist, 1.0))) * 0.6 * (1.0 - exp(-2.2 * f * sqrt(f))) * uLampK[i] * uLampPow;   // (easing off close by: no white lines beside a lamp)
+            if (g * uRim < 0.004) continue;
+            if (uShadows == 1) g *= lampSeen(P / W + eN * vec3(0.04, 0.08, 0.04), Lm.xyz / W, uLampBlk[i]);
+            rA += g; rT += (0.55 + 0.45 * uLampCol[i]) * g;   // (toward a bright cream of the lamp's colour)
+          }
+          if (rA > 0.0) {   // each pixel of the line taken the same way toward that colour, whatever its own, so it reads as one clean line
+            float bk4 = gBlk * 255.0; int lut4 = bk4 > 231.5 ? 0 : int(texelFetch(uLutOf, ivec2(int(bk4 + 0.5), 0), 0).r * 255.0 + 0.5);
+            vec3 base = texelFetch(uPalTex, ivec2(c, lut4), 0).rgb;
+            rc = max(rT / rA - base, 0.0) * min(rA * uRim * 1.2, 0.85);
+          }
+        }
+      }
+      if (hk <= 0.004) { fragColor = vec4(clamp(rc, 0.0, 1.0), 1.0); return; }
       float lim = 0.002 / max(hk, 1e-3);   // less than this would not show
       if (uMain > 0.02) {
         float d = max(dot(nL, uSun), 0.0), d0 = max(dot(nB, uSun), 0.0);
@@ -381,7 +433,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
         if (uShadows == 1) hl *= lampSeen(P / W + n * vec3(0.03, 0.06, 0.03), Lm.xyz / W, uLampBlk[i]);
         hc += uLampCol[i] * hl * uLampK[i] * uLampPow * 2.2;
       }
-      fragColor = vec4(clamp(hc * hk, 0.0, 1.0), 1.0); return;
+      fragColor = vec4(clamp(hc * hk + rc, 0.0, 1.0), 1.0); return;
     }
     float nl = max(dot(nL, uSun), 0.0), sh = 1.0;
     float nG = dot(n, uSun);   // (its own facing: the art's bumps don't decide where shadows fall)
@@ -439,7 +491,7 @@ const roomLight = (() => {
     uShadows: { value: 1 }, uAO: { value: 0.6 }, uNeutral: { value: 12 }, uActN: { value: 0 },
     uAct: { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, uActH: { value: new Array(48).fill(1) },
     uLampN: { value: 0 }, uLamp: { value: Array.from({ length: 64 }, () => new THREE.Vector4()) }, uLampK: { value: new Array(64).fill(1) }, uLampCol: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 0.84, 0.6)) }, uLampPow: { value: 1 }, uMain: { value: 1 },
-    uPass: { value: 1 }, uDepth: { value: null }, uBlk: { value: null }, uSoft: { value: 0.5 }, uWallGrad: { value: 0.5 }, uWallShadows: { value: 0 }, uLightTex: { value: null }, uRelief: { value: 0.6 }, uEdge: { value: 0.8 }, uHiK: { value: 0.6 }, uShine: { value: 3 }, uHiLamp: { value: -1 }, uHiCol: { value: new THREE.Vector3(1, 0.94, 0.82) }, uFlk: { value: 0 }, uDeltaOut: { value: 0 }, uFlkE: { value: 0 }, uFlkS: { value: new THREE.Vector4(1, 1, 1, 1) }, uFlkTex: { value: null }, uRelight: { value: 0 }, uBlurR: { value: 3 }, uDebug: { value: 0 }, uTone: { value: tone }, uSize: { value: new THREE.Vector2() }, uContactK: { value: 0.6 }, uBake: { value: null }, uUseBake: { value: 1 }, uField: { value: null }, uCurve: { value: 1 }, uLampBlk: { value: new Float32Array(64).fill(-1) },
+    uPass: { value: 1 }, uDepth: { value: null }, uBlk: { value: null }, uSoft: { value: 0.5 }, uWallGrad: { value: 0.5 }, uWallShadows: { value: 0 }, uLightTex: { value: null }, uRelief: { value: 0.6 }, uEdge: { value: 0.8 }, uHiK: { value: 0.6 }, uRim: { value: 1 }, uShine: { value: 3 }, uHiLamp: { value: -1 }, uHiCol: { value: new THREE.Vector3(1, 0.94, 0.82) }, uFlk: { value: 0 }, uDeltaOut: { value: 0 }, uFlkE: { value: 0 }, uFlkS: { value: new THREE.Vector4(1, 1, 1, 1) }, uFlkTex: { value: null }, uRelight: { value: 0 }, uBlurR: { value: 3 }, uDebug: { value: 0 }, uTone: { value: tone }, uSize: { value: new THREE.Vector2() }, uContactK: { value: 0.6 }, uBake: { value: null }, uUseBake: { value: 1 }, uField: { value: null }, uCurve: { value: 1 }, uLampBlk: { value: new Float32Array(64).fill(-1) },
     uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) } };
   const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: ROOM_LIGHT_FRAG });

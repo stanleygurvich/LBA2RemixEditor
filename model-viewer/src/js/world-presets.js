@@ -30,7 +30,7 @@ function presetSwatch(p) {
 }
 // everything the world's look is made of, as plain values
 function worldSnap() {
-  return { room: { ao: lightCfg.ao, main: lampCfg.main, dither: !!enhU.uDither.value, soft: roomFx.soft, wallGrad: roomFx.wallGrad, wallShadows: !!roomFx.wallShadows, smooth: roomFx.smooth !== false, relight: !!roomFx.relight, relief: roomFx.relief, edge: roomFx.edge, hiK: roomFx.hiK, shine: roomFx.shine, lampTint: roomFx.lampTint ?? 0.5, hiCol: (roomFx.hiCol || [1, 0.94, 0.82]).slice() }, enh: lightCfg.on, lights: lampCfg.on, sky: atmo.preset, time: atmo.time, playing: atmo.playing, sun: lightCfg.sun, elev: lightCfg.elev, azim: lightCfg.azim,
+  return { room: { ao: lightCfg.ao, main: lampCfg.main, dither: !!enhU.uDither.value, soft: roomFx.soft, wallGrad: roomFx.wallGrad, wallShadows: !!roomFx.wallShadows, smooth: roomFx.smooth !== false, relight: !!roomFx.relight, relief: roomFx.relief, edge: roomFx.edge, hiK: roomFx.hiK, shine: roomFx.shine, lampTint: roomFx.lampTint ?? 0.5, rim: roomFx.rim ?? 1, hiCol: (roomFx.hiCol || [1, 0.94, 0.82]).slice() }, enh: lightCfg.on, lights: lampCfg.on, sky: atmo.preset, time: atmo.time, playing: atmo.playing, sun: lightCfg.sun, elev: lightCfg.elev, azim: lightCfg.azim,
     amb: enhU.uAmbient.value, baked: enhU.uBaked.value, mist: enhU.uMist.value, shadows: lightCfg.shadows, shReach: lightCfg.shadowReach, shFade: lightCfg.shadowFade, shFadeA: lightCfg.shadowFadeA,
     rain: rainCfg.rain, wet: rainCfg.wet, lampPow: lampCfg.pow, lampReach: lampCfg.reach, art: JSON.parse(JSON.stringify(artCfg)), sea: { ...seaCfg }, grassCol: { ...gTintCfg } };
 }
@@ -47,7 +47,7 @@ function worldApply(W) {
       const R = W.room || {};
       lightPut({ amb: W.amb, baked: W.baked, ao: R.ao ?? lightCfg.ao, main: R.main ?? lampCfg.main, shadows: W.shadows !== false, dither: R.dither ?? !!enhU.uDither.value });
       lampCfg.pow = W.lampPow ?? 1; lampCfg.reach = W.lampReach ?? 4; opt('lpLamp').value = Math.round(lampCfg.pow * 100); opt('lpReach').value = lampCfg.reach;
-      if (R.soft !== undefined) { roomFx.soft = R.soft; roomFx.wallGrad = R.wallGrad ?? roomFx.wallGrad; roomFx.wallShadows = !!R.wallShadows; if (R.smooth !== undefined) roomFx.smooth = R.smooth; if (R.relight !== undefined) roomFx.relight = R.relight; for (const key of ['relief', 'edge', 'hiK', 'shine', 'hiCol', 'lampTint']) if (R[key] !== undefined) roomFx[key] = Array.isArray(R[key]) ? R[key].slice() : R[key]; saveRoomFx(); syncRoomFx(); }
+      if (R.soft !== undefined) { roomFx.soft = R.soft; roomFx.wallGrad = R.wallGrad ?? roomFx.wallGrad; roomFx.wallShadows = !!R.wallShadows; if (R.smooth !== undefined) roomFx.smooth = R.smooth; if (R.relight !== undefined) roomFx.relight = R.relight; for (const key of ['relief', 'edge', 'hiK', 'shine', 'hiCol', 'lampTint', 'rim']) if (R[key] !== undefined) roomFx[key] = Array.isArray(R[key]) ? R[key].slice() : R[key]; saveRoomFx(); syncRoomFx(); }
     }
     worldDone(); relightRoomSoon(); return;
   }

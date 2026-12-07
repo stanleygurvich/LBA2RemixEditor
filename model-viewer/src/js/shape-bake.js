@@ -498,7 +498,7 @@ function relightRoom(r, grid, sc, clut, pal) {
   }
   const D = roomLight.inTex.image.data; roomLight.U.uBlk.value = roomLight.blkTex; roomLight.U.uBake.value = roomLight.bakeTex; roomLight.U.uUseBake.value = roomFx.bake === false ? 0 : 1; roomLight.U.uField.value = roomLight.field || null; roomLight.U.uCurve.value = roomFx.curve ?? 1;
   const U = roomLight.U, cast = roomCasters(sc);   // for shadows (when on) and contact shadows
-  U.uIn.value = roomLight.inTex; U.uBox.value.set(x0, y0); U.uSunRef.value.copy(sceneLight(sc)); U.uShadows.value = lightCfg.shadows ? 1 : 0; U.uAO.value = lightCfg.ao; U.uSoft.value = roomFx.soft; U.uWallGrad.value = roomFx.wallGrad; U.uWallShadows.value = roomFx.wallShadows ? 1 : 0; U.uRelight.value = roomFx.relight ? 1 : 0; U.uRelief.value = roomFx.relief; U.uEdge.value = roomFx.edge; U.uHiK.value = roomFx.hiK; U.uShine.value = roomFx.shine; enhU.uSeeLight.value = roomView.see === 1 ? 1 : 0; enhU.uSeeGradeOn.value = 0; U.uDebug.value = roomView.see; U.uBlurR.value = roomFx.smooth ? Math.round(2 + 4 * roomFx.soft) : 0;
+  U.uIn.value = roomLight.inTex; U.uBox.value.set(x0, y0); U.uSunRef.value.copy(sceneLight(sc)); U.uShadows.value = lightCfg.shadows ? 1 : 0; U.uAO.value = lightCfg.ao; U.uSoft.value = roomFx.soft; U.uWallGrad.value = roomFx.wallGrad; U.uWallShadows.value = roomFx.wallShadows ? 1 : 0; U.uRelight.value = roomFx.relight ? 1 : 0; U.uRelief.value = roomFx.relief; U.uEdge.value = roomFx.edge; U.uHiK.value = roomFx.hiK; U.uRim.value = roomFx.rim ?? 1; U.uShine.value = roomFx.shine; enhU.uSeeLight.value = roomView.see === 1 ? 1 : 0; enhU.uSeeGradeOn.value = 0; U.uDebug.value = roomView.see; U.uBlurR.value = roomFx.smooth ? Math.round(2 + 4 * roomFx.soft) : 0;
   roomLight.lamps = lamps; U.uLampN.value = lamps.length;
   const lampBlk = q => {   // the block a lamp sits in (its fixture), as the block texture holds it
     if (!q[5]) return -1;   // (a gem's light: no fixture)
@@ -557,9 +557,9 @@ function relightRoom(r, grid, sc, clut, pal) {
   // the highlights: the main light's and every lamp's in one pass, put into the picture's colours (not drawn over it each frame)
   if (!part) {
     roomLight.hiRGB = null; roomLight.hiRaw = null; roomLight.hi = null; roomLight.hiOn = false;
-    if (roomFx.hiK > 0 && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
+    if (roomLight.lit && ((roomFx.hiK > 0 && lampCfg.main > 0.02) || ((roomFx.hiK > 0 || (roomFx.rim ?? 1) > 0) && lamps.length && lampPow() > 0.001))) {
       mkRT('rtH');
-      const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
+      const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4; U.uPalTex.value = roomLight.palTex; U.uLutOf.value = roomLight.lutOf;   // (the rims read the art's colours)
       isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;
       roomLight.hiOn = true;   // (read by pass 5; the flicker reads its pixels' share where it needs them)
     }
