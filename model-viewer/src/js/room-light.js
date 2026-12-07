@@ -252,18 +252,18 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     return (int(texelFetch(uBake, q, 0).a * 255.0 + 0.5) & 4) != 0;
   }
   // the screen direction an object's edge faces near a pixel (xy), and how far in from it the pixel lies (z: 1 its outermost
-  // pixel, or the one just inside its outline; up to 4; 0: no edge that near)
+  // pixel, or the one just inside its outline; up to 5; 0: no edge that near)
   vec3 rimDir(ivec2 px, int xz0) {
     float d0 = depthAtPx(px), b0 = texelFetch(uBlk, px, 0).r, dm = 99.0; vec2 o = vec2(0.0);
     for (int k = 0; k < 8; k++) {
       ivec2 dir = k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : k == 3 ? ivec2(0, -1) : k == 4 ? ivec2(1, 1) : k == 5 ? ivec2(-1, 1) : k == 6 ? ivec2(1, -1) : ivec2(-1, -1);
       bool ol = k < 4 && rimOutline(px + dir);   // (a dark outline between: counted from inside it)
-      for (int st = 1; st <= 5; st++) if (rimOpen(px + dir * st, d0, b0, xz0)) {
+      for (int st = 1; st <= 6; st++) if (rimOpen(px + dir * st, d0, b0, xz0)) {
         if (k < 4) dm = min(dm, float(ol && st > 1 ? st - 1 : st));
-        o += normalize(vec2(dir)) * (1.0 - float(st - 1) / 5.0); break;   // (read over a few pixels around, so it turns evenly along a curve or a slant)
+        o += normalize(vec2(dir)) * (1.0 - float(st - 1) / 6.0); break;   // (read over a few pixels around, so it turns evenly along a curve or a slant)
       }
     }
-    return dm <= 4.0 && dot(o, o) > 0.01 ? vec3(normalize(o), dm) : vec3(0.0);
+    return dm <= 5.0 && dot(o, o) > 0.01 ? vec3(normalize(o), dm) : vec3(0.0);
   }
   // lamps: a pool of light around each, fading to nothing at its reach, brighter on what faces it
   float lampLight(vec3 P, vec3 n) {
@@ -397,7 +397,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
       if (uRim > 0.0 && !outline && uLampN > 0 && uLampPow > 0.0 && (thing || isAct || (bfl & 8) != 0)) {   // the lamps' rim light, along an object's edge facing each
         vec3 rd = rimDir(px, xz);
         if (rd.z > 0.0) {
-          vec2 o = rd.xy; float wf = pow(0.55, rd.z - 1.0);   // (fading inward from the edge)
+          vec2 o = rd.xy; float wf = pow(0.7, rd.z - 1.0);   // (fading gently inward from the edge)
           vec3 eN = normalize(o.x * SCR_R - o.y * SCR_U); float rA = 0.0; vec3 rT = vec3(0.0), rL = vec3(0.0);
           for (int i = 0; i < 64; i++) {
             if (i >= uLampN) break;
@@ -412,7 +412,8 @@ const ROOM_LIGHT_FRAG = /* glsl */`
             float bk4 = gBlk * 255.0; int lut4 = bk4 > 231.5 ? 0 : int(texelFetch(uLutOf, ivec2(int(bk4 + 0.5), 0), 0).r * 255.0 + 0.5);
             vec3 base = texelFetch(uPalTex, ivec2(c, lut4), 0).rgb;
             float ra = min(rA * uRim * 1.2, 0.85);
-            rc = rd.z < 1.5 ? max(rT / rA - base, 0.0) * ra : base * (rL / rA) * ra * wf * 1.6;   // (inside: lit in its own colour, fading)
+            rc = min(base * (rL / rA) * ra * wf * 1.1, max(rT / rA - base, 0.0));   // lit in its own colour, fading inward (never past the cream)
+            if (rd.z < 1.5) rc += max(rT / rA - base, 0.0) * ra * 0.25;   // (and a faint line on the edge itself)
           }
         }
       }
