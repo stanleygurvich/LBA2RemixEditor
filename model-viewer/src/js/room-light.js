@@ -48,6 +48,8 @@ const ROOM_LIGHT_FRAG = /* glsl */`
   }
   int bakeFlags(ivec2 q) { return uUseBake == 1 ? int(texelFetch(uBake, q, 0).a * 255.0 + 0.5) : 0; }
   uniform sampler2D uShadowTex; uniform int uShTex;   // the sun's shadows as kept (pass 6)
+  uniform sampler2D uSheenTex; uniform float uSheen;   // the curved surfaces' soft sheen (pass 7), and how strong
+  const vec3 ART_L = vec3(0.0, 0.6768, 0.7362);   // the light the bricks were drawn with
   uniform sampler2D uHiTex, uPalTex, uLutOf; uniform int uHasHi, uSee; uniform float uCapL, uKL, uTintK, uSwing[64]; uniform vec3 uLampColN[64];   // pass 5: the colours
   uniform sampler2D uLightTex; uniform int uRelight; uniform float uBlurR; uniform int uDebug;   // uDebug: 1 light, 2 shadows, 3 corners, 4 faces   // pass 2: the light's change, smoothed; faces shaded by the sun or not   // the block this pixel is part of: its own parts don't shade it
   out vec4 fragColor;
@@ -253,6 +255,38 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec4 tin = texelFetch(uIn, px, 0);
     int c = int(tin.r * 255.0 + 0.5);
+    if (uPass == 7) {   // a curve's soft sheen: the same object's same material round it runs smoothly along its ramp (a plane fitted to the steps: its slope, how far they stray), and this is its bright part
+      fragColor = vec4(0.0);
+      if (tin.g + tin.b + tin.a <= 0.0) return;
+      float ob = texelFetch(uBlk, px, 0).r; bool act7 = ob * 255.0 > 231.5;
+      int cl7 = int(tin.g * 255.0 + 0.5) + (int(tin.b * 255.0 + 0.5) << 8) + (int(tin.a * 255.0 + 0.5) << 16) - 1, xz7 = cl7 / 25;
+      bool thing7 = rawAt(ivec3(xz7 % 64, cl7 % 25, xz7 / 64)) >= 128;
+      if (!act7 && !thing7 && texelFetch(uLutOf, ivec2(int(ob * 255.0 + 0.5), 0), 0).g < 0.5) return;   // (floors and walls: blocks laid all over the room)
+      int r0 = c >> 4; if (r0 == 0 || r0 == 15) return;   // (the special colours)
+      float sA = 0.0, sB = 0.0, sC = 0.0, sD = 0.0, sE = 0.0, sF = 0.0, q0 = 0.0, q1 = 0.0, q2 = 0.0, qq = 0.0, all = 0.0, lo = 16.0, hi = -1.0;
+      for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) {
+        ivec2 q = px + ivec2(dx, dy); if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) continue;
+        vec4 tq = texelFetch(uIn, q, 0); if (tq.g + tq.b + tq.a <= 0.0 || abs(texelFetch(uBlk, q, 0).r - ob) > 0.5 / 255.0) continue;   // (the air, another object)
+        float wq = exp(-float(dx * dx + dy * dy) / 8.0); all += wq;
+        int cq = int(tq.r * 255.0 + 0.5); if ((cq >> 4) != r0) continue;
+        float p = float(cq & 15), fx = float(dx), fy = float(dy); lo = min(lo, p); hi = max(hi, p);
+        sA += wq; sB += wq * fx; sC += wq * fy; sD += wq * fx * fx; sE += wq * fx * fy; sF += wq * fy * fy; q0 += wq * p; q1 += wq * fx * p; q2 += wq * fy * p; qq += wq * p * p;
+      }
+      for (int k = 0; k < 16; k++) {   // (its range, a little further out)
+        float an = float(k) * 0.3927; ivec2 q = px + ivec2(round(8.0 * cos(an)), round(8.0 * sin(an)));
+        if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) continue;
+        vec4 tq = texelFetch(uIn, q, 0); if (tq.g + tq.b + tq.a <= 0.0 || abs(texelFetch(uBlk, q, 0).r - ob) > 0.5 / 255.0) continue;
+        int cq = int(tq.r * 255.0 + 0.5); if ((cq >> 4) != r0) continue;
+        lo = min(lo, float(cq & 15)); hi = max(hi, float(cq & 15));
+      }
+      if (all <= 0.0 || sA / all < 0.45 || hi - lo < 2.0) return;
+      float det = sA * (sD * sF - sE * sE) - sB * (sB * sF - sE * sC) + sC * (sB * sE - sD * sC); if (abs(det) < 1e-5) return;
+      float i00 = (sD * sF - sE * sE) / det, i01 = (sC * sE - sB * sF) / det, i02 = (sB * sE - sC * sD) / det, i11 = (sA * sF - sC * sC) / det, i12 = (sB * sC - sA * sE) / det, i22 = (sA * sD - sB * sB) / det;
+      float a0 = i00 * q0 + i01 * q1 + i02 * q2, gx = i01 * q0 + i11 * q1 + i12 * q2, gy = i02 * q0 + i12 * q1 + i22 * q2;
+      float rss = qq - 2.0 * (a0 * q0 + gx * q1 + gy * q2) + a0 * a0 * sA + gx * gx * sD + gy * gy * sF + 2.0 * (a0 * gx * sB + a0 * gy * sC + gx * gy * sE);
+      float fm = sA / all, wC = fm * fm * smoothstep(0.06, 0.25, length(vec2(gx, gy))) * (1.0 - smoothstep(0.4, 1.0, sqrt(max(rss, 0.0) / sA)));
+      fragColor = vec4(wC * pow(clamp(a0 / 13.0, 0.0, 1.0), 2.5), 0.0, 0.0, 1.0); return;
+    }
     if (uPass == 5) {   // the picture's colours from the light pass (uLightTex: the shaded colour, light level, lamps' share, lamp)
       if (tin.g + tin.b + tin.a <= 0.0) { fragColor = vec4(0.0); return; }   // (no brick, no sprite object: clear)
       vec4 lo = texelFetch(uLightTex, px, 0);
@@ -360,28 +394,31 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     if (uPass == 6) { float s6 = 1.0; if (uShadows == 1 && dot(n, uSun) > -0.1) s6 = softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)); fragColor = vec4(s6, 0.0, 0.0, 1.0); return; }   // the sun's shadows, kept
     float tone0 = texelFetch(uTone, ivec2(c, 0), 0).r; gC0 = c;
     vec3 nL = (uRelief > 0.0 || uEdge > 0.0) && !outline ? artNormal(px, n, thing && !baked, tone0) : n;   // the art's shape, for the light
-    if (uPass == 4 && outline) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }   // an outline takes no highlight
-    if (uPass == 4) {   // the highlights, all at once: the main light's and every lamp's shine on the art's bumps and edges (more than its flat surface gets), each in its colour
-      vec3 nB = n, hc = vec3(0.0), W = vec3(512.0, 256.0, 512.0); float m = smoothstep(0.1, 0.45, tone0);   // dark crevices don't shine
-      if (m * uHiK <= 0.004) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-      float lim = 0.002 / max(m * uHiK, 1e-3);   // less than this would not show
+    if (uPass == 4) {   // the highlights, all at once: the main light's and every lamp's shine on the art's bumps and edges (more than its flat surface gets), each in its colour; and the curved surfaces' soft sheen
+      vec3 nB = n, hc = vec3(0.0), sc = vec3(0.0), W = vec3(512.0, 256.0, 512.0); float m = smoothstep(0.1, 0.45, tone0);   // dark crevices don't shine
+      float hk = outline ? 0.0 : m * uHiK, shv = outline ? 0.0 : uSheen * texelFetch(uSheenTex, px, 0).r;   // (an outline takes neither)
+      if (hk <= 0.004 && shv <= 0.004) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      float lim = 0.002 / max(hk, 1e-3), shS = uShadows == 1 && uShTex == 1 ? texelFetch(uShadowTex, px, 0).r : 1.0;   // (less than lim would not show)
       if (uMain > 0.02) {
-        float d = max(dot(nL, uSun), 0.0), d0 = max(dot(nB, uSun), 0.0);
-        float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine));
-        if (hl * uMain > lim && uShadows == 1) hl *= uShTex == 1 ? texelFetch(uShadowTex, px, 0).r : spriteShadow(P / W + n * vec3(0.03, 0.06, 0.03), normalize(uSun / W));
-        hc = hl * uMain > lim ? uHiCol * hl * uMain : vec3(0.0);
+        if (hk > 0.004) {
+          float d = max(dot(nL, uSun), 0.0), d0 = max(dot(nB, uSun), 0.0);
+          float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine));
+          if (hl * uMain > lim && uShadows == 1) hl *= uShTex == 1 ? shS : spriteShadow(P / W + n * vec3(0.03, 0.06, 0.03), normalize(uSun / W));
+          if (hl * uMain > lim) hc = uHiCol * hl * uMain;
+        }
+        if (shv > 0.004) sc = uHiCol * uMain * smoothstep(0.3, 0.9, dot(normalize(uSun), ART_L)) * shS;   // (the art's brightest part faces the sun as far as the sun is where the art's light was)
       }
       for (int i = 0; i < 64; i++) {
         if (i >= uLampN) break;
         vec4 Lm = uLamp[i]; vec3 dv = Lm.xyz - P; float dist = length(dv), f = 1.0 - dist / Lm.w;
         if (f <= 0.0) continue;
-        vec3 Ld = dv / max(dist, 1.0); float d = max(dot(nL, Ld), 0.0), d0 = max(dot(nB, Ld), 0.0);
-        float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine)) * f * f;
-        if (hl * uLampK[i] * uLampPow * 2.2 <= lim) continue;
-        if (uShadows == 1) hl *= lampSeen(P / W + n * vec3(0.03, 0.06, 0.03), Lm.xyz / W, uLampBlk[i]);
-        hc += uLampCol[i] * hl * uLampK[i] * uLampPow * 2.2;
+        float hl = 0.0, sl = shv > 0.004 ? f * f * uLampK[i] * uLampPow * 0.8 : 0.0;
+        if (hk > 0.004) { vec3 Ld = dv / max(dist, 1.0); float d = max(dot(nL, Ld), 0.0), d0 = max(dot(nB, Ld), 0.0); hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine)) * f * f; if (hl * uLampK[i] * uLampPow * 2.2 <= lim) hl = 0.0; }
+        if (hl <= 0.0 && sl * shv < 0.003) continue;
+        float seen = uShadows == 1 ? lampSeen(P / W + n * vec3(0.03, 0.06, 0.03), Lm.xyz / W, uLampBlk[i]) : 1.0;
+        hc += uLampCol[i] * hl * uLampK[i] * uLampPow * 2.2 * seen; sc += uLampCol[i] * sl * seen;
       }
-      fragColor = vec4(clamp(hc * m * uHiK, 0.0, 1.0), 1.0); return;
+      fragColor = vec4(clamp(hc * hk + sc * shv * 0.85, 0.0, 1.0), 1.0); return;
     }
     float nl = max(dot(nL, uSun), 0.0), sh = 1.0;
     float nG = dot(n, uSun);   // (its own facing: the art's bumps don't decide where shadows fall)
@@ -420,6 +457,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     float tone = texelFetch(uTone, ivec2(c, 0), 0).r, wt = 0.35 + 2.6 * tone * (1.0 - tone);
     float L = float(uNeutral) + 15.0 * (1.0 - uBaked) * delta * wt;
     if (uDebug == 4) { fragColor = vec4(n * 0.5 + 0.5, 1.0); return; }
+    if (uDebug == 6) { fragColor = vec4(vec3(texelFetch(uSheenTex, px, 0).r), 1.0); return; }   // where a curve's sheen goes, and how much
     if (uDebug >= 2) { fragColor = vec4(uDebug == 2 ? sh : uDebug == 3 ? ao : uDebug == 5 ? clamp(0.5 + 0.55 * dot(nL, normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0) : thing ? 0.12 : n.y > 0.5 ? 1.0 : n.x > 0.5 ? 0.66 : 0.38, 0.0, 0.0, 1.0); return; }
     if (uDebug == 1 && uBlurR < 1.0) { fragColor = vec4(clamp((float(uNeutral) + 15.0 * (1.0 - uBaked) * delta) / 15.0, 0.0, 1.0), 0.0, 0.0, 1.0); return; }
     if (uBlurR >= 1.0 || uDeltaOut == 1) {   // the change itself, for pass 2 to smooth (two bytes)
@@ -440,7 +478,7 @@ const roomLight = (() => {
     uAct: { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, uActH: { value: new Array(48).fill(1) },
     uLampN: { value: 0 }, uLamp: { value: Array.from({ length: 64 }, () => new THREE.Vector4()) }, uLampK: { value: new Array(64).fill(1) }, uLampCol: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 0.84, 0.6)) }, uLampPow: { value: 1 }, uMain: { value: 1 },
     uPass: { value: 1 }, uDepth: { value: null }, uBlk: { value: null }, uSoft: { value: 0.5 }, uWallGrad: { value: 0.5 }, uWallShadows: { value: 0 }, uLightTex: { value: null }, uRelief: { value: 0.6 }, uEdge: { value: 0.8 }, uHiK: { value: 0.6 }, uShine: { value: 3 }, uHiLamp: { value: -1 }, uHiCol: { value: new THREE.Vector3(1, 0.94, 0.82) }, uFlk: { value: 0 }, uDeltaOut: { value: 0 }, uFlkE: { value: 0 }, uFlkS: { value: new THREE.Vector4(1, 1, 1, 1) }, uFlkTex: { value: null }, uRelight: { value: 0 }, uBlurR: { value: 3 }, uDebug: { value: 0 }, uTone: { value: tone }, uSize: { value: new THREE.Vector2() }, uContactK: { value: 0.6 }, uBake: { value: null }, uUseBake: { value: 1 }, uField: { value: null }, uCurve: { value: 1 }, uLampBlk: { value: new Float32Array(64).fill(-1) },
-    uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) } };
+    uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uSheenTex: { value: null }, uSheen: { value: 0.6 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) } };
   const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: ROOM_LIGHT_FRAG });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
@@ -514,7 +552,7 @@ function roomCasters(sc) {
   if (!sc || !opt('optActors').checked) return [];
   const out = [];
   for (const o of [{ ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, flags: 0 }, ...sc.actors]) {
-    if (o.flags & (SPRITE_3D | OBJ_INVISIBLE | (1 << 12))) continue;
+    if ((o.flags & (SPRITE_3D | OBJ_INVISIBLE | (1 << 12))) || o.body === 255) continue;
     const m = actorModel(o); if (!m) continue;
     const b = modelBox(m), hh = Math.max((b.max.y - b.min.y) / 2, 64);
     out.push([o.x, o.y + b.min.y + hh, o.z, Math.max(Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.42, 64), hh]);

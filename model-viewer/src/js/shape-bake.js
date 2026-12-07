@@ -197,6 +197,21 @@ function spriteDist(spr) {
   for (let i = 0; i < W * H; i++) if (D[i] === 9) D[i] = 3;
   return (spr._dist = D);
 }
+function spriteOutline(spr, pal) {   // a sprite's dark rim (the bake's rule for bricks): within 2 px of its edge, at the bottom of its ramp, clearly darker 2 px in
+  const key = picId(pal); if (spr._outl && spr._outl.key === key) return spr._outl.m;
+  const W = spr.w, H = spr.h, D = spriteDist(spr), M = new Uint8Array(W * H), lum = c => 0.299 * pal[c * 3] + 0.587 * pal[c * 3 + 1] + 0.114 * pal[c * 3 + 2];
+  const air = (X, Y) => X < 0 || Y < 0 || X >= W || Y >= H || !spr.mask[Y * W + X];
+  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+    const i = Y * W + X; if (!spr.mask[i] || D[i] > 2) continue;
+    const c = spr.px[i]; if (!(lum(c) < 32 && ((c & 15) <= 2 || c === 0 || c === 240))) continue;
+    let ax = 0, ay = 0;
+    for (const [dx, dy] of BAKE_DIRS) for (let st = 1; st <= 2; st++) { if (!air(X + dx * st, Y + dy * st)) continue; const l = Math.hypot(dx, dy) * st; ax += dx / l; ay += dy / l; break; }
+    const al = Math.hypot(ax, ay); if (!(al > 0)) continue;
+    const xi = Math.round(X - ax / al * 2), yi = Math.round(Y - ay / al * 2);
+    if (!air(xi, yi) && lum(spr.px[yi * W + xi]) >= 1.6 * Math.max(lum(c), 8)) M[i] = 1;
+  }
+  spr._outl = { key, m: M }; return M;
+}
 function roomActorLayer(r, sc) {
   roomLight.act = null;
   if (!sc || !opt('optActors').checked) return null;
@@ -206,13 +221,13 @@ function roomActorLayer(r, sc) {
   const VN = [0.6155, 0.4924, 0.6155];
   let A = null, n = 0, sig = 17;
   for (const k of order) {
-    const o = list[k]; if (!(o.flags & SPRITE_3D)) continue;
+    const o = list[k]; if (!(o.flags & SPRITE_3D) || (o.flags & OBJ_INVISIBLE)) continue;
     const spr = actorPicture(o); if (!spr) continue;
     const clipped = (o.flags & SPRITE_CLIP) !== 0, door = clipped ? trackDoor(o) : null, open = door && isoView.doorsOpen && isoView.doorsOpen.has(o.index);
     const ox = o.x + (open ? door.dx : 0), oz = o.z + (open ? door.dz : 0), [qx, qy] = isoProject(ox, o.y, oz);
     const sx = Math.round(qx) + spr.dx + spr.hx, sy = Math.round(qy) + spr.dy + spr.hy;
     const [ox0, oy0] = isoProject(0, 0, 0), clip = clipped ? [o.info[0] + ox0, o.info[1] + oy0, o.info[2] + ox0, o.info[3] + oy0] : null;
-    const cover = spriteCover(o, spr, clipped), Dm = spriteDist(spr), b = spr.box;
+    const cover = spriteCover(o, spr, clipped), Dm = spriteDist(spr), b = spr.box, OL = spriteOutline(spr, interiorPalette().pal);
     // its box in cells (a level 256 high, a cell 512 wide); along the view a step of t cells in x and z rises 1.6 levels
     const bx0 = (ox + Math.min(b[0], b[1])) / 512, bx1 = (ox + Math.max(b[0], b[1])) / 512, by0 = (o.y + Math.min(b[2], b[3])) / 256, by1 = (o.y + Math.max(b[2], b[3])) / 256, bz0 = (oz + Math.min(b[4], b[5])) / 512, bz1 = (oz + Math.max(b[4], b[5])) / 512;
     if (!(bx1 > bx0 && bz1 > bz0 && by1 > by0)) continue;
@@ -232,7 +247,13 @@ function roomActorLayer(r, sc) {
       const Ac = (gx + 0.5 - ISO_OX - 24) / 24, Sw0 = (gy + 0.5 - ISO_OY - 15) / 12, X0 = (Sw0 + Ac) / 2, Z0 = (Sw0 - Ac) / 2;
       const lo = Math.max(bx0 - X0, bz0 - Z0, by0 / 1.6), hx = bx1 - X0, hz = bz1 - Z0, hy = by1 / 1.6, hi = Math.min(hx, hz, hy);
       let tt, f;
-      if (lo <= hi) { tt = hi; f = hi === hy ? [0, 1, 0] : hi === hx ? [1, 0, 0] : [0, 0, 1]; }
+      if (lo <= hi) {
+        tt = hi; f = hi === hy ? [0, 1, 0] : hi === hx ? [1, 0, 0] : [0, 0, 1];
+        if (hi !== hy) {   // (a side: turned toward the other side near their upright corner)
+          const rw = 0.35 * Math.min(bx1 - bx0, bz1 - bz0), d = hi === hx ? bz1 - (Z0 + tt) : bx1 - (X0 + tt);
+          if (d < rw) { const t = 0.5 * (1 - Math.max(0, d) / rw); f = hi === hx ? [1 - t, 0, t] : [t, 0, 1 - t]; }
+        }
+      }
       else { tt = Math.min(hi, Math.max(lo, (lo + hi) / 2)); f = VN; }   // drawn past its box (an overhang): facing you, about its front
       const X = X0 + tt, Z = Z0 + tt, Yc = 1.6 * tt;
       const cx = Math.max(0, Math.min(63, Math.floor(X - 1e-3))), cz = Math.max(0, Math.min(63, Math.floor(Z - 1e-3))), cy = Math.max(0, Math.min(CUBE_Y - 1, Math.floor(Yc - 1e-3)));
@@ -240,7 +261,7 @@ function roomActorLayer(r, sc) {
       const nn = v3n([f[0] + VN[0] * 0.35, f[1] + VN[1] * 0.35, f[2] + VN[2] * 0.35]), e = octEnc(nn), q = iy * w + ix, o4 = q * 4;
       if (!A.m[q]) A.touched.push(q);
       A.m[q] = 1; A.idx[q] = spr.px[t0]; A.cell[q] = (cz * 64 + cx) * CUBE_Y + cy; A.blk[q] = blkId; A.k[q] = k;
-      A.bk[o4] = e[0]; A.bk[o4 + 1] = e[1]; A.bk[o4 + 2] = Math.round(S / 4 * 255); A.bk[o4 + 3] = Math.max(1, Dm[t0]);
+      A.bk[o4] = e[0]; A.bk[o4 + 1] = e[1]; A.bk[o4 + 2] = Math.round(S / 4 * 255); A.bk[o4 + 3] = Math.max(1, Dm[t0]) | (OL[t0] << 2);
     }
   }
   if (A) { A.sig = sig; A.w = w; roomLight.act = A; }
@@ -382,14 +403,21 @@ function castRegion(A, B, x0, y0, w, h, R) {
   if (rx1 <= rx0 || ry1 <= ry0) return 'same';
   return (rx1 - rx0) * (ry1 - ry0) > 0.5 * w * h ? null : [rx0, ry0, rx1, ry1];
 }
+function roomObjFlags(grid, lib) {   // each block: an object (six copies or fewer here) or not
+  if (roomLight.objKey === roomLight.vKey || !roomLight.lutOf) return;
+  const n = new Int32Array(256); for (const ci of roomLight.drawnCi || []) n[grid.cells[ci]]++;
+  const LD = roomLight.lutOf.image.data;
+  for (let b = 1; b < 256; b++) { const blk = lib.blocks[b - 1], vol = blk ? Math.max(1, blk.dx * blk.dy * blk.dz) : 1; LD[b * 2 + 1] = n[b] > 0 && n[b] / vol <= 6.5 ? 255 : 0; }
+  roomLight.lutOf.needsUpdate = true; roomLight.objKey = roomLight.vKey;
+}
 function roomPalTex(pal, rc) {
   const key = `${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`; if (roomLight.palKey === key && roomLight.palTex) return;
   const rows = rc ? rc.luts.length : 1, D = new Uint8Array(256 * rows * 4);
   for (let q = 0; q < rows; q++) { const Pq = q === 0 ? pal : rc.luts[q]; for (let c = 0; c < 256; c++) { const o = (q * 256 + c) * 4; D[o] = Pq[c * 3]; D[o + 1] = Pq[c * 3 + 1]; D[o + 2] = Pq[c * 3 + 2]; D[o + 3] = 255; } }
   if (roomLight.palTex) roomLight.palTex.dispose();
   const t = roomLight.palTex = new THREE.DataTexture(D, 256, rows, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
-  if (!roomLight.lutOf) { const L = roomLight.lutOf = new THREE.DataTexture(new Uint8Array(256), 256, 1, THREE.RedFormat); L.magFilter = L.minFilter = THREE.NearestFilter; L.unpackAlignment = 1; }
-  roomLight.lutOf.image.data.fill(0); if (rc) roomLight.lutOf.image.data.set(rc.of); roomLight.lutOf.needsUpdate = true;
+  if (!roomLight.lutOf) { const L = roomLight.lutOf = new THREE.DataTexture(new Uint8Array(512), 256, 1, THREE.RGFormat); L.magFilter = L.minFilter = THREE.NearestFilter; L.unpackAlignment = 2; }
+  { const LD = roomLight.lutOf.image.data; for (let b = 0; b < 256; b++) LD[b * 2] = rc ? rc.of[b] : 0; } roomLight.lutOf.needsUpdate = true;   // (red: the recolour table; green: an object, roomObjFlags)
   roomLight.palKey = key;
 }
 // a brick drawn lower or thinner than its cube: a wall's cap, a piece of an arc or a moulding, a small part, a floor set low
@@ -468,7 +496,9 @@ function relightRoom(r, grid, sc, clut, pal) {
       let tl = tileOf.get(cell);
       if (tl === undefined) { const blk = lib.blocks[C[cell * 2] - 1], e = blk && blk.bricks[C[cell * 2 + 1]]; tl = e && e.brick && e.brick !== forbidden ? brickBake(state.bkg, e.brick, pal, blockBakeCtx(state.bkg, lib, grid.style, C[cell * 2] - 1, forbidden)) : null; tileOf.set(cell, tl); }
       if (tl) { const cy = cell % CUBE_Y, xz = (cell / CUBE_Y) | 0, cx = xz % 64, cz = (xz / 64) | 0, X = x + x0 - (24 * (cx - cz) + ISO_OX), Y = y + y0 - (12 * (cx + cz) - 15 * cy + ISO_OY);
-        if (X >= 0 && Y >= 0 && X < 48 && Y < 38) { const q = (Y * 48 + X) * 4; BK[o] = tl[q]; BK[o + 1] = tl[q + 1]; BK[o + 2] = tl[q + 2]; BK[o + 3] = tl[q + 3]; DP[i] = cx + cz + tl[q + 2] / 255 * 4; } }
+        if (X >= 0 && Y >= 0 && X < 48 && Y < 38) {
+          const q = (Y * 48 + X) * 4; BK[o] = tl[q]; BK[o + 1] = tl[q + 1]; BK[o + 2] = tl[q + 2]; BK[o + 3] = tl[q + 3]; DP[i] = cx + cz + tl[q + 2] / 255 * 4;
+        } }
     }
     if (roomFx.bake !== false) roomLight.wallTopPx = wallTops(r, x0, y0, w, h, BK, D0, roomLight.act && roomLight.act.w === w ? roomLight.act : null);
     roomLight.inTex.needsUpdate = true; roomLight.blkTex.needsUpdate = true; roomLight.bakeTex.needsUpdate = true; roomLight.texGeo = geo; roomLight.depthGeo = null;
@@ -494,13 +524,17 @@ function relightRoom(r, grid, sc, clut, pal) {
   profMark('relight: textures');
   const mkRT = k => {
     if (!roomLight[k]) roomLight[k] = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-    else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtS') roomLight.shKey = null; }
+    else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtS') roomLight.shKey = null; if (k === 'rtSh') roomLight.sheenGeo = null; }
   };
   U.uSize.value.set(w, h); U.uDepth.value = null; U.uLightTex.value = null;   // a texture being drawn into can't be read in the same pass
   // pass 0: the picture's depth from the bricks' shapes (only when the room changed); pass 1: the light, with shadows from that picture
   if (roomLight.depthGeo !== geo) { U.uPass.value = 0; isoGL.setRenderTarget(roomLight.rtD); isoGL.render(roomLight.sc, roomLight.cam); roomLight.depthGeo = geo; }
   profMark('relight: depth pass');
   U.uDepth.value = roomLight.rtD.texture;
+  // pass 7: where curves take their sheen, kept while the room's shape is
+  U.uSheenTex.value = null;   // (a texture being drawn into can't be read in the same pass)
+  roomPalTex(pal, roomRecolorFor(grid, pal)); roomObjFlags(grid, lib); U.uLutOf.value = roomLight.lutOf;
+  if ((roomFx.sheen ?? 0.6) > 0) { mkRT('rtSh'); if (roomLight.sheenGeo !== geo || roomLight.sheenObj !== roomLight.objKey) { roomLight.sheenObj = roomLight.objKey; U.uPass.value = 7; isoGL.setRenderTarget(roomLight.rtSh); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); roomLight.sheenGeo = geo; } U.uSheenTex.value = roomLight.rtSh.texture; }
   // pass 6: the sun's shadows, kept while what they come from is the same
   const SN = enhU.uSunW.value, shKey = `${geo}|${SN.x},${SN.y},${SN.z}|${U.uSoft.value}|${U.uWallShadows.value}|${U.uUseBake.value}|${U.uCurve.value}`;
   U.uShTex.value = 0; U.uShadowTex.value = null;
@@ -532,9 +566,10 @@ function relightRoom(r, grid, sc, clut, pal) {
   go(roomLight.rt, 0); U.uPass.value = 1; U.uLightTex.value = null;
   profMark('relight: light passes');
   // the highlights: the main light's and every lamp's in one pass, put into the picture's colours (not drawn over it each frame)
+  U.uSheen.value = roomFx.sheen ?? 0.6;
   if (!part) {
     roomLight.hiRGB = null; roomLight.hiRaw = null; roomLight.hi = null; roomLight.hiOn = false;
-    if (roomFx.hiK > 0 && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
+    if ((roomFx.hiK > 0 || ((roomFx.sheen ?? 0.6) > 0 && U.uSheenTex.value)) && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
       mkRT('rtH');
       const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
       isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;

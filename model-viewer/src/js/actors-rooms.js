@@ -349,6 +349,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   for (const k of order) {
     const o = list[k];
     const [px, py] = isoProject(o.x, o.y, o.z);
+    if ((o.flags & OBJ_INVISIBLE) && !o.hero) { placed.push({ k, o, px, py, marker: true, hidden: true }); markers++; continue; }   // (not there at the start)
     if (o.flags & SPRITE_3D) {
       const spr = actorPicture(o);   // indoors both kinds are drawn 1:1 (DEF_SCALE_FACTOR)
       if (spr) {
@@ -370,7 +371,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
       placed.push({ k, o, px, py, marker: true }); markers++; continue;
     }
     const m = actorModel(o);
-    if (!m) { placed.push({ k, o, px, py, marker: true }); markers++; continue; }
+    if (!m || (o.body === 255 && !o.hero)) { placed.push({ k, o, px, py, marker: true, hidden: !!m }); markers++; continue; }   // (no body: drawn as nothing)
     // screen box of the posed model, turned and placed
     const bb = modelBox(m);
     const rot = betaMatrix(o.beta), corners = [];

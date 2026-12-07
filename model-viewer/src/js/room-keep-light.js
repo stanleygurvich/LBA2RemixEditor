@@ -28,7 +28,7 @@ function roomLookEnter(n) {
     worldApplyId(id); status(`Room ${n} has its own look: ${roomLookName(id)}. Rooms without one keep your general room look.`);
   } else if (roomLook.active) roomLookRestore();
 }
-var roomFx = { bake: true, soft: 0.5, wallGrad: 0.5, wallShadows: false, smooth: true, relight: false, relief: 0.6, edge: 0.8, hiK: 0.6, shine: 3, hiCol: [1, 0.94, 0.82], lampTint: 0.5 };
+var roomFx = { bake: true, soft: 0.5, wallGrad: 0.5, wallShadows: false, smooth: true, relight: false, relief: 0.6, edge: 0.8, hiK: 0.6, shine: 3, hiCol: [1, 0.94, 0.82], lampTint: 0.5, sheen: 0.6 };
 try { const j = JSON.parse(localStorage.getItem('lba2.roomFx') || 'null'); if (j && typeof j === 'object') Object.assign(roomFx, j); } catch { }
 function saveRoomFx() { try { localStorage.setItem('lba2.roomFx', JSON.stringify(roomFx)); } catch { } }
 function syncRoomFx() {
@@ -41,6 +41,7 @@ function syncRoomFx() {
   opt('lpEdge').value = Math.round(roomFx.edge * 100); opt('lpEdgeVal').textContent = Math.round(roomFx.edge * 100) + '%';
   opt('lpHiK').value = Math.round(roomFx.hiK * 100); opt('lpHiKVal').textContent = Math.round(roomFx.hiK * 100) + '%'; opt('lpHiCol').value = toHex(roomFx.hiCol || [1, 0.94, 0.82]);
   opt('lpShine').value = roomFx.shine; opt('lpShineVal').textContent = roomFx.shine;
+  opt('lpSheen').value = Math.round((roomFx.sheen ?? 0.6) * 100); opt('lpSheenVal').textContent = Math.round((roomFx.sheen ?? 0.6) * 100) + '%';
   opt('lpLampTint').value = Math.round((roomFx.lampTint ?? 0.5) * 100); opt('lpLampTintVal').textContent = Math.round((roomFx.lampTint ?? 0.5) * 100) + '%';
 }
 const ROOM_LIGHT_DEFAULTS = { amb: 0.3, baked: 0.35, ao: 0.6, main: 1, shadows: true, dither: false };
@@ -68,7 +69,7 @@ opt('lpBake').addEventListener('change', e => { roomFx.bake = e.target.checked; 
 opt('lpIsleView').addEventListener('change', e => { roomView.isle = +e.target.value; if (roomView.isle && !lightCfg.on) setBox('optEnh', true); status(roomView.isle ? 'The light alone: every surface grey, as bright as it is lit (lamps in their colours). See ▸ the island goes back.' : 'The island in its colours again.'); });
 opt('lpRoomView').addEventListener('change', e => { roomView.see = +e.target.value; if (roomView.see && !lightCfg.on) setBox('optEnh', true); relightRoomSoon(); });
 opt('lpRelight').addEventListener('change', e => { roomFx.relight = e.target.checked; saveRoomFx(); });
-for (const [id, key, k] of [['lpRelief', 'relief', 100], ['lpEdge', 'edge', 100], ['lpHiK', 'hiK', 100], ['lpShine', 'shine', 1], ['lpLampTint', 'lampTint', 100]]) opt(id).addEventListener('input', e => { roomFx[key] = +e.target.value / k; saveRoomFx(); syncRoomFx(); });
+for (const [id, key, k] of [['lpRelief', 'relief', 100], ['lpEdge', 'edge', 100], ['lpHiK', 'hiK', 100], ['lpShine', 'shine', 1], ['lpLampTint', 'lampTint', 100], ['lpSheen', 'sheen', 100]]) opt(id).addEventListener('input', e => { roomFx[key] = +e.target.value / k; saveRoomFx(); syncRoomFx(); });
 opt('lpHiCol').addEventListener('input', e => { roomFx.hiCol = fromHex(e.target.value); saveRoomFx(); });
 for (const ev of ['input', 'change']) opt('lightPanel').addEventListener(ev, () => { if (state.mode === 'room') { roomLightCfg = { ...lightVals(), cur: worldUi.cur }; saveRoomLight(); } });
 

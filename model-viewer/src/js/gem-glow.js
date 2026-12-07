@@ -11,7 +11,7 @@ var gemCfg = { on: true };
 try { if (localStorage.getItem('lba2.gemGlow') === '0') gemCfg.on = false; } catch { }
 // does this actor glow: a 3D model (not a sprite, not hidden) that is a gem, or one you marked
 function actorGlows(o) {
-  if (!o || o.hero || (o.flags & (SPRITE_3D | OBJ_INVISIBLE))) return false;
+  if (!o || o.hero || (o.flags & (SPRITE_3D | OBJ_INVISIBLE)) || o.body === 255) return false;
   return glowModels.has(o.file3d) ? glowModels.get(o.file3d) : GEM_MODELS.has(o.file3d);
 }
 // a gem's colour: of its model's faces (and balls), the most colourful ramp, a bright step of it, as the room's palette has it

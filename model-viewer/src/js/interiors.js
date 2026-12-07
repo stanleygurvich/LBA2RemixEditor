@@ -372,7 +372,8 @@ function paintIso() {
     isoCtx.fillStyle = '#ffe080'; isoCtx.font = '11px system-ui';
     sc.tracks.forEach((t, i) => { const [a, b] = W2S(...t); isoCtx.fillRect(a - 2.5, b - 2.5, 5, 5); isoCtx.fillText(String(i), a + 4, b - 3); });
   }
-  if (isoView.actors) for (const m of isoView.actors.markers) {   // actors with no model to draw
+  if (isoView.actors) for (const m of isoView.actors.markers) {   // actors with no model to draw (and, dashed, ones the game doesn't draw at the start)
+    if (m.hidden) { const [a, b] = W2S(m.o.x, m.o.y, m.o.z); isoCtx.save(); isoCtx.setLineDash([3, 2]); isoCtx.strokeStyle = '#9ecbff'; isoCtx.lineWidth = 1.5; isoCtx.beginPath(); isoCtx.arc(a, b - 6 * Math.max(S, 0.5), 5, 0, Math.PI * 2); isoCtx.stroke(); isoCtx.restore(); continue; }
     const [a, b] = W2S(m.o.x, m.o.y, m.o.z);
     isoCtx.fillStyle = m.o.flags & SPRITE_3D ? '#7dff8a' : '#ff7d7d'; isoCtx.strokeStyle = '#000';
     isoCtx.beginPath(); isoCtx.arc(a, b - 6 * Math.max(S, 0.5), 5, 0, Math.PI * 2); isoCtx.fill(); isoCtx.stroke();
