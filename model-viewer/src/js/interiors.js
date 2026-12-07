@@ -235,7 +235,7 @@ function drawRoom(refit) {
     }
     const isA = OUT && ACT && ACT.m[i];   // a sprite object, lit with the room
     if (r.who[k] < 0 && !isA) continue;
-    if (roomView.see && OUT) { const v = OUT[o]; Dd[o] = Dd[o + 1] = Dd[o + 2] = v; Dd[o + 3] = 255; continue; }   // seeing the light: grey
+    if (roomView.see && OUT) { const v = OUT[o]; if (roomView.see === 4) { Dd[o] = v; Dd[o + 1] = OUT[o + 1]; Dd[o + 2] = OUT[o + 2]; } else Dd[o] = Dd[o + 1] = Dd[o + 2] = v; Dd[o + 3] = 255; continue; }   // seeing the light: grey (the faces: their facing as colour)
     const c = (OUT ? OUT[o] : r.idx[k]) * 3; let P = pal;
     if (rc && !isA) { const li = rc.of[grid.cells[r.who[k] * 2]] || 0; if (li) { P = rc.luts[li]; RP[i] = li; } }
     let R = P[c], G = P[c + 1], B = P[c + 2];

@@ -53,8 +53,11 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= 64 || c.y >= 25 || c.z >= 64) return 0;
     return int(texelFetch(uVox, c, 0).r * 255.0 + 0.5);
   }
-  // a cell's shape; a thing standing in a cell (128 and up: a chair, a lamp) is no solid for what is around it
-  int shapeAt(ivec3 c) { int r = rawAt(c); return r >= 128 ? 0 : r; }
+  // a cell's shape (bits 0-5); a thing standing in a cell (bit 7: a chair, a lamp) is no solid for what is around it; bit 6:
+  // drawn lower or thinner than its cube (a wall's cap, a rounded cutaway's piece, a floor set low in its cell)
+  int shapeAt(ivec3 c) { int r = rawAt(c); return r >= 128 ? 0 : r & 63; }
+  // closes in a corner: a cell drawn as its solid (under the room counts; things and partly drawn cells don't)
+  int aoAt(ivec3 c) { if (c.y < 0) return 1; int r = rawAt(c); return r == 0 || (r & 192) != 0 ? 0 : 1; }
   float shapeH(int s, float u, float w) {
     if (s == 2) return u; if (s == 3) return w; if (s == 4) return 1.0 - w; if (s == 5) return 1.0 - u;
     if (s == 6) return max(u, w); if (s == 7) return 1.0 - min(u, w); if (s == 10) return min(u, w); if (s == 11) return 1.0 - max(u, w);
@@ -142,15 +145,24 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     }
     return lit;
   }
-  float occlusion(vec3 p, vec3 n) {
-    vec3 t1 = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(n, t1);
-    float hit = 0.0;
-    for (int k = 0; k < 12; k++) {
-      float fk = float(k), ct = 0.2 + 0.8 * (fk + 0.5) / 12.0, sn = sqrt(1.0 - ct * ct), ph = fk * 2.39996;
-      vec3 d = (t1 * cos(ph) + t2 * sin(ph)) * sn + n * ct;
-      if (solidAt(p + n * 16.0 + d * (120.0 + 260.0 * fract(fk * 0.618034)))) hit += 1.0;
-    }
-    return 1.0 - hit / 12.0;
+  // darker corners, the classic smooth corner shade: each corner of the face a point lies on takes the three cells beside it
+  // in the air over the face (both sides closed in: the darkest), blended across the face
+  float aoCorner(ivec3 A, ivec3 d1, ivec3 d2) { int s1 = aoAt(A + d1), s2 = aoAt(A + d2); return s1 + s2 == 2 ? 0.0 : float(3 - s1 - s2 - aoAt(A + d1 + d2)); }
+  float faceAO(vec3 c, int ax, float sg) {   // c: the point in cells; ax: the face's axis (0 x, 1 y, 2 z), sg: its side
+    vec3 q = c; q[ax] += sg * 0.06; ivec3 A = ivec3(floor(q));
+    if (aoAt(A) == 1) return 1.0;   // (the air over it is a solid: nothing to tell)
+    int a1 = ax == 0 ? 1 : 0, a2 = ax == 2 ? 1 : 2; ivec3 t1 = ivec3(0), t2 = ivec3(0); t1[a1] = 1; t2[a2] = 1;
+    float f1 = fract(q[a1]), f2 = fract(q[a2]);
+    float v = mix(mix(aoCorner(A, -t1, -t2), aoCorner(A, t1, -t2), f1), mix(aoCorner(A, -t1, t2), aoCorner(A, t1, t2), f1), f2);
+    return (v + 1.2) / 4.2;
+  }
+  float occlusion(vec3 P, vec3 n) {   // P in world units; a turned surface (an arc, a rounded top) blends its two nearest faces'
+    vec3 c = P / vec3(512.0, 256.0, 512.0), an = abs(n);
+    int a0 = an.x >= an.y && an.x >= an.z ? 0 : an.y >= an.z ? 1 : 2;
+    int a1 = a0 == 0 ? (an.y >= an.z ? 1 : 2) : a0 == 1 ? (an.x >= an.z ? 0 : 2) : (an.x >= an.y ? 0 : 1);
+    float w0 = an[a0] * an[a0], w1 = an[a1] * an[a1], o = faceAO(c, a0, n[a0] > 0.0 ? 1.0 : -1.0);
+    if (w1 > 0.04) o = (o * w0 + faceAO(c, a1, n[a1] > 0.0 ? 1.0 : -1.0) * w1) / (w0 + w1);
+    return o;
   }
   int gLampBest = -1; float gLampBestG = 0.0;   // the lamp giving most of a pixel's lamp light
   // the view's directions in the world: toward the viewer, the screen's right and up
@@ -285,10 +297,15 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     vec2 iso = uBox + vec2(px) + 0.5;
     float i = iso.x - (24.0 * float(x - z) + ${ISO_OX}.0), j = iso.y - (12.0 * float(x + z) - 15.0 * float(y) + ${ISO_OY}.0);
     int raw = rawAt(ivec3(x, y, z)); bool thing = raw >= 128 && !isAct;
-    int s = max(raw & 127, 1);      // a picture with no shape is lit as a full brick
+    int s = max(raw & 63, 1);      // a picture with no shape is lit as a full brick
     float a = clamp((i - 24.0) / 24.0, -0.999, 0.999), lo = abs(a), hi = 2.0 - abs(a), S;
     vec3 n;
-    if (above(s, a, j, hi) <= 0.0) { S = hi; n = a > 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); }   // leaves through a side
+    if (s == 1) {   // a cube: its faces where the art draws them (the top diamond's row j spans x 22-2j ... 25+2j, the sides under it)
+      int X = clamp(int(floor(i)), 0, 47), Y = int(floor(j)), f = (X < 24 ? X : 47 - X) >> 1;
+      if (Y <= 11 + f) { S = clamp(j / 12.0, lo, hi); n = vec3(0.0, 1.0, 0.0); }
+      else { S = hi; n = a > 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); }
+    }
+    else if (above(s, a, j, hi) <= 0.0) { S = hi; n = a > 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); }   // leaves through a side
     else if (above(s, a, j, lo) > 0.0) { S = lo; n = vec3(0.0, 1.0, 0.0); }   // drawn above its solid: lit as a top
     else {
       for (int k = 0; k < 14; k++) { float m = 0.5 * (lo + hi); if (above(s, a, j, m) > 0.0) hi = m; else lo = m; }
@@ -346,12 +363,19 @@ const ROOM_LIGHT_FRAG = /* glsl */`
       fragColor = vec4(clamp(hc * m * uHiK, 0.0, 1.0), 1.0); return;
     }
     float nl = max(dot(nL, uSun), 0.0), sh = 1.0;
-    if (uShadows == 1 && nl > 0.0 && uFlk == 0) sh = softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)) * actorShade(P);
+    float nG = dot(n, uSun);   // (its own facing: the art's bumps don't decide where shadows fall)
+    if (uShadows == 1 && nG > -0.1 && uFlk == 0) sh = mix(1.0, softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)) * actorShade(P), smoothstep(-0.1, 0.12, nG));
     float ao = uAO > 0.0 ? mix(1.0, occlusion(P, n), uAO) : 1.0;
-    if (uWallGrad > 0.0 && !thing && abs(n.y) < 0.5) {
-      ivec3 fc = ivec3(x, y, z) + (n.x > 0.5 ? ivec3(1, 0, 0) : ivec3(0, 0, 1));
-      int fy = -1; for (int k = 0; k < 10; k++) { int yy = y - k; if (yy < 0) { fy = 0; break; } if (shapeAt(ivec3(fc.x, yy, fc.z)) != 0) { fy = yy + 1; break; } }
-      if (fy >= 0) { float g = 1.0 - smoothstep(0.0, 2.4, P.y / 256.0 - float(fy)); ao *= 1.0 - uWallGrad * 0.6 * g * g; }
+    float upr = 1.0 - smoothstep(0.35, 0.75, abs(n.y));   // how upright it is
+    if (uWallGrad > 0.0 && !thing && upr > 0.0) {
+      float hx = n.x * n.x, hz = n.z * n.z, gs = 0.0;
+      for (int sd = 0; sd < 2; sd++) {
+        float wt = sd == 0 ? hx : hz; if (wt < 0.04 * (hx + hz)) continue;
+        ivec3 fc = ivec3(x, y, z) + (sd == 0 ? ivec3(n.x > 0.0 ? 1 : -1, 0, 0) : ivec3(0, 0, n.z > 0.0 ? 1 : -1));
+        int fy = -1; for (int k = 0; k < 10; k++) { int yy = y - k; if (yy < 0) { fy = 0; break; } if (shapeAt(ivec3(fc.x, yy, fc.z)) != 0) { fy = yy + 1; break; } }
+        if (fy >= 0) { float g = 1.0 - smoothstep(0.0, 2.4, P.y / 256.0 - float(fy)); gs += wt * g * g; }
+      }
+      ao *= 1.0 - uWallGrad * 0.6 * upr * gs / max(hx + hz, 1e-4);
     }
     for (int i = 0; i < 48; i++) {   // contact shadows: the floor darkens softly under each actor's feet
       if (i >= uActN) break;
@@ -374,6 +398,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     // overlay-like: mid tones take the whole change, the art's darkest and brightest colours less of it
     float tone = texelFetch(uTone, ivec2(c, 0), 0).r, wt = 0.35 + 2.6 * tone * (1.0 - tone);
     float L = float(uNeutral) + 15.0 * (1.0 - uBaked) * delta * wt;
+    if (uDebug == 4) { fragColor = vec4(n * 0.5 + 0.5, 1.0); return; }
     if (uDebug >= 2) { fragColor = vec4(uDebug == 2 ? sh : uDebug == 3 ? ao : uDebug == 5 ? clamp(0.5 + 0.55 * dot(nL, normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0) : thing ? 0.12 : n.y > 0.5 ? 1.0 : n.x > 0.5 ? 0.66 : 0.38, 0.0, 0.0, 1.0); return; }
     if (uDebug == 1 && uBlurR < 1.0) { fragColor = vec4(clamp((float(uNeutral) + 15.0 * (1.0 - uBaked) * delta) / 15.0, 0.0, 1.0), 0.0, 0.0, 1.0); return; }
     if (uBlurR >= 1.0 || uDeltaOut == 1) {   // the change itself, for pass 2 to smooth (two bytes)

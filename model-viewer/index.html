@@ -1735,7 +1735,7 @@
           <span title="How gently the shadows of objects and the ground thin away toward the edge of their reach (0: a hard edge)">Shadow fade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShFade" min="0" max="100" value="35"><span id="lpShFadeVal"></span></span>
           <span title="How gently the characters' shadows thin away toward the edge of the shadows' reach (0: a hard edge)">Actor shadow fade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShFadeA" min="0" max="100" value="35"><span id="lpShFadeAVal"></span></span>
         </div></div></details>
-<details class="lp-sec room-only" data-sec="light.room" open><summary>The room's own light</summary><div class="lp-body"><div class="lp-grid"><span id="lpRoomFxRows" style="display:contents"><span title="See what the lighting does: the room as its light only (a grey clay picture), or its shadows, its corners and wall shade, or how each brick's faces are read">See</span><select id="lpRoomView"><option value="0">the room</option><option value="1">its light only</option><option value="2">shadows</option><option value="3">corners and wall shade</option><option value="4">faces (from the bricks' cubes)</option><option value="5">the art's shape (relief and edges)</option></select><span title="How soft the shadows are: their edges blur the further they fall from what casts them">Soft shadows</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSoft" min="0" max="100"><span id="lpSoftVal"></span></span><span title="Walls darker toward the floor in front of them (from the room's layout), as the islands' objects darken toward the ground">Wall shade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpWallGrad" min="0" max="100"><span id="lpWallGradVal"></span></span><span></span><label class="row" style="gap:6px" title="Off: only things (furniture) and the actors cast sun shadows, and walls darken by their corners and the wall shade. On: walls cast shadows too."><input type="checkbox" id="lpWallSh"> Walls cast shadows</label><span></span><label class="row" style="gap:6px" title="Smooth the light over each drawn surface (not across outlines): no blocky edges where the bricks' shapes don't match their pictures (arches, curved walls, stairs)"><input type="checkbox" id="lpSmooth"> Smooth the light</label><span></span><label class="row" style="gap:6px" title="On: the shape comes from the room's walls. Plain faces and tops exactly as their cells' cubes (a wall's cap set lower in its cell lies flat, a long wall top is one plane), arches and curved walls as one surface that turns the way the room's solid cells turn around them, things facing you as one; outlines never lit up. Off: every pixel lit as the cube face of its cell (stair steps on arches and curves)"><input type="checkbox" id="lpBake"> Shape from the room's walls</label><span></span><label class="row" style="gap:6px" title="Off: the art keeps its own shading and the sun only says where shadows fall. On: faces are shaded again by the sun's direction, read from each brick's cube (blocky on arches and curved walls)."><input type="checkbox" id="lpRelight"> Shade faces by the sun</label><span title="How much the art's bumps catch the light: its brightness read as relief (bright raised, dark sunk), for the lamps and the highlights">Art relief</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRelief" min="0" max="200"><span id="lpReliefVal"></span></span><span title="How much the outlines of things and walls turn toward the light: a rim where an edge faces it">Edges</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpEdge" min="0" max="200"><span id="lpEdgeVal"></span></span><span title="Highlights in each light's colour, added over the art where its bumps and edges face the light (lamps in their own colours; this colour for the main light). Dark crevices stay dark.">Highlights</span><span class="row" style="flex-wrap:nowrap; gap:6px"><input type="range" id="lpHiK" min="0" max="200"><span id="lpHiKVal"></span><input type="color" id="lpHiCol" title="The main light's highlight colour"></span><span title="Broad (low) or tight, glossy (high) highlights">Shine</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShine" min="1" max="16" step="0.5"><span id="lpShineVal"></span></span><span title="How much a lamp's light takes the lamp's colour (warm for candles and lamps unless you set one); its light past the drawn colours is always in its colour">Lamp colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLampTint" min="0" max="100"><span id="lpLampTintVal"></span></span></span><span id="lpAORow" style="display:contents"><span title="Darker corners and floor along the walls, from the bricks around each spot">Corners</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpAO" min="0" max="100" value="60"><span id="lpAOVal"></span></span></span></div></div></details>
+<details class="lp-sec room-only" data-sec="light.room" open><summary>The room's own light</summary><div class="lp-body"><div class="lp-grid"><span id="lpRoomFxRows" style="display:contents"><span title="See what the lighting does: the room as its light only (a grey clay picture), or its shadows, its corners and wall shade, or how each brick's faces are read">See</span><select id="lpRoomView"><option value="0">the room</option><option value="1">its light only</option><option value="2">shadows</option><option value="3">corners and wall shade</option><option value="4" title="Which way each pixel faces, as the light takes it: red toward +x (the right), green up, blue toward +z (the left)">which way surfaces face</option><option value="5">the art's shape (relief and edges)</option></select><span title="How soft the shadows are: their edges blur the further they fall from what casts them">Soft shadows</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSoft" min="0" max="100"><span id="lpSoftVal"></span></span><span title="Walls darker toward the floor in front of them (from the room's layout), as the islands' objects darken toward the ground">Wall shade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpWallGrad" min="0" max="100"><span id="lpWallGradVal"></span></span><span></span><label class="row" style="gap:6px" title="Off: only things (furniture) and the actors cast sun shadows, and walls darken by their corners and the wall shade. On: walls cast shadows too."><input type="checkbox" id="lpWallSh"> Walls cast shadows</label><span></span><label class="row" style="gap:6px" title="Smooth the light over each drawn surface (not across outlines): no blocky edges where the bricks' shapes don't match their pictures (arches, curved walls, stairs)"><input type="checkbox" id="lpSmooth"> Smooth the light</label><span></span><label class="row" style="gap:6px" title="On: the shape comes from the room's walls. Plain faces and tops exactly as their cells' cubes (a wall's cap set lower in its cell lies flat, a long wall top is one plane), arches and curved walls as one surface that turns the way the room's solid cells turn around them, things facing you as one; outlines never lit up. Off: every pixel lit as the cube face of its cell (stair steps on arches and curves)"><input type="checkbox" id="lpBake"> Shape from the room's walls</label><span></span><label class="row" style="gap:6px" title="Off: the art keeps its own shading and the sun only says where shadows fall. On: faces are shaded again by the sun's direction, read from each brick's cube (blocky on arches and curved walls)."><input type="checkbox" id="lpRelight"> Shade faces by the sun</label><span title="How much the art's bumps catch the light: its brightness read as relief (bright raised, dark sunk), for the lamps and the highlights">Art relief</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRelief" min="0" max="200"><span id="lpReliefVal"></span></span><span title="How much the outlines of things and walls turn toward the light: a rim where an edge faces it">Edges</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpEdge" min="0" max="200"><span id="lpEdgeVal"></span></span><span title="Highlights in each light's colour, added over the art where its bumps and edges face the light (lamps in their own colours; this colour for the main light). Dark crevices stay dark.">Highlights</span><span class="row" style="flex-wrap:nowrap; gap:6px"><input type="range" id="lpHiK" min="0" max="200"><span id="lpHiKVal"></span><input type="color" id="lpHiCol" title="The main light's highlight colour"></span><span title="Broad (low) or tight, glossy (high) highlights">Shine</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShine" min="1" max="16" step="0.5"><span id="lpShineVal"></span></span><span title="How much a lamp's light takes the lamp's colour (warm for candles and lamps unless you set one); its light past the drawn colours is always in its colour">Lamp colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLampTint" min="0" max="100"><span id="lpLampTintVal"></span></span></span><span id="lpAORow" style="display:contents"><span title="Darker corners and floor along the walls, from the bricks around each spot">Corners</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpAO" min="0" max="100" value="60"><span id="lpAOVal"></span></span></span></div></div></details>
 <details class="lp-sec" data-sec="light.picture" open><summary>Picture</summary><div class="lp-body"><div class="lp-grid"><span id="lpIsleViewRow" style="display:contents"><span title="See what the lighting does: the island as its light alone (every surface a neutral grey as bright as it is lit: shading, shadows, corners, lamps in their colours), with no colours, textures, fog or mist">See</span><select id="lpIsleView"><option value="0">the island</option><option value="1">its light only</option></select></span></div><label class="lp-row" title="Pick between neighbouring shading lines with an ordered dither, so every pixel stays a palette colour"><input type="checkbox" id="lpDither"> Dither between shades
           <select id="lpDitherPat" style="margin-left:auto" title="Grid: an even 4×4 pattern. Game scanline: the game's own dither, each pixel's leftover brightness carried along the row, so it breaks into short horizontal runs instead of a grid"><option value="0">grid</option><option value="1">game scanline</option></select><select id="lpDitherPx"><option value="1">fine</option><option value="2">chunky</option></select></label></div></details>
 <div class="lp-grid gone" id="lpGroundShade">
@@ -6116,7 +6116,7 @@ function drawRoom(refit) {
     }
     const isA = OUT && ACT && ACT.m[i];   // a sprite object, lit with the room
     if (r.who[k] < 0 && !isA) continue;
-    if (roomView.see && OUT) { const v = OUT[o]; Dd[o] = Dd[o + 1] = Dd[o + 2] = v; Dd[o + 3] = 255; continue; }   // seeing the light: grey
+    if (roomView.see && OUT) { const v = OUT[o]; if (roomView.see === 4) { Dd[o] = v; Dd[o + 1] = OUT[o + 1]; Dd[o + 2] = OUT[o + 2]; } else Dd[o] = Dd[o + 1] = Dd[o + 2] = v; Dd[o + 3] = 255; continue; }   // seeing the light: grey (the faces: their facing as colour)
     const c = (OUT ? OUT[o] : r.idx[k]) * 3; let P = pal;
     if (rc && !isA) { const li = rc.of[grid.cells[r.who[k] * 2]] || 0; if (li) { P = rc.luts[li]; RP[i] = li; } }
     let R = P[c], G = P[c + 1], B = P[c + 2];
@@ -10460,8 +10460,11 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= 64 || c.y >= 25 || c.z >= 64) return 0;
     return int(texelFetch(uVox, c, 0).r * 255.0 + 0.5);
   }
-  // a cell's shape; a thing standing in a cell (128 and up: a chair, a lamp) is no solid for what is around it
-  int shapeAt(ivec3 c) { int r = rawAt(c); return r >= 128 ? 0 : r; }
+  // a cell's shape (bits 0-5); a thing standing in a cell (bit 7: a chair, a lamp) is no solid for what is around it; bit 6:
+  // drawn lower or thinner than its cube (a wall's cap, a rounded cutaway's piece, a floor set low in its cell)
+  int shapeAt(ivec3 c) { int r = rawAt(c); return r >= 128 ? 0 : r & 63; }
+  // closes in a corner: a cell drawn as its solid (under the room counts; things and partly drawn cells don't)
+  int aoAt(ivec3 c) { if (c.y < 0) return 1; int r = rawAt(c); return r == 0 || (r & 192) != 0 ? 0 : 1; }
   float shapeH(int s, float u, float w) {
     if (s == 2) return u; if (s == 3) return w; if (s == 4) return 1.0 - w; if (s == 5) return 1.0 - u;
     if (s == 6) return max(u, w); if (s == 7) return 1.0 - min(u, w); if (s == 10) return min(u, w); if (s == 11) return 1.0 - max(u, w);
@@ -10549,15 +10552,24 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     }
     return lit;
   }
-  float occlusion(vec3 p, vec3 n) {
-    vec3 t1 = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(n, t1);
-    float hit = 0.0;
-    for (int k = 0; k < 12; k++) {
-      float fk = float(k), ct = 0.2 + 0.8 * (fk + 0.5) / 12.0, sn = sqrt(1.0 - ct * ct), ph = fk * 2.39996;
-      vec3 d = (t1 * cos(ph) + t2 * sin(ph)) * sn + n * ct;
-      if (solidAt(p + n * 16.0 + d * (120.0 + 260.0 * fract(fk * 0.618034)))) hit += 1.0;
-    }
-    return 1.0 - hit / 12.0;
+  // darker corners, the classic smooth corner shade: each corner of the face a point lies on takes the three cells beside it
+  // in the air over the face (both sides closed in: the darkest), blended across the face
+  float aoCorner(ivec3 A, ivec3 d1, ivec3 d2) { int s1 = aoAt(A + d1), s2 = aoAt(A + d2); return s1 + s2 == 2 ? 0.0 : float(3 - s1 - s2 - aoAt(A + d1 + d2)); }
+  float faceAO(vec3 c, int ax, float sg) {   // c: the point in cells; ax: the face's axis (0 x, 1 y, 2 z), sg: its side
+    vec3 q = c; q[ax] += sg * 0.06; ivec3 A = ivec3(floor(q));
+    if (aoAt(A) == 1) return 1.0;   // (the air over it is a solid: nothing to tell)
+    int a1 = ax == 0 ? 1 : 0, a2 = ax == 2 ? 1 : 2; ivec3 t1 = ivec3(0), t2 = ivec3(0); t1[a1] = 1; t2[a2] = 1;
+    float f1 = fract(q[a1]), f2 = fract(q[a2]);
+    float v = mix(mix(aoCorner(A, -t1, -t2), aoCorner(A, t1, -t2), f1), mix(aoCorner(A, -t1, t2), aoCorner(A, t1, t2), f1), f2);
+    return (v + 1.2) / 4.2;
+  }
+  float occlusion(vec3 P, vec3 n) {   // P in world units; a turned surface (an arc, a rounded top) blends its two nearest faces'
+    vec3 c = P / vec3(512.0, 256.0, 512.0), an = abs(n);
+    int a0 = an.x >= an.y && an.x >= an.z ? 0 : an.y >= an.z ? 1 : 2;
+    int a1 = a0 == 0 ? (an.y >= an.z ? 1 : 2) : a0 == 1 ? (an.x >= an.z ? 0 : 2) : (an.x >= an.y ? 0 : 1);
+    float w0 = an[a0] * an[a0], w1 = an[a1] * an[a1], o = faceAO(c, a0, n[a0] > 0.0 ? 1.0 : -1.0);
+    if (w1 > 0.04) o = (o * w0 + faceAO(c, a1, n[a1] > 0.0 ? 1.0 : -1.0) * w1) / (w0 + w1);
+    return o;
   }
   int gLampBest = -1; float gLampBestG = 0.0;   // the lamp giving most of a pixel's lamp light
   // the view's directions in the world: toward the viewer, the screen's right and up
@@ -10692,10 +10704,15 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     vec2 iso = uBox + vec2(px) + 0.5;
     float i = iso.x - (24.0 * float(x - z) + ${ISO_OX}.0), j = iso.y - (12.0 * float(x + z) - 15.0 * float(y) + ${ISO_OY}.0);
     int raw = rawAt(ivec3(x, y, z)); bool thing = raw >= 128 && !isAct;
-    int s = max(raw & 127, 1);      // a picture with no shape is lit as a full brick
+    int s = max(raw & 63, 1);      // a picture with no shape is lit as a full brick
     float a = clamp((i - 24.0) / 24.0, -0.999, 0.999), lo = abs(a), hi = 2.0 - abs(a), S;
     vec3 n;
-    if (above(s, a, j, hi) <= 0.0) { S = hi; n = a > 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); }   // leaves through a side
+    if (s == 1) {   // a cube: its faces where the art draws them (the top diamond's row j spans x 22-2j ... 25+2j, the sides under it)
+      int X = clamp(int(floor(i)), 0, 47), Y = int(floor(j)), f = (X < 24 ? X : 47 - X) >> 1;
+      if (Y <= 11 + f) { S = clamp(j / 12.0, lo, hi); n = vec3(0.0, 1.0, 0.0); }
+      else { S = hi; n = a > 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); }
+    }
+    else if (above(s, a, j, hi) <= 0.0) { S = hi; n = a > 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); }   // leaves through a side
     else if (above(s, a, j, lo) > 0.0) { S = lo; n = vec3(0.0, 1.0, 0.0); }   // drawn above its solid: lit as a top
     else {
       for (int k = 0; k < 14; k++) { float m = 0.5 * (lo + hi); if (above(s, a, j, m) > 0.0) hi = m; else lo = m; }
@@ -10753,12 +10770,19 @@ const ROOM_LIGHT_FRAG = /* glsl */`
       fragColor = vec4(clamp(hc * m * uHiK, 0.0, 1.0), 1.0); return;
     }
     float nl = max(dot(nL, uSun), 0.0), sh = 1.0;
-    if (uShadows == 1 && nl > 0.0 && uFlk == 0) sh = softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)) * actorShade(P);
+    float nG = dot(n, uSun);   // (its own facing: the art's bumps don't decide where shadows fall)
+    if (uShadows == 1 && nG > -0.1 && uFlk == 0) sh = mix(1.0, softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)) * actorShade(P), smoothstep(-0.1, 0.12, nG));
     float ao = uAO > 0.0 ? mix(1.0, occlusion(P, n), uAO) : 1.0;
-    if (uWallGrad > 0.0 && !thing && abs(n.y) < 0.5) {
-      ivec3 fc = ivec3(x, y, z) + (n.x > 0.5 ? ivec3(1, 0, 0) : ivec3(0, 0, 1));
-      int fy = -1; for (int k = 0; k < 10; k++) { int yy = y - k; if (yy < 0) { fy = 0; break; } if (shapeAt(ivec3(fc.x, yy, fc.z)) != 0) { fy = yy + 1; break; } }
-      if (fy >= 0) { float g = 1.0 - smoothstep(0.0, 2.4, P.y / 256.0 - float(fy)); ao *= 1.0 - uWallGrad * 0.6 * g * g; }
+    float upr = 1.0 - smoothstep(0.35, 0.75, abs(n.y));   // how upright it is
+    if (uWallGrad > 0.0 && !thing && upr > 0.0) {
+      float hx = n.x * n.x, hz = n.z * n.z, gs = 0.0;
+      for (int sd = 0; sd < 2; sd++) {
+        float wt = sd == 0 ? hx : hz; if (wt < 0.04 * (hx + hz)) continue;
+        ivec3 fc = ivec3(x, y, z) + (sd == 0 ? ivec3(n.x > 0.0 ? 1 : -1, 0, 0) : ivec3(0, 0, n.z > 0.0 ? 1 : -1));
+        int fy = -1; for (int k = 0; k < 10; k++) { int yy = y - k; if (yy < 0) { fy = 0; break; } if (shapeAt(ivec3(fc.x, yy, fc.z)) != 0) { fy = yy + 1; break; } }
+        if (fy >= 0) { float g = 1.0 - smoothstep(0.0, 2.4, P.y / 256.0 - float(fy)); gs += wt * g * g; }
+      }
+      ao *= 1.0 - uWallGrad * 0.6 * upr * gs / max(hx + hz, 1e-4);
     }
     for (int i = 0; i < 48; i++) {   // contact shadows: the floor darkens softly under each actor's feet
       if (i >= uActN) break;
@@ -10781,6 +10805,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     // overlay-like: mid tones take the whole change, the art's darkest and brightest colours less of it
     float tone = texelFetch(uTone, ivec2(c, 0), 0).r, wt = 0.35 + 2.6 * tone * (1.0 - tone);
     float L = float(uNeutral) + 15.0 * (1.0 - uBaked) * delta * wt;
+    if (uDebug == 4) { fragColor = vec4(n * 0.5 + 0.5, 1.0); return; }
     if (uDebug >= 2) { fragColor = vec4(uDebug == 2 ? sh : uDebug == 3 ? ao : uDebug == 5 ? clamp(0.5 + 0.55 * dot(nL, normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0) : thing ? 0.12 : n.y > 0.5 ? 1.0 : n.x > 0.5 ? 0.66 : 0.38, 0.0, 0.0, 1.0); return; }
     if (uDebug == 1 && uBlurR < 1.0) { fragColor = vec4(clamp((float(uNeutral) + 15.0 * (1.0 - uBaked) * delta) / 15.0, 0.0, 1.0), 0.0, 0.0, 1.0); return; }
     if (uBlurR >= 1.0 || uDeltaOut == 1) {   // the change itself, for pass 2 to smooth (two bytes)
@@ -10922,8 +10947,17 @@ function octEnc(n) {
   if (n[1] < 0) { const ox = (1 - Math.abs(z)) * (x >= 0 ? 1 : -1), oz = (1 - Math.abs(x)) * (z >= 0 ? 1 : -1); x = ox; z = oz; }
   return [Math.round((x * 0.5 + 0.5) * 255), Math.round((z * 0.5 + 0.5) * 255)];
 }
-// which face of the cell's box a box pixel shows: 0 the top diamond, 1 the left side (+z), 2 the right side (+x); -1 outside
+// which face of the cell's box a box pixel shows: 0 the top diamond, 1 the left side (+z), 2 the right side (+x); -1 outside.
+// The art's own masks (1,274 floor tiles, 4,108 half walls): the diamond's row j spans x = 22-2j ... 25+2j (j <= 11, mirrored
+// below: rows 0-22), each side face the 15 rows under it
 function boxFace(X, Y) {
+  if (X < 0 || X > 47) return -1;
+  const f = (X < 24 ? X : 47 - X) >> 1;
+  if (Y >= 11 - f && Y <= 11 + f) return 0;
+  return Y >= 12 + f && Y <= 26 + f ? (X < 24 ? 1 : 2) : -1;
+}
+// the box as first measured (its diamond half a pixel low): what sorts the bricks into kinds, which were tuned on it
+function boxFaceKind(X, Y) {
   const x = X + 0.5, y = Y + 0.5;
   if (Math.abs(x - 24) / 24 + Math.abs(y - 12) / 12 <= 1) return 0;
   return x < 24 ? (y > 12 + x / 2 && y < 26 + x / 2 ? 1 : -1) : (y > 36 - x / 2 && y < 50 - x / 2 ? 2 : -1);
@@ -10938,13 +10972,13 @@ function brickInfo(bkg, brick) {
   const C = new Int16Array(W * H).fill(-1);
   for (let j = 0; j < spr.h; j++) for (let i = 0; i < spr.w; i++) { if (!spr.mask[j * spr.w + i]) continue; const X = i + spr.hx, Y = j + spr.hy; if (X >= 0 && Y >= 0 && X < W && Y < H) C[Y * W + X] = spr.px[j * spr.w + i]; }
   const nF = [0, 0, 0], kF = [0, 0, 0];
-  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) { const f = boxFace(X, Y); if (f < 0) continue; nF[f]++; if (C[Y * W + X] >= 0) kF[f]++; }
+  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) { const f = boxFaceKind(X, Y); if (f < 0) continue; nF[f]++; if (C[Y * W + X] >= 0) kF[f]++; }
   const cov = kF.map((k, f) => k / Math.max(nF[f], 1)), most = Math.max(...cov), domF = cov.indexOf(most);
   let npx = 0; for (let t = 0; t < spr.mask.length; t++) npx += spr.mask[t];
   const fill = npx / Math.max(spr.w * spr.h, 1), flat = spr.w >= 44 && spr.h <= 25 && fill >= 0.4;
   // a top set lower in its cell (a wall's cap, a step, a sunken floor): the cube that fits it best, moved down dy rows
   let capDy = 0, capCov = 0;
-  for (let dy = 1; dy <= 15; dy++) { let nn = 0, kk = 0; for (let Y = dy; Y < H; Y++) for (let X = 0; X < W; X++) { if (boxFace(X, Y - dy) !== 0) continue; nn++; if (C[Y * W + X] >= 0) kk++; } const cv = kk / Math.max(nn, 1); if (cv > capCov) { capCov = cv; capDy = dy; } }
+  for (let dy = 1; dy <= 15; dy++) { let nn = 0, kk = 0; for (let Y = dy; Y < H; Y++) for (let X = 0; X < W; X++) { if (boxFaceKind(X, Y - dy) !== 0) continue; nn++; if (C[Y * W + X] >= 0) kk++; } const cv = kk / Math.max(nn, 1); if (cv > capCov) { capCov = cv; capDy = dy; } }
   const cap = !flat && capCov >= 0.85 && capCov > cov[0] + 0.15;
   const pure = !flat && !cap && most >= 0.5 && cov.every(v => v < 0.08 || v >= 0.6), small = !flat && !cap && !pure && most < 0.5;
   I = { spr, C, cov, domF, npx, flat, cap, capDy, pure, small, piece: !flat && !cap && !pure && !small };
@@ -11139,6 +11173,116 @@ function roomActorLayer(r, sc) {
   if (A) { A.sig = sig; A.w = w; roomLight.act = A; }
   return A;
 }
+function wallTops(r, x0, y0, w, h, BK, D0, AL) {
+  const V = roomLight.vox.image.data, NX = 64, NY = CUBE_Y, NZ = 64, who = r.who;
+  const solid = (x, y, z) => { const v = V[x + NX * (y + NY * z)]; return v !== 0 && !(v & 128); };
+  const top = new Int16Array(NX * NZ).fill(-1);   // each column's highest drawn cell that isn't a thing
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) for (let y = NY - 1; y >= 0; y--) if (solid(x, y, z)) { top[x + NX * z] = y; break; }
+  const T = (x, z) => x < 0 || z < 0 || x >= NX || z >= NZ ? -1 : top[x + NX * z];
+  // a thin wall: standing 2 levels or more over what is on both sides across it, not on both sides along it
+  const thin = new Uint8Array(NX * NZ);   // 1: along x (its face toward +z), 2: along z (its face toward +x)
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    const t = T(x, z); if (t < 2) continue;
+    const lowZ = T(x, z - 1) <= t - 2 && T(x, z + 1) <= t - 2, lowX = T(x - 1, z) <= t - 2 && T(x + 1, z) <= t - 2;
+    if (lowZ && !lowX) thin[x + NX * z] = 1; else if (lowX && !lowZ) thin[x + NX * z] = 2;
+  }
+  // its runs: cells side by side along the wall (2 or more)
+  const runOf = new Int16Array(NX * NZ).fill(-1), runs = [];
+  for (const ax of [1, 2]) for (let a = 0; a < 64; a++) {
+    let s = -1;
+    for (let b = 0; b <= 64; b++) {
+      const on = b < 64 && thin[ax === 1 ? b + NX * a : a + NX * b] === ax;
+      if (on && s < 0) s = b;
+      if (!on && s >= 0) { if (b - s >= 2) { for (let q = s; q < b; q++) runOf[ax === 1 ? q + NX * a : a + NX * q] = runs.length; runs.push({ ax, row: a, b0: s, b1: b - 1, px: [] }); } s = -1; }
+    }
+  }
+  if (!runs.length) return 0;
+  // each run's pixels: its columns' cells in their top 6 levels, not things, not under a sprite object
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (AL && AL.m[i]) continue;
+    const k = (y + y0) * ISO_W + x + x0, cell = who[k]; if (cell < 0 || (r.ghost && r.ghost[k])) continue;
+    const cy = cell % NY, xz = (cell / NY) | 0, cx = xz % 64, cz = (xz / 64) | 0, col = cx + NX * cz, ri = runOf[col];
+    if (ri < 0 || cy < top[col] - 5 || (V[cx + NX * (cy + NY * cz)] & 128)) continue;
+    runs[ri].px.push(i);
+  }
+  const iso0 = ISO_OX + 24, J0 = ISO_OY + 15, n3 = (a, b, c) => { const l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
+  let done = 0;
+  for (const R of runs) {
+    if (R.px.length < 40) continue;
+    const AX = R.ax === 1, a0 = R.row;
+    // along the wall: u (x for a wall along x, z for one along z); a screen column I is u = k + a0 at its back edge (k = (I − iso0) / 24,
+    // negated for z) and u + 1 at its front edge
+    let I0 = 1e9, I1 = -1e9; for (const i of R.px) { const I = (i % w) + x0; if (I < I0) I0 = I; if (I > I1) I1 = I; }
+    const nI = I1 - I0 + 1, Jt = new Float32Array(nI).fill(1e9);
+    for (const i of R.px) { const I = (i % w) + x0, J = ((i / w) | 0) + y0; if (J < Jt[I - I0]) Jt[I - I0] = J; }
+    const uB = I => AX ? a0 + (I + 0.5 - iso0) / 24 : a0 - (I + 0.5 - iso0) / 24;
+    // H at the back edge, from the topmost pixel (where it is not hidden behind something in front of the wall)
+    const Hs = new Float32Array(nI).fill(NaN);
+    for (let q = 0; q < nI; q++) {
+      const J = Jt[q]; if (J > 1e8) continue;
+      const I = q + I0, u = uB(I), ab = J - 1 - y0, ib = I - x0;
+      if (ab >= 0) { const c2 = who[(J - 1) * ISO_W + I]; if (c2 >= 0) { const xz = (c2 / NY) | 0, d2 = xz % 64 + ((xz / 64) | 0); if (d2 > u + a0 - 0.5) continue; } }   // (an object in front, or on top: not the wall's line)
+      Hs[q] = (12 * (u + a0) + J0 - (J + 0.5)) / 15;
+    }
+    const fill = A => {   // gaps filled from either side
+      let last = -1;
+      for (let q = 0; q < A.length; q++) if (!isNaN(A[q])) { if (last < 0) for (let t = 0; t < q; t++) A[t] = A[q]; else for (let t = last + 1; t < q; t++) A[t] = A[last] + (A[q] - A[last]) * (t - last) / (q - last); last = q; }
+      if (last < 0) return false; for (let t = last + 1; t < A.length; t++) A[t] = A[last]; return true;
+    };
+    const smooth = (A, s) => { const out = new Float32Array(A.length), R2 = Math.ceil(s * 2.5); for (let q = 0; q < A.length; q++) { let a = 0, ws = 0; for (let t = -R2; t <= R2; t++) { const p = q + t; if (p < 0 || p >= A.length) continue; const g = Math.exp(-t * t / (2 * s * s)); a += A[p] * g; ws += g; } out[q] = a / ws; } return out; };
+    if (!fill(Hs)) continue;
+    // where the top rises away from you faster than the view climbs (1.6 levels a cell), the topmost pixel is its front edge
+    const S1 = smooth(Hs, 4), sgn = AX ? 1 : -1;   // (screen columns run along u for a wall along x, against it along z)
+    const uMin = Math.min(uB(I0), uB(I1)) - 1, nU = nI + 48, Hu = new Float32Array(nU).fill(NaN), cnt = new Uint8Array(nU);
+    for (let q = 0; q < nI; q++) {
+      const J = Jt[q]; if (J > 1e8) continue;
+      const dq = Math.min(nI - 1, q + 3) - Math.max(0, q - 3), slope = dq > 0 ? sgn * (S1[Math.min(nI - 1, q + 3)] - S1[Math.max(0, q - 3)]) * 24 / dq : 0;
+      let u = uB(q + I0), Hq = Hs[q]; if (isNaN(Hq)) continue;
+      if (slope > 1.6) { u += 1; Hq = (12 * (u + a0 + 1) + J0 - (J + 0.5)) / 15; }
+      const b = Math.round((u - uMin) * 24); if (b < 0 || b >= nU) continue;
+      Hu[b] = cnt[b] ? (Hu[b] * cnt[b] + Hq) / (cnt[b] + 1) : Hq; cnt[b]++;
+    }
+    if (!fill(Hu)) continue;
+    const H = smooth(Hu, 4), Hd = new Float32Array(nU);
+    for (let b = 0; b < nU; b++) { const b0 = Math.max(0, b - 3), b1 = Math.min(nU - 1, b + 3); Hd[b] = b1 > b0 ? (H[b1] - H[b0]) * 24 / (b1 - b0) : 0; }
+    const Hat = u => { const f = (u - uMin) * 24, b = Math.max(0, Math.min(nU - 1.001, f)), q = Math.floor(b), t = b - q; return H[q] + (H[q + 1] - H[q]) * t; };
+    const Dat = u => { const f = (u - uMin) * 24, b = Math.max(0, Math.min(nU - 1.001, f)), q = Math.floor(b), t = b - q; return Hd[q] + (Hd[q + 1] - Hd[q]) * t; };
+    // each pixel: on the front face, or on the top
+    for (const i of R.px) {
+      const I = (i % w) + x0, J = ((i / w) | 0) + y0, o = i * 4, k = (J) * ISO_W + I, cell = who[k];
+      const kk = AX ? (I + 0.5 - iso0) / 24 : -(I + 0.5 - iso0) / 24;   // along the ray: u = c + kk at the wall's cross position c
+      const yAt = c => (12 * (2 * c + (AX ? kk : kk)) + J0 - (J + 0.5)) / 15;   // (the ray's height where it crosses the wall at c)
+      const cF = a0 + 1, uF = cF + kk, yF = yAt(cF), hF = Hat(uF);
+      let P, n;
+      const across = AX ? [0, 0, 1] : [1, 0, 0];
+      if (yF <= hF) {   // the front face (an arc's stone under its moulding too), rounded over its top edge
+        const d = hF - yF, sl = Dat(uF), tn = AX ? n3(-0.5 * sl, 1, 0.3) : n3(0.3, 1, -0.5 * sl), m = Math.min(1, d / 0.45), e = m * m * (3 - 2 * m);
+        n = n3(tn[0] * (1 - e) + across[0] * e, tn[1] * (1 - e), tn[2] * (1 - e) + across[2] * e);
+        P = AX ? [uF, yF, cF] : [cF, yF, uF];
+      } else {
+        let lo = a0, hi = cF;
+        if (yAt(lo) - Hat(lo + kk) > 0) hi = lo;   // (over its back edge: taken there)
+        else for (let it = 0; it < 18; it++) { const m = (lo + hi) / 2; if (yAt(m) - Hat(m + kk) > 0) hi = m; else lo = m; }
+        const c = hi, u = c + kk, sl = Dat(u), t = c - a0, rnd = (t - 0.5) * 0.6;
+        n = AX ? n3(-0.5 * sl, 1, rnd) : n3(rnd, 1, -0.5 * sl);
+        P = AX ? [u, yAt(c), c] : [c, yAt(c), u];
+      }
+      // its depth along the view in its cell (or in the cell it really lies in, when that is another one)
+      let cy = cell % NY, xz = (cell / NY) | 0, cx = xz % 64, cz = (xz / 64) | 0, S = (P[0] - cx) + (P[2] - cz);
+      if (S < 0.02 || S > 3.98) {
+        const nx = Math.max(0, Math.min(63, Math.floor(P[0]))), ny = Math.max(0, Math.min(NY - 1, Math.floor(P[1]))), nz = Math.max(0, Math.min(63, Math.floor(P[2])));
+        cx = nx; cy = ny; cz = nz; S = (P[0] - cx) + (P[2] - cz); if (S < 0 || S > 4) continue;
+        const c1 = (cz * 64 + cx) * NY + cy + 1; D0[o + 1] = c1 & 255; D0[o + 2] = (c1 >> 8) & 255; D0[o + 3] = c1 >> 16;
+      }
+      const e = octEnc(n); BK[o] = e[0]; BK[o + 1] = e[1]; BK[o + 2] = Math.round(S / 4 * 255); BK[o + 3] = (BK[o + 3] & ~11) | 3;   // (inside its surface: no rim of its own, no field)
+      done++;
+    }
+  }
+  return done;
+}
+// a brick drawn lower or thinner than its cube: a wall's cap, a piece of an arc or a moulding, a small part, a floor set low
+// in its cell (its cube is solid to walk on, but what is drawn of it doesn't fill it: it closes in no corner)
+function brickPartial(bkg, brick) { const I = brickInfo(bkg, brick); return !!I && (I.cap || I.piece || I.small || (I.flat && I.spr.hy > 3)); }
 function relightRoom(r, grid, sc, clut, pal) {
   const lib = roomLibrary(state.bkg, grid.style), forbidden = state.bkg.H.forbidden + 1, C = grid.cells, V = roomLight.vox.image.data, lamps = [];
   // the cells as the light sees them (and the walls' field from them, below): the same while the room's shape is
@@ -11149,7 +11293,7 @@ function relightRoom(r, grid, sc, clut, pal) {
   for (let z = 0; z < CUBE_Z; z++) for (let x = 0; x < CUBE_X; x++) for (let y = 0; y <= isoView.maxY; y++) {
     const ci = ((z * 64 + x) * CUBE_Y + y) * 2, b = C[ci]; if (!b) continue;   // drawn bricks only: invisible ones cast no shadow
     const blk = lib.blocks[b - 1], e = blk && blk.bricks[C[ci + 1]]; if (!e || !e.brick || e.brick === forbidden) continue;
-    if (newV) V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 127) | (!(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)) ? 128 : 0);
+    if (newV) { const th = !(e.shape >= 2 && e.shape <= 13) && (roomFx.bake === false ? brickIsThing(state.bkg, e.brick, e.shape) : blockIsThing(state.bkg, lib, grid.style, b - 1)); V[x + 64 * (y + CUBE_Y * z)] = (e.shape & 63) | (th ? 128 : !th && e.shape === 1 && brickPartial(state.bkg, e.brick) ? 64 : 0); }
     if (lampOf[b] === C[ci + 1] && lamps.length < 64) { const key = `${grid.n}:${x},${y},${z}`, def = lampDefaults.get(`${grid.style}:${b - 1}`) || null, rc = def ? { ...def, ...(roomLamps.get(key) || {}) } : roomLamps.get(key) || {}, au = lampAuto(grid, x, y, z, b - 1), kind = rc.kind || (au.candle ? 'candle' : 'ambient'); const sp = rc.off || lampSpots.get(`${grid.style}:${b - 1}`) || ((kind === 'candle' || au.flame) && au.spot) || [0, 0, 0]; lamps.push([(x + 0.5 + sp[0]) * 512, (y + 0.5 + sp[1]) * 256, (z + 0.5 + sp[2]) * 512, key, rc, [x, y, z], b - 1, null, au, def]); }
   }
   if (newV) { roomLight.vox.needsUpdate = true; roomField(V); roomLight.vKey = vKey; }
@@ -11200,6 +11344,7 @@ function relightRoom(r, grid, sc, clut, pal) {
       if (tl) { const cy = cell % CUBE_Y, xz = (cell / CUBE_Y) | 0, cx = xz % 64, cz = (xz / 64) | 0, X = x + x0 - (24 * (cx - cz) + ISO_OX), Y = y + y0 - (12 * (cx + cz) - 15 * cy + ISO_OY);
         if (X >= 0 && Y >= 0 && X < 48 && Y < 38) { const q = (Y * 48 + X) * 4; BK[o] = tl[q]; BK[o + 1] = tl[q + 1]; BK[o + 2] = tl[q + 2]; BK[o + 3] = tl[q + 3]; DP[i] = cx + cz + tl[q + 2] / 255 * 4; } }
     }
+    if (roomFx.bake !== false) roomLight.wallTopPx = wallTops(r, x0, y0, w, h, BK, D0, roomLight.act && roomLight.act.w === w ? roomLight.act : null);
     roomLight.inTex.needsUpdate = true; roomLight.blkTex.needsUpdate = true; roomLight.bakeTex.needsUpdate = true; roomLight.texGeo = geo; roomLight.depthGeo = null;
   }
   const D = roomLight.inTex.image.data; roomLight.U.uBlk.value = roomLight.blkTex; roomLight.U.uBake.value = roomLight.bakeTex; roomLight.U.uUseBake.value = roomFx.bake === false ? 0 : 1; roomLight.U.uField.value = roomLight.field || null; roomLight.U.uCurve.value = roomFx.curve ?? 1;
