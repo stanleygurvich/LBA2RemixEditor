@@ -24730,6 +24730,10 @@ function ctxItemHtml(it) {
   return `<button class="cmx-it${it.danger ? ' del' : ''}${it.on ? ' on' : ''}" data-a="${esc(it.a)}"${tip}${it.off ? ' disabled' : ''}><span class="cmx-ic">${ic}</span><span class="cmx-l">${esc(it.label)}</span>${it.key ? `<span class="cmx-k">${esc(it.key)}</span>` : ''}</button>`;
 }
 // spec = { title, sub, groups: [[item | 'a small heading', …], …] }; an item: CM(act, words, { icon, key, tip, on, danger, sub: [items] })
+document.addEventListener('contextmenu', e => {
+  const t = e.target; if (!(t instanceof Element) || t.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (t.closest('#ctxMenu, .cmx, #isoView')) e.preventDefault();
+}, true);
 function ctxShow(x, y, spec) {
   const m = opt('ctxMenu'), groups = (spec.groups || []).map(g => (g || []).filter(Boolean)).filter(g => g.some(it => typeof it !== 'string'));
   m.className = 'cmx';
