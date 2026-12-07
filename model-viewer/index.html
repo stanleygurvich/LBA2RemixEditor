@@ -1736,7 +1736,7 @@
           <span title="How gently the shadows of objects and the ground thin away toward the edge of their reach (0: a hard edge)">Shadow fade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShFade" min="0" max="100" value="35"><span id="lpShFadeVal"></span></span>
           <span title="How gently the characters' shadows thin away toward the edge of the shadows' reach (0: a hard edge)">Actor shadow fade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShFadeA" min="0" max="100" value="35"><span id="lpShFadeAVal"></span></span>
         </div></div></details>
-<details class="lp-sec room-only" data-sec="light.room" open><summary>The room's own light</summary><div class="lp-body"><div class="lp-grid"><span id="lpRoomFxRows" style="display:contents"><span title="See what the lighting does: the room as its light only (a grey clay picture), or its shadows, its corners and wall shade, or how each brick's faces are read">See</span><select id="lpRoomView"><option value="0">the room</option><option value="1">its light only</option><option value="2">shadows</option><option value="3">corners and wall shade</option><option value="4" title="Which way each pixel faces, as the light takes it: red toward +x (the right), green up, blue toward +z (the left)">which way surfaces face</option><option value="5">the art's shape (relief and edges)</option><option value="6" title="Where curved surfaces take their soft sheen, and how much (white: most)">curved surfaces (sheen)</option></select><span title="How soft the shadows are: their edges blur the further they fall from what casts them">Soft shadows</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSoft" min="0" max="100"><span id="lpSoftVal"></span></span><span title="Walls darker toward the floor in front of them (from the room's layout), as the islands' objects darken toward the ground">Wall shade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpWallGrad" min="0" max="100"><span id="lpWallGradVal"></span></span><span></span><label class="row" style="gap:6px" title="Off: only things (furniture) and the actors cast sun shadows, and walls darken by their corners and the wall shade. On: walls cast shadows too."><input type="checkbox" id="lpWallSh"> Walls cast shadows</label><span></span><label class="row" style="gap:6px" title="Smooth the light over each drawn surface (not across outlines): no blocky edges where the bricks' shapes don't match their pictures (arches, curved walls, stairs)"><input type="checkbox" id="lpSmooth"> Smooth the light</label><span></span><label class="row" style="gap:6px" title="On: the shape comes from the room's walls. Plain faces and tops exactly as their cells' cubes (a wall's cap set lower in its cell lies flat, a long wall top is one plane), arches and curved walls as one surface that turns the way the room's solid cells turn around them, things facing you as one; outlines never lit up. Off: every pixel lit as the cube face of its cell (stair steps on arches and curves)"><input type="checkbox" id="lpBake"> Shape from the room's walls</label><span></span><label class="row" style="gap:6px" title="Off: the art keeps its own shading and the sun only says where shadows fall. On: faces are shaded again by the sun's direction, read from each brick's cube (blocky on arches and curved walls)."><input type="checkbox" id="lpRelight"> Shade faces by the sun</label><span title="How much the art's bumps catch the light: its brightness read as relief (bright raised, dark sunk), for the lamps and the highlights">Art relief</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRelief" min="0" max="200"><span id="lpReliefVal"></span></span><span title="How much the outlines of things and walls turn toward the light: a rim where an edge faces it">Edges</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpEdge" min="0" max="200"><span id="lpEdgeVal"></span></span><span title="Highlights in each light's colour, added over the art where its bumps and edges face the light (lamps in their own colours; this colour for the main light). Dark crevices stay dark.">Highlights</span><span class="row" style="flex-wrap:nowrap; gap:6px"><input type="range" id="lpHiK" min="0" max="200"><span id="lpHiKVal"></span><input type="color" id="lpHiCol" title="The main light's highlight colour"></span><span title="Broad (low) or tight, glossy (high) highlights">Shine</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShine" min="1" max="16" step="0.5"><span id="lpShineVal"></span></span><span title="A soft sheen on curved surfaces (a cloth, a pot, a pillar, a pipe, a moulding), read from how the art shades them: their brightest part glows a little in the sun's and the lamps' colours">Sheen</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSheen" min="0" max="200"><span id="lpSheenVal"></span></span><span title="How much a lamp's light takes the lamp's colour (warm for candles and lamps unless you set one); its light past the drawn colours is always in its colour">Lamp colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLampTint" min="0" max="100"><span id="lpLampTintVal"></span></span></span><span id="lpAORow" style="display:contents"><span title="Darker corners and floor along the walls, from the bricks around each spot">Corners</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpAO" min="0" max="100" value="60"><span id="lpAOVal"></span></span></span></div></div></details>
+<details class="lp-sec room-only" data-sec="light.room" open><summary>The room's own light</summary><div class="lp-body"><div class="lp-grid"><span id="lpRoomFxRows" style="display:contents"><span title="See what the lighting does: the room as its light only (a grey clay picture), or its shadows, its corners and wall shade, or how each brick's faces are read">See</span><select id="lpRoomView"><option value="0">the room</option><option value="1">its light only</option><option value="2">shadows</option><option value="3">corners and wall shade</option><option value="4" title="Which way each pixel faces, as the light takes it: red toward +x (the right), green up, blue toward +z (the left)">which way surfaces face</option><option value="5">the art's shape (relief and edges)</option></select><span title="How soft the shadows are: their edges blur the further they fall from what casts them">Soft shadows</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpSoft" min="0" max="100"><span id="lpSoftVal"></span></span><span title="Walls darker toward the floor in front of them (from the room's layout), as the islands' objects darken toward the ground">Wall shade</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpWallGrad" min="0" max="100"><span id="lpWallGradVal"></span></span><span></span><label class="row" style="gap:6px" title="Off: only things (furniture) and the actors cast sun shadows, and walls darken by their corners and the wall shade. On: walls cast shadows too."><input type="checkbox" id="lpWallSh"> Walls cast shadows</label><span></span><label class="row" style="gap:6px" title="Smooth the light over each drawn surface (not across outlines): no blocky edges where the bricks' shapes don't match their pictures (arches, curved walls, stairs)"><input type="checkbox" id="lpSmooth"> Smooth the light</label><span></span><label class="row" style="gap:6px" title="On: the shape comes from the room's walls. Plain faces and tops exactly as their cells' cubes (a wall's cap set lower in its cell lies flat, a long wall top is one plane), arches and curved walls as one surface that turns the way the room's solid cells turn around them, things facing you as one; outlines never lit up. Off: every pixel lit as the cube face of its cell (stair steps on arches and curves)"><input type="checkbox" id="lpBake"> Shape from the room's walls</label><span></span><label class="row" style="gap:6px" title="Off: the art keeps its own shading and the sun only says where shadows fall. On: faces are shaded again by the sun's direction, read from each brick's cube (blocky on arches and curved walls)."><input type="checkbox" id="lpRelight"> Shade faces by the sun</label><span title="How much the art's bumps catch the light: its brightness read as relief (bright raised, dark sunk), for the lamps and the highlights">Art relief</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpRelief" min="0" max="200"><span id="lpReliefVal"></span></span><span title="How much the outlines of things and walls turn toward the light: a rim where an edge faces it">Edges</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpEdge" min="0" max="200"><span id="lpEdgeVal"></span></span><span title="Highlights in each light's colour, added over the art where its bumps and edges face the light (lamps in their own colours; this colour for the main light). Dark crevices stay dark.">Highlights</span><span class="row" style="flex-wrap:nowrap; gap:6px"><input type="range" id="lpHiK" min="0" max="200"><span id="lpHiKVal"></span><input type="color" id="lpHiCol" title="The main light's highlight colour"></span><span title="Broad (low) or tight, glossy (high) highlights">Shine</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpShine" min="1" max="16" step="0.5"><span id="lpShineVal"></span></span><span title="How much a lamp's light takes the lamp's colour (warm for candles and lamps unless you set one); its light past the drawn colours is always in its colour">Lamp colour</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpLampTint" min="0" max="100"><span id="lpLampTintVal"></span></span></span><span id="lpAORow" style="display:contents"><span title="Darker corners and floor along the walls, from the bricks around each spot">Corners</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="lpAO" min="0" max="100" value="60"><span id="lpAOVal"></span></span></span></div></div></details>
 <details class="lp-sec" data-sec="light.picture" open><summary>Picture</summary><div class="lp-body"><div class="lp-grid"><span id="lpIsleViewRow" style="display:contents"><span title="See what the lighting does: the island as its light alone (every surface a neutral grey as bright as it is lit: shading, shadows, corners, lamps in their colours), with no colours, textures, fog or mist">See</span><select id="lpIsleView"><option value="0">the island</option><option value="1">its light only</option></select></span></div><label class="lp-row" title="Pick between neighbouring shading lines with an ordered dither, so every pixel stays a palette colour"><input type="checkbox" id="lpDither"> Dither between shades
           <select id="lpDitherPat" style="margin-left:auto" title="Grid: an even 4×4 pattern. Game scanline: the game's own dither, each pixel's leftover brightness carried along the row, so it breaks into short horizontal runs instead of a grid"><option value="0">grid</option><option value="1">game scanline</option></select><select id="lpDitherPx"><option value="1">fine</option><option value="2">chunky</option></select></label></div></details>
 <div class="lp-grid gone" id="lpGroundShade">
@@ -10500,8 +10500,6 @@ const ROOM_LIGHT_FRAG = /* glsl */`
   }
   int bakeFlags(ivec2 q) { return uUseBake == 1 ? int(texelFetch(uBake, q, 0).a * 255.0 + 0.5) : 0; }
   uniform sampler2D uShadowTex; uniform int uShTex;   // the sun's shadows as kept (pass 6)
-  uniform sampler2D uSheenTex; uniform float uSheen;   // the curved surfaces' soft sheen (pass 7), and how strong
-  const vec3 ART_L = vec3(0.0, 0.6768, 0.7362);   // the light the bricks were drawn with
   uniform sampler2D uHiTex, uPalTex, uLutOf; uniform int uHasHi, uSee; uniform float uCapL, uKL, uTintK, uSwing[64]; uniform vec3 uLampColN[64];   // pass 5: the colours
   uniform sampler2D uLightTex; uniform int uRelight; uniform float uBlurR; uniform int uDebug;   // uDebug: 1 light, 2 shadows, 3 corners, 4 faces   // pass 2: the light's change, smoothed; faces shaded by the sun or not   // the block this pixel is part of: its own parts don't shade it
   out vec4 fragColor;
@@ -10707,38 +10705,6 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec4 tin = texelFetch(uIn, px, 0);
     int c = int(tin.r * 255.0 + 0.5);
-    if (uPass == 7) {   // a curve's soft sheen: the same object's same material round it runs smoothly along its ramp (a plane fitted to the steps: its slope, how far they stray), and this is its bright part
-      fragColor = vec4(0.0);
-      if (tin.g + tin.b + tin.a <= 0.0) return;
-      float ob = texelFetch(uBlk, px, 0).r; bool act7 = ob * 255.0 > 231.5;
-      int cl7 = int(tin.g * 255.0 + 0.5) + (int(tin.b * 255.0 + 0.5) << 8) + (int(tin.a * 255.0 + 0.5) << 16) - 1, xz7 = cl7 / 25;
-      bool thing7 = rawAt(ivec3(xz7 % 64, cl7 % 25, xz7 / 64)) >= 128;
-      if (!act7 && !thing7 && texelFetch(uLutOf, ivec2(int(ob * 255.0 + 0.5), 0), 0).g < 0.5) return;   // (floors and walls: blocks laid all over the room)
-      int r0 = c >> 4; if (r0 == 0 || r0 == 15) return;   // (the special colours)
-      float sA = 0.0, sB = 0.0, sC = 0.0, sD = 0.0, sE = 0.0, sF = 0.0, q0 = 0.0, q1 = 0.0, q2 = 0.0, qq = 0.0, all = 0.0, lo = 16.0, hi = -1.0;
-      for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) {
-        ivec2 q = px + ivec2(dx, dy); if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) continue;
-        vec4 tq = texelFetch(uIn, q, 0); if (tq.g + tq.b + tq.a <= 0.0 || abs(texelFetch(uBlk, q, 0).r - ob) > 0.5 / 255.0) continue;   // (the air, another object)
-        float wq = exp(-float(dx * dx + dy * dy) / 8.0); all += wq;
-        int cq = int(tq.r * 255.0 + 0.5); if ((cq >> 4) != r0) continue;
-        float p = float(cq & 15), fx = float(dx), fy = float(dy); lo = min(lo, p); hi = max(hi, p);
-        sA += wq; sB += wq * fx; sC += wq * fy; sD += wq * fx * fx; sE += wq * fx * fy; sF += wq * fy * fy; q0 += wq * p; q1 += wq * fx * p; q2 += wq * fy * p; qq += wq * p * p;
-      }
-      for (int k = 0; k < 16; k++) {   // (its range, a little further out)
-        float an = float(k) * 0.3927; ivec2 q = px + ivec2(round(8.0 * cos(an)), round(8.0 * sin(an)));
-        if (q.x < 0 || q.y < 0 || q.x >= int(uSize.x) || q.y >= int(uSize.y)) continue;
-        vec4 tq = texelFetch(uIn, q, 0); if (tq.g + tq.b + tq.a <= 0.0 || abs(texelFetch(uBlk, q, 0).r - ob) > 0.5 / 255.0) continue;
-        int cq = int(tq.r * 255.0 + 0.5); if ((cq >> 4) != r0) continue;
-        lo = min(lo, float(cq & 15)); hi = max(hi, float(cq & 15));
-      }
-      if (all <= 0.0 || sA / all < 0.45 || hi - lo < 2.0) return;
-      float det = sA * (sD * sF - sE * sE) - sB * (sB * sF - sE * sC) + sC * (sB * sE - sD * sC); if (abs(det) < 1e-5) return;
-      float i00 = (sD * sF - sE * sE) / det, i01 = (sC * sE - sB * sF) / det, i02 = (sB * sE - sC * sD) / det, i11 = (sA * sF - sC * sC) / det, i12 = (sB * sC - sA * sE) / det, i22 = (sA * sD - sB * sB) / det;
-      float a0 = i00 * q0 + i01 * q1 + i02 * q2, gx = i01 * q0 + i11 * q1 + i12 * q2, gy = i02 * q0 + i12 * q1 + i22 * q2;
-      float rss = qq - 2.0 * (a0 * q0 + gx * q1 + gy * q2) + a0 * a0 * sA + gx * gx * sD + gy * gy * sF + 2.0 * (a0 * gx * sB + a0 * gy * sC + gx * gy * sE);
-      float fm = sA / all, wC = fm * fm * smoothstep(0.06, 0.25, length(vec2(gx, gy))) * (1.0 - smoothstep(0.4, 1.0, sqrt(max(rss, 0.0) / sA)));
-      fragColor = vec4(wC * pow(clamp(a0 / 13.0, 0.0, 1.0), 2.5), 0.0, 0.0, 1.0); return;
-    }
     if (uPass == 5) {   // the picture's colours from the light pass (uLightTex: the shaded colour, light level, lamps' share, lamp)
       if (tin.g + tin.b + tin.a <= 0.0) { fragColor = vec4(0.0); return; }   // (no brick, no sprite object: clear)
       vec4 lo = texelFetch(uLightTex, px, 0);
@@ -10846,31 +10812,28 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     if (uPass == 6) { float s6 = 1.0; if (uShadows == 1 && dot(n, uSun) > -0.1) s6 = softShadow(P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03)); fragColor = vec4(s6, 0.0, 0.0, 1.0); return; }   // the sun's shadows, kept
     float tone0 = texelFetch(uTone, ivec2(c, 0), 0).r; gC0 = c;
     vec3 nL = (uRelief > 0.0 || uEdge > 0.0) && !outline ? artNormal(px, n, thing && !baked, tone0) : n;   // the art's shape, for the light
-    if (uPass == 4) {   // the highlights, all at once: the main light's and every lamp's shine on the art's bumps and edges (more than its flat surface gets), each in its colour; and the curved surfaces' soft sheen
-      vec3 nB = n, hc = vec3(0.0), sc = vec3(0.0), W = vec3(512.0, 256.0, 512.0); float m = smoothstep(0.1, 0.45, tone0);   // dark crevices don't shine
-      float hk = outline ? 0.0 : m * uHiK, shv = outline ? 0.0 : uSheen * texelFetch(uSheenTex, px, 0).r;   // (an outline takes neither)
-      if (hk <= 0.004 && shv <= 0.004) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-      float lim = 0.002 / max(hk, 1e-3), shS = uShadows == 1 && uShTex == 1 ? texelFetch(uShadowTex, px, 0).r : 1.0;   // (less than lim would not show)
+    if (uPass == 4) {   // the highlights, all at once: the main light's and every lamp's shine on the art's bumps and edges (more than its flat surface gets), each in its colour
+      vec3 nB = n, hc = vec3(0.0), W = vec3(512.0, 256.0, 512.0); float m = smoothstep(0.1, 0.45, tone0);   // dark crevices don't shine
+      float hk = outline ? 0.0 : m * uHiK;   // (an outline takes none)
+      if (hk <= 0.004) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      float lim = 0.002 / max(hk, 1e-3);   // less than this would not show
       if (uMain > 0.02) {
-        if (hk > 0.004) {
-          float d = max(dot(nL, uSun), 0.0), d0 = max(dot(nB, uSun), 0.0);
-          float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine));
-          if (hl * uMain > lim && uShadows == 1) hl *= uShTex == 1 ? shS : spriteShadow(P / W + n * vec3(0.03, 0.06, 0.03), normalize(uSun / W));
-          if (hl * uMain > lim) hc = uHiCol * hl * uMain;
-        }
-        if (shv > 0.004) sc = uHiCol * uMain * smoothstep(0.3, 0.9, dot(normalize(uSun), ART_L)) * shS;   // (the art's brightest part faces the sun as far as the sun is where the art's light was)
+        float d = max(dot(nL, uSun), 0.0), d0 = max(dot(nB, uSun), 0.0);
+        float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine));
+        if (hl * uMain > lim && uShadows == 1) hl *= uShTex == 1 ? texelFetch(uShadowTex, px, 0).r : spriteShadow(P / W + n * vec3(0.03, 0.06, 0.03), normalize(uSun / W));
+        if (hl * uMain > lim) hc = uHiCol * hl * uMain;
       }
       for (int i = 0; i < 64; i++) {
         if (i >= uLampN) break;
         vec4 Lm = uLamp[i]; vec3 dv = Lm.xyz - P; float dist = length(dv), f = 1.0 - dist / Lm.w;
         if (f <= 0.0) continue;
-        float hl = 0.0, sl = shv > 0.004 ? f * f * uLampK[i] * uLampPow * 0.8 : 0.0;
-        if (hk > 0.004) { vec3 Ld = dv / max(dist, 1.0); float d = max(dot(nL, Ld), 0.0), d0 = max(dot(nB, Ld), 0.0); hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine)) * f * f; if (hl * uLampK[i] * uLampPow * 2.2 <= lim) hl = 0.0; }
-        if (hl <= 0.0 && sl * shv < 0.003) continue;
-        float seen = uShadows == 1 ? lampSeen(P / W + n * vec3(0.03, 0.06, 0.03), Lm.xyz / W, uLampBlk[i]) : 1.0;
-        hc += uLampCol[i] * hl * uLampK[i] * uLampPow * 2.2 * seen; sc += uLampCol[i] * sl * seen;
+        vec3 Ld = dv / max(dist, 1.0); float d = max(dot(nL, Ld), 0.0), d0 = max(dot(nB, Ld), 0.0);
+        float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine)) * f * f;
+        if (hl * uLampK[i] * uLampPow * 2.2 <= lim) continue;
+        if (uShadows == 1) hl *= lampSeen(P / W + n * vec3(0.03, 0.06, 0.03), Lm.xyz / W, uLampBlk[i]);
+        hc += uLampCol[i] * hl * uLampK[i] * uLampPow * 2.2;
       }
-      fragColor = vec4(clamp(hc * hk + sc * shv * 0.85, 0.0, 1.0), 1.0); return;
+      fragColor = vec4(clamp(hc * hk, 0.0, 1.0), 1.0); return;
     }
     float nl = max(dot(nL, uSun), 0.0), sh = 1.0;
     float nG = dot(n, uSun);   // (its own facing: the art's bumps don't decide where shadows fall)
@@ -10909,7 +10872,6 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     float tone = texelFetch(uTone, ivec2(c, 0), 0).r, wt = 0.35 + 2.6 * tone * (1.0 - tone);
     float L = float(uNeutral) + 15.0 * (1.0 - uBaked) * delta * wt;
     if (uDebug == 4) { fragColor = vec4(n * 0.5 + 0.5, 1.0); return; }
-    if (uDebug == 6) { fragColor = vec4(vec3(texelFetch(uSheenTex, px, 0).r), 1.0); return; }   // where a curve's sheen goes, and how much
     if (uDebug >= 2) { fragColor = vec4(uDebug == 2 ? sh : uDebug == 3 ? ao : uDebug == 5 ? clamp(0.5 + 0.55 * dot(nL, normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0) : thing ? 0.12 : n.y > 0.5 ? 1.0 : n.x > 0.5 ? 0.66 : 0.38, 0.0, 0.0, 1.0); return; }
     if (uDebug == 1 && uBlurR < 1.0) { fragColor = vec4(clamp((float(uNeutral) + 15.0 * (1.0 - uBaked) * delta) / 15.0, 0.0, 1.0), 0.0, 0.0, 1.0); return; }
     if (uBlurR >= 1.0 || uDeltaOut == 1) {   // the change itself, for pass 2 to smooth (two bytes)
@@ -10930,7 +10892,7 @@ const roomLight = (() => {
     uAct: { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, uActH: { value: new Array(48).fill(1) },
     uLampN: { value: 0 }, uLamp: { value: Array.from({ length: 64 }, () => new THREE.Vector4()) }, uLampK: { value: new Array(64).fill(1) }, uLampCol: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 0.84, 0.6)) }, uLampPow: { value: 1 }, uMain: { value: 1 },
     uPass: { value: 1 }, uDepth: { value: null }, uBlk: { value: null }, uSoft: { value: 0.5 }, uWallGrad: { value: 0.5 }, uWallShadows: { value: 0 }, uLightTex: { value: null }, uRelief: { value: 0.6 }, uEdge: { value: 0.8 }, uHiK: { value: 0.6 }, uShine: { value: 3 }, uHiLamp: { value: -1 }, uHiCol: { value: new THREE.Vector3(1, 0.94, 0.82) }, uFlk: { value: 0 }, uDeltaOut: { value: 0 }, uFlkE: { value: 0 }, uFlkS: { value: new THREE.Vector4(1, 1, 1, 1) }, uFlkTex: { value: null }, uRelight: { value: 0 }, uBlurR: { value: 3 }, uDebug: { value: 0 }, uTone: { value: tone }, uSize: { value: new THREE.Vector2() }, uContactK: { value: 0.6 }, uBake: { value: null }, uUseBake: { value: 1 }, uField: { value: null }, uCurve: { value: 1 }, uLampBlk: { value: new Float32Array(64).fill(-1) },
-    uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uSheenTex: { value: null }, uSheen: { value: 0.6 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) } };
+    uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) } };
   const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: ROOM_LIGHT_FRAG });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
@@ -11441,13 +11403,6 @@ function castRegion(A, B, x0, y0, w, h, R) {
   if (rx1 <= rx0 || ry1 <= ry0) return 'same';
   return (rx1 - rx0) * (ry1 - ry0) > 0.5 * w * h ? null : [rx0, ry0, rx1, ry1];
 }
-function roomObjFlags(grid, lib) {   // each block: an object (six copies or fewer here) or not
-  if (roomLight.objKey === roomLight.vKey || !roomLight.lutOf) return;
-  const n = new Int32Array(256); for (const ci of roomLight.drawnCi || []) n[grid.cells[ci]]++;
-  const LD = roomLight.lutOf.image.data;
-  for (let b = 1; b < 256; b++) { const blk = lib.blocks[b - 1], vol = blk ? Math.max(1, blk.dx * blk.dy * blk.dz) : 1; LD[b * 2 + 1] = n[b] > 0 && n[b] / vol <= 6.5 ? 255 : 0; }
-  roomLight.lutOf.needsUpdate = true; roomLight.objKey = roomLight.vKey;
-}
 function roomPalTex(pal, rc) {
   const key = `${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`; if (roomLight.palKey === key && roomLight.palTex) return;
   const rows = rc ? rc.luts.length : 1, D = new Uint8Array(256 * rows * 4);
@@ -11455,7 +11410,7 @@ function roomPalTex(pal, rc) {
   if (roomLight.palTex) roomLight.palTex.dispose();
   const t = roomLight.palTex = new THREE.DataTexture(D, 256, rows, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
   if (!roomLight.lutOf) { const L = roomLight.lutOf = new THREE.DataTexture(new Uint8Array(512), 256, 1, THREE.RGFormat); L.magFilter = L.minFilter = THREE.NearestFilter; L.unpackAlignment = 2; }
-  { const LD = roomLight.lutOf.image.data; for (let b = 0; b < 256; b++) LD[b * 2] = rc ? rc.of[b] : 0; } roomLight.lutOf.needsUpdate = true;   // (red: the recolour table; green: an object, roomObjFlags)
+  { const LD = roomLight.lutOf.image.data; for (let b = 0; b < 256; b++) LD[b * 2] = rc ? rc.of[b] : 0; } roomLight.lutOf.needsUpdate = true;
   roomLight.palKey = key;
 }
 // a brick drawn lower or thinner than its cube: a wall's cap, a piece of an arc or a moulding, a small part, a floor set low
@@ -11562,17 +11517,13 @@ function relightRoom(r, grid, sc, clut, pal) {
   profMark('relight: textures');
   const mkRT = k => {
     if (!roomLight[k]) roomLight[k] = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-    else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtS') roomLight.shKey = null; if (k === 'rtSh') roomLight.sheenGeo = null; }
+    else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtS') roomLight.shKey = null; }
   };
   U.uSize.value.set(w, h); U.uDepth.value = null; U.uLightTex.value = null;   // a texture being drawn into can't be read in the same pass
   // pass 0: the picture's depth from the bricks' shapes (only when the room changed); pass 1: the light, with shadows from that picture
   if (roomLight.depthGeo !== geo) { U.uPass.value = 0; isoGL.setRenderTarget(roomLight.rtD); isoGL.render(roomLight.sc, roomLight.cam); roomLight.depthGeo = geo; }
   profMark('relight: depth pass');
   U.uDepth.value = roomLight.rtD.texture;
-  // pass 7: where curves take their sheen, kept while the room's shape is
-  U.uSheenTex.value = null;   // (a texture being drawn into can't be read in the same pass)
-  roomPalTex(pal, roomRecolorFor(grid, pal)); roomObjFlags(grid, lib); U.uLutOf.value = roomLight.lutOf;
-  if ((roomFx.sheen ?? 0.6) > 0) { mkRT('rtSh'); if (roomLight.sheenGeo !== geo || roomLight.sheenObj !== roomLight.objKey) { roomLight.sheenObj = roomLight.objKey; U.uPass.value = 7; isoGL.setRenderTarget(roomLight.rtSh); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); roomLight.sheenGeo = geo; } U.uSheenTex.value = roomLight.rtSh.texture; }
   // pass 6: the sun's shadows, kept while what they come from is the same
   const SN = enhU.uSunW.value, shKey = `${geo}|${SN.x},${SN.y},${SN.z}|${U.uSoft.value}|${U.uWallShadows.value}|${U.uUseBake.value}|${U.uCurve.value}`;
   U.uShTex.value = 0; U.uShadowTex.value = null;
@@ -11604,10 +11555,9 @@ function relightRoom(r, grid, sc, clut, pal) {
   go(roomLight.rt, 0); U.uPass.value = 1; U.uLightTex.value = null;
   profMark('relight: light passes');
   // the highlights: the main light's and every lamp's in one pass, put into the picture's colours (not drawn over it each frame)
-  U.uSheen.value = roomFx.sheen ?? 0.6;
   if (!part) {
     roomLight.hiRGB = null; roomLight.hiRaw = null; roomLight.hi = null; roomLight.hiOn = false;
-    if ((roomFx.hiK > 0 || ((roomFx.sheen ?? 0.6) > 0 && U.uSheenTex.value)) && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
+    if (roomFx.hiK > 0 && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
       mkRT('rtH');
       const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
       isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;
@@ -12401,8 +12351,9 @@ function roomLookEnter(n) {
     worldApplyId(id); status(`Room ${n} has its own look: ${roomLookName(id)}. Rooms without one keep your general room look.`);
   } else if (roomLook.active) roomLookRestore();
 }
-var roomFx = { bake: true, soft: 0.5, wallGrad: 0.5, wallShadows: false, smooth: true, relight: false, relief: 0.6, edge: 0.8, hiK: 0.6, shine: 3, hiCol: [1, 0.94, 0.82], lampTint: 0.5, sheen: 0.6 };
+var roomFx = { bake: true, soft: 0.5, wallGrad: 0.5, wallShadows: false, smooth: true, relight: false, relief: 0.6, edge: 0.8, hiK: 0.6, shine: 3, hiCol: [1, 0.94, 0.82], lampTint: 0.5 };
 try { const j = JSON.parse(localStorage.getItem('lba2.roomFx') || 'null'); if (j && typeof j === 'object') Object.assign(roomFx, j); } catch { }
+delete roomFx.sheen;   // (a setting there was for a while)
 function saveRoomFx() { try { localStorage.setItem('lba2.roomFx', JSON.stringify(roomFx)); } catch { } }
 function syncRoomFx() {
   if (!opt('lpSoft')) return;
@@ -12414,7 +12365,6 @@ function syncRoomFx() {
   opt('lpEdge').value = Math.round(roomFx.edge * 100); opt('lpEdgeVal').textContent = Math.round(roomFx.edge * 100) + '%';
   opt('lpHiK').value = Math.round(roomFx.hiK * 100); opt('lpHiKVal').textContent = Math.round(roomFx.hiK * 100) + '%'; opt('lpHiCol').value = toHex(roomFx.hiCol || [1, 0.94, 0.82]);
   opt('lpShine').value = roomFx.shine; opt('lpShineVal').textContent = roomFx.shine;
-  opt('lpSheen').value = Math.round((roomFx.sheen ?? 0.6) * 100); opt('lpSheenVal').textContent = Math.round((roomFx.sheen ?? 0.6) * 100) + '%';
   opt('lpLampTint').value = Math.round((roomFx.lampTint ?? 0.5) * 100); opt('lpLampTintVal').textContent = Math.round((roomFx.lampTint ?? 0.5) * 100) + '%';
 }
 const ROOM_LIGHT_DEFAULTS = { amb: 0.3, baked: 0.35, ao: 0.6, main: 1, shadows: true, dither: false };
@@ -12442,7 +12392,7 @@ opt('lpBake').addEventListener('change', e => { roomFx.bake = e.target.checked; 
 opt('lpIsleView').addEventListener('change', e => { roomView.isle = +e.target.value; if (roomView.isle && !lightCfg.on) setBox('optEnh', true); status(roomView.isle ? 'The light alone: every surface grey, as bright as it is lit (lamps in their colours). See ▸ the island goes back.' : 'The island in its colours again.'); });
 opt('lpRoomView').addEventListener('change', e => { roomView.see = +e.target.value; if (roomView.see && !lightCfg.on) setBox('optEnh', true); relightRoomSoon(); });
 opt('lpRelight').addEventListener('change', e => { roomFx.relight = e.target.checked; saveRoomFx(); });
-for (const [id, key, k] of [['lpRelief', 'relief', 100], ['lpEdge', 'edge', 100], ['lpHiK', 'hiK', 100], ['lpShine', 'shine', 1], ['lpLampTint', 'lampTint', 100], ['lpSheen', 'sheen', 100]]) opt(id).addEventListener('input', e => { roomFx[key] = +e.target.value / k; saveRoomFx(); syncRoomFx(); });
+for (const [id, key, k] of [['lpRelief', 'relief', 100], ['lpEdge', 'edge', 100], ['lpHiK', 'hiK', 100], ['lpShine', 'shine', 1], ['lpLampTint', 'lampTint', 100]]) opt(id).addEventListener('input', e => { roomFx[key] = +e.target.value / k; saveRoomFx(); syncRoomFx(); });
 opt('lpHiCol').addEventListener('input', e => { roomFx.hiCol = fromHex(e.target.value); saveRoomFx(); });
 for (const ev of ['input', 'change']) opt('lightPanel').addEventListener(ev, () => { if (state.mode === 'room') { roomLightCfg = { ...lightVals(), cur: worldUi.cur }; saveRoomLight(); } });
 

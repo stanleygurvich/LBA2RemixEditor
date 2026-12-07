@@ -403,13 +403,6 @@ function castRegion(A, B, x0, y0, w, h, R) {
   if (rx1 <= rx0 || ry1 <= ry0) return 'same';
   return (rx1 - rx0) * (ry1 - ry0) > 0.5 * w * h ? null : [rx0, ry0, rx1, ry1];
 }
-function roomObjFlags(grid, lib) {   // each block: an object (six copies or fewer here) or not
-  if (roomLight.objKey === roomLight.vKey || !roomLight.lutOf) return;
-  const n = new Int32Array(256); for (const ci of roomLight.drawnCi || []) n[grid.cells[ci]]++;
-  const LD = roomLight.lutOf.image.data;
-  for (let b = 1; b < 256; b++) { const blk = lib.blocks[b - 1], vol = blk ? Math.max(1, blk.dx * blk.dy * blk.dz) : 1; LD[b * 2 + 1] = n[b] > 0 && n[b] / vol <= 6.5 ? 255 : 0; }
-  roomLight.lutOf.needsUpdate = true; roomLight.objKey = roomLight.vKey;
-}
 function roomPalTex(pal, rc) {
   const key = `${picId(pal)}|${rc ? rc.luts.map(picId).join() + ':' + rc.of.join() : ''}`; if (roomLight.palKey === key && roomLight.palTex) return;
   const rows = rc ? rc.luts.length : 1, D = new Uint8Array(256 * rows * 4);
@@ -417,7 +410,7 @@ function roomPalTex(pal, rc) {
   if (roomLight.palTex) roomLight.palTex.dispose();
   const t = roomLight.palTex = new THREE.DataTexture(D, 256, rows, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
   if (!roomLight.lutOf) { const L = roomLight.lutOf = new THREE.DataTexture(new Uint8Array(512), 256, 1, THREE.RGFormat); L.magFilter = L.minFilter = THREE.NearestFilter; L.unpackAlignment = 2; }
-  { const LD = roomLight.lutOf.image.data; for (let b = 0; b < 256; b++) LD[b * 2] = rc ? rc.of[b] : 0; } roomLight.lutOf.needsUpdate = true;   // (red: the recolour table; green: an object, roomObjFlags)
+  { const LD = roomLight.lutOf.image.data; for (let b = 0; b < 256; b++) LD[b * 2] = rc ? rc.of[b] : 0; } roomLight.lutOf.needsUpdate = true;
   roomLight.palKey = key;
 }
 // a brick drawn lower or thinner than its cube: a wall's cap, a piece of an arc or a moulding, a small part, a floor set low
@@ -524,17 +517,13 @@ function relightRoom(r, grid, sc, clut, pal) {
   profMark('relight: textures');
   const mkRT = k => {
     if (!roomLight[k]) roomLight[k] = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-    else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtS') roomLight.shKey = null; if (k === 'rtSh') roomLight.sheenGeo = null; }
+    else if (roomLight[k].width !== w || roomLight[k].height !== h) { roomLight[k].setSize(w, h); if (k === 'rtS') roomLight.shKey = null; }
   };
   U.uSize.value.set(w, h); U.uDepth.value = null; U.uLightTex.value = null;   // a texture being drawn into can't be read in the same pass
   // pass 0: the picture's depth from the bricks' shapes (only when the room changed); pass 1: the light, with shadows from that picture
   if (roomLight.depthGeo !== geo) { U.uPass.value = 0; isoGL.setRenderTarget(roomLight.rtD); isoGL.render(roomLight.sc, roomLight.cam); roomLight.depthGeo = geo; }
   profMark('relight: depth pass');
   U.uDepth.value = roomLight.rtD.texture;
-  // pass 7: where curves take their sheen, kept while the room's shape is
-  U.uSheenTex.value = null;   // (a texture being drawn into can't be read in the same pass)
-  roomPalTex(pal, roomRecolorFor(grid, pal)); roomObjFlags(grid, lib); U.uLutOf.value = roomLight.lutOf;
-  if ((roomFx.sheen ?? 0.6) > 0) { mkRT('rtSh'); if (roomLight.sheenGeo !== geo || roomLight.sheenObj !== roomLight.objKey) { roomLight.sheenObj = roomLight.objKey; U.uPass.value = 7; isoGL.setRenderTarget(roomLight.rtSh); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); roomLight.sheenGeo = geo; } U.uSheenTex.value = roomLight.rtSh.texture; }
   // pass 6: the sun's shadows, kept while what they come from is the same
   const SN = enhU.uSunW.value, shKey = `${geo}|${SN.x},${SN.y},${SN.z}|${U.uSoft.value}|${U.uWallShadows.value}|${U.uUseBake.value}|${U.uCurve.value}`;
   U.uShTex.value = 0; U.uShadowTex.value = null;
@@ -566,10 +555,9 @@ function relightRoom(r, grid, sc, clut, pal) {
   go(roomLight.rt, 0); U.uPass.value = 1; U.uLightTex.value = null;
   profMark('relight: light passes');
   // the highlights: the main light's and every lamp's in one pass, put into the picture's colours (not drawn over it each frame)
-  U.uSheen.value = roomFx.sheen ?? 0.6;
   if (!part) {
     roomLight.hiRGB = null; roomLight.hiRaw = null; roomLight.hi = null; roomLight.hiOn = false;
-    if ((roomFx.hiK > 0 || ((roomFx.sheen ?? 0.6) > 0 && U.uSheenTex.value)) && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
+    if (roomFx.hiK > 0 && roomLight.lit && (lampCfg.main > 0.02 || (lamps.length && lampPow() > 0.001))) {
       mkRT('rtH');
       const hc = roomFx.hiCol || [1, 0.94, 0.82]; U.uHiCol.value.set(hc[0], hc[1], hc[2]); U.uPass.value = 4;
       isoGL.setRenderTarget(roomLight.rtH); isoGL.render(roomLight.sc, roomLight.cam); isoGL.setRenderTarget(null); U.uPass.value = 1;
