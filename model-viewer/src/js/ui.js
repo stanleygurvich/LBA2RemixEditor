@@ -138,6 +138,7 @@ function addArchive(name, buf) {
   rebuildList();
   renderFileList();
   if (/^BODY/.test(upper) && state.mode !== 'body' && state.scenes) { state.actorBodies.clear(); refreshPlace(); return; }
+  if (/^OBJFIX/.test(upper)) { objfixThumbs.clear(); status(`${name}: ${entries.filter(e => !e.empty).length} item models (side bar ▸ Items).`); return; }   // (the items: listed, not shown at once)
   // auto-select the first model of the new archive
   const first = state.list.findIndex(it => it.archive.name === name && it.isBody);
   if (first >= 0) select(first);
@@ -204,19 +205,19 @@ function sideIsle() {
 }
 function sideCounts() {
   const isle = sideIsle(); let char = 0, prop = 0;
-  for (const it of state.list) if (it.isBody) { if (it.bones > 1) char++; else prop++; }
-  return { isle: [...state.isles.values()].filter(x => x.ile).length, room: state.bkg ? state.bkg.rooms : 0, char, obj: prop + (isle && isle.obl ? isle.obl.length : 0), isleObj: isle };
+  let item = 0; for (const it of state.list) if (it.isBody) { if (isObjfixItem(it)) item++; else if (it.bones > 1) char++; else prop++; }
+  return { isle: [...state.isles.values()].filter(x => x.ile).length, room: state.bkg ? state.bkg.rooms : 0, char, obj: prop + (isle && isle.obl ? isle.obl.length : 0), item, isleObj: isle };
 }
 function sideCat(C) {
   let c = listCfg.cat;
   if (!c || !C[c]) {
     const it = state.list[state.selected];
-    const pref = state.mode === 'room' ? 'room' : state.mode === 'body' ? (it && it.isBody && !(it.bones > 1) ? 'obj' : 'char') : 'isle';
-    c = C[pref] ? pref : ['isle', 'room', 'char', 'obj'].find(k => C[k]) || 'isle';
+    const pref = state.mode === 'room' ? 'room' : state.mode === 'body' ? (isObjfixItem(it) ? 'item' : it && it.isBody && !(it.bones > 1) ? 'obj' : 'char') : 'isle';
+    c = C[pref] ? pref : ['isle', 'room', 'char', 'obj', 'item'].find(k => C[k]) || 'isle';
   }
   return c;
 }
-const SIDE_PH = { isle: n => `Find among ${n} island${n === 1 ? '' : 's'}…`, room: n => `Find a room or scene number (${n} rooms)…`, char: n => `Find a model number (${n} characters)…`, obj: n => `Find a model number (${n} objects)…` };
+const SIDE_PH = { isle: n => `Find among ${n} island${n === 1 ? '' : 's'}…`, room: n => `Find a room or scene number (${n} rooms)…`, char: n => `Find a model number (${n} characters)…`, obj: n => `Find a model number (${n} objects)…`, item: n => `Find an item by name or number (${n} models)…` };
 // the actor types (FILE3D) that use a model of BODY.HQR: what a character model is for
 function bodyActorTypes(idx) {
   if (!state.file3d) return [];
@@ -261,7 +262,7 @@ function renderEntries() {
   const bodyRows = want => {
     let shown = 0;
     state.list.forEach((it, i) => {
-      if (!it.isBody || (it.bones > 1) !== want) return;
+      if (!it.isBody || (it.bones > 1) !== want || isObjfixItem(it)) return;   // (the items have their own list)
       if (q && !String(it.entry.index).startsWith(q) && !it.archive.name.toLowerCase().includes(ql)) return;
       const d = document.createElement('div');
       d.className = 'entry' + (state.mode === 'body' && i === state.selected ? ' sel' : '');
@@ -288,8 +289,9 @@ function renderEntries() {
       entriesEl.appendChild(g);
       if (!ns.length) none('No object model with that number.');
     }
-    if (state.list.some(it => it.isBody && !(it.bones > 1))) { head('Props in BODY.HQR (no skeleton)'); bodyRows(false); }
+    if (state.list.some(it => it.isBody && !(it.bones > 1) && !isObjfixItem(it))) { head('Props in BODY.HQR (no skeleton)'); bodyRows(false); }
   }
+  if (cat === 'item') itemEntries(q, ql, head, none);
 }
 // an island object: go to where it stands (nearest first, the next on each click), or add it if it isn't anywhere
 const sideObl = { isle: null, n: -1, list: [], i: 0 };
@@ -338,6 +340,7 @@ function showInfo() {
   if (h.info & 0x100) flags.push('animated'); if (h.info & 0x200) flags.push('no sort'); if (h.info & 0x400) flags.push('transparent');
   const comp = ['stored', 'LZSS', 'LZMIT'][it.entry.method] || it.entry.method;
   const rows = [
+    ...objfixInfoRows(it),   // (an item: its name, description, items, found line)
     ['Entry', `${esc(it.label)}`],
     ['Size', `${it.entry.size} bytes (${comp}, ${it.entry.csize} stored)`],
     ['Version', `${h.info & 0xff}${flags.length ? ' · ' + flags.join(', ') : ''}`],
@@ -361,4 +364,4 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 document.getElementById('fileInput').addEventListener('change', e => { openFiles([...e.target.files]); e.target.value = ''; });
 // Open game folder: every file the editor reads, from the game's folder (Common in the GOG release), in an order
 // that works: the palettes (RESS) first, the islands last, then Citadel on screen
-const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /^SCREEN\.HQR$/, /\.OBL$/, /\.ILE$/];
+const GAME_FILES = [/^RESS\.HQR$/, /^SAMPLES\.HQR$/, /^TEXT\.HQR$/, /^SCENE\.HQR$/, /^SPRITES\.HQR$/, /^SPRIRAW\.HQR$/, /^ANIM\.HQR$/, /^BODY\.HQR$/, /^LBA_BKG\.HQR$/, /^HOLOMAP\.HQR$/, /^ANIM3DS\.HQR$/, /^SCREEN\.HQR$/, /^OBJFIX\.HQR$/, /\.OBL$/, /\.ILE$/];

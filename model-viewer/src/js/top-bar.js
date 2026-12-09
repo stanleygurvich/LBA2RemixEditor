@@ -17,7 +17,7 @@ function dirtyFiles() {
   }
   if (state.mode !== 'body' && !opt('sceneSave').hidden && !opt('sceneSave').disabled) out.push({ name: 'SCENE.HQR', run: () => opt('sceneSave').click() });
   if (state.mode === 'room' && !opt('saveBkgBtn').disabled) out.push({ name: 'LBA_BKG.HQR', run: () => opt('saveBkgBtn').click() });
-  if (state.mode === 'body' && typeof changedModels === 'function' && changedModels().length) out.push({ name: 'BODY.HQR', run: () => opt('mpSave').click() });
+  if (state.mode === 'body' && typeof changedModels === 'function' && changedModels().length) out.push({ name: changedModelFiles().join(' + ') || 'BODY.HQR', run: () => opt('mpSave').click() });
   return out;
 }
 let saveSig = '';

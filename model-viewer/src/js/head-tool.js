@@ -174,6 +174,10 @@ function refreshModel() {
   if (modelEdit.sphere >= state.body.spheres.length) modelEdit.sphere = -1;
   updateModelOverlay(); updateModelPanel();
 }
+function changedModelFiles() {   // (the files the changed models are in: BODY.HQR, OBJFIX.HQR)
+  const names = new Set(); for (const key of changedModels()) { const it = state.list.find(x => x.isBody && modelKey(x) === key); if (it) names.add(it.archive.name.split(/[\\/]/).pop()); }
+  return [...names];
+}
 function changedModels() { return [...modelEdit.orig].filter(([key, o]) => { const it = state.list.find(x => x.isBody && modelKey(x) === key), d = it && hqrEntryData(it.entry); return d && (d.length !== o.length || d.some((v, i) => v !== o[i])); }).map(([k]) => k); }
 // the points layer (vertex tool) and the gizmo
 const modelPick = new THREE.Raycaster(); modelPick.params.Line.threshold = 6;
@@ -300,7 +304,7 @@ function updateModelPanel() {
   if (modelEdit.tool === 'head') { const it = editedItem(); if (it && headEd.key !== modelKey(it)) headOpen(); }
   if (modelEdit.tool === 'eyes') { const it = editedItem(); if (it && (eyeEd.key !== modelKey(it) || eyeEd.seen !== eyeHash(hqrEntryData(it.entry)))) eyeOpen(); else eyeUi(); }
   opt('mpUndo').disabled = !modelEdit.undo.length; opt('mpRedo').disabled = !modelEdit.redo.length;
-  const ch = changedModels(); opt('mpSave').disabled = !ch.length; opt('mpSave').textContent = ch.length ? `Save BODY.HQR · ${ch.length} model${ch.length > 1 ? 's' : ''} changed` : 'Save BODY.HQR';
+  const ch = changedModels(), fn = ch.length ? changedModelFiles().join(' + ') : (state.list[state.selected] ? state.list[state.selected].archive.name.split(/[\\/]/).pop() : 'BODY.HQR'); opt('mpSave').disabled = !ch.length; opt('mpSave').textContent = ch.length ? `Save ${fn} · ${ch.length} model${ch.length > 1 ? 's' : ''} changed` : `Save ${fn}`;
   const pal = state.palette, grid = opt('mpPalette');
   if (grid.dataset.src !== state.paletteSource) {
     grid.dataset.src = state.paletteSource;

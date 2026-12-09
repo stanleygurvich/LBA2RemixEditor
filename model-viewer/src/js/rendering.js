@@ -650,6 +650,7 @@ function frameModel(body) {
   const b = body.header.bbox;
   let box = new THREE.Box3(new THREE.Vector3(b[0], b[2], b[4]), new THREE.Vector3(b[1], b[3], b[5]));
   if (box.isEmpty() || box.getSize(new THREE.Vector3()).length() < 1) box = new THREE.Box3().setFromObject(layers.mesh);
+  else if (layers.mesh) { const mb = new THREE.Box3().setFromObject(layers.mesh); if (!mb.isEmpty()) box.union(mb); }   // (a wrong header: its points reach further)
   const c = box.getCenter(new THREE.Vector3()), r = Math.max(box.getSize(new THREE.Vector3()).length() * 0.5, 50);
   controls.target.copy(c);
   camera.position.copy(c).add(new THREE.Vector3(0.55, 0.35, 1).normalize().multiplyScalar(r * 2.8));

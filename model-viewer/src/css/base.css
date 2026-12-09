@@ -428,8 +428,8 @@
   #filesBox > summary { font-size: 11px; }
   #filesBox .files { margin-top: 3px; font-size: 11px; }
   #entSec { padding-bottom: 4px; }
-  #sideCats { display: grid; grid-template-columns: repeat(4, auto); justify-content: stretch; padding: 0; gap: 2px; margin-bottom: 4px; }
-  #sideCats button { padding: 2px 4px; font-size: 11px; white-space: nowrap; }
+  #sideCats { display: grid; grid-template-columns: repeat(5, auto); justify-content: stretch; padding: 0; gap: 2px; margin-bottom: 4px; }
+  #sideCats button { padding: 2px 3px; font-size: 10.5px; white-space: nowrap; }
   #sideCats button:disabled { opacity: .35; }
   #filter { padding: 3px 6px !important; font-size: 12px; }
   #entries .entry { padding: 1px 8px; font-size: 12px; line-height: 1.45; }
@@ -444,6 +444,13 @@
   #sideGrid img { display: block; width: 100%; aspect-ratio: 1; }
   #sideGrid .sg-n { position: absolute; left: 2px; bottom: 1px; font-size: 10px; color: var(--text); text-shadow: 0 0 3px #000, 0 0 2px #000; }
   #sideGrid .sg-c { position: absolute; right: 2px; top: 1px; font-size: 9.5px; color: #ffd98a; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 3px; padding: 2px 4px 4px; }
+  .item-grid .sg-cell { border: 1px solid var(--line); border-radius: 4px; cursor: pointer; background: var(--panel2); overflow: hidden; }
+  .item-grid .sg-cell:hover { border-color: var(--accent); }
+  .item-grid .sg-cell.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .item-grid img { display: block; width: 100%; aspect-ratio: 1; }
+  .item-grid .sg-n { display: block; font-size: 10px; line-height: 1.2; padding: 2px 3px 3px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #savePanel .sv-item img { width: 26px; height: 26px; vertical-align: middle; margin: -2px 4px -2px -4px; border-radius: 2px; }
   #info > :first-child { cursor: pointer; user-select: none; }
   #info > h2:first-child::before { content: '▾ '; }
   #info.fold > h2:first-child::before { content: '▸ '; }

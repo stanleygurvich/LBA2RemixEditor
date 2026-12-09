@@ -42,7 +42,7 @@ function renderSave() {
   const where = sc ? (place || (room >= 0 ? `room ${room}` : `${islandName(sc.island)}, section ${sc.cubeX},${sc.cubeY}`)) : '';
   const same = sc ? (sc.checksum >>> 0) === s.checksum : null, edited = sceneEdit.changed.has(s.scene);
   const row = (k, v) => `<span class="muted">${k}</span><span>${v}</span>`;
-  const owned = []; for (let i = 0; i < 40; i++) if (s.vars[i] > 0) owned.push(`<span class="sv-item" title="item ${i}, look ${s.inv[i].look}">${esc(itemName(i, s.inv[i].look))}${s.vars[i] > 1 ? ` <b>${s.vars[i]}</b>` : ''}</span>`);
+  const owned = []; for (let i = 0; i < 40; i++) if (s.vars[i] > 0) owned.push(`<span class="sv-item" title="item ${i}, look ${s.inv[i].look}">${objfixArchive() && itemModel(i, s.inv[i].look) < 54 ? `<img src="${objfixThumb(itemModel(i, s.inv[i].look))}" data-objfix="${itemModel(i, s.inv[i].look)}" alt="">` : ''}${esc(itemName(i, s.inv[i].look))}${s.vars[i] > 1 ? ` <b>${s.vars[i]}</b>` : ''}</span>`);
   const shown = []; for (let n = 0; n < 255; n++) if (s.holo[50 + n] & 1) shown.push(n);
   const others = []; for (let v = 40; v < 256; v++) if (s.vars[v] && v !== 251 && v !== 253) others.push(`${VAR_NAMES[v] ? `${esc(VAR_NAMES[v])} (${v})` : v} = ${s.vars[v]}`);
   const cube = s.cube.map((v, i) => v ? `${i} = ${v}` : null).filter(Boolean);
