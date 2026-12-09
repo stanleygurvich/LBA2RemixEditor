@@ -291,7 +291,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   try { list = tlRoomList(sc, list); } catch { }   // a story timeline step: who's there, and where
   // back to front, as the engine sorts its objects
   const order = list.map((o, k) => k).sort((a, b) => (list[a].x + list[a].z) - (list[b].x + list[b].z) || list[a].y - list[b].y);
-  const placed = [];
+  const placed = [], anims = [];   // (anims: the ANIM_3DS actors drawn, for room-anim.js)
   const flk = new Map(), amask = new Uint8Array(w * h);   // actor pixels lit by lamps: [lamp, its share]; every pixel an actor covers
   const AL = roomLight.active && roomLight.act && roomLight.act.w === w ? roomLight.act : null, rank = new Int32Array(list.length); order.forEach((k, n) => { rank[k] = n; });
   const CM = roomCoverMemo;
@@ -366,6 +366,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
           if (clip && (sx + i < clip[0] || sx + i > clip[2] || sy + j < clip[1] || sy + j > clip[3])) continue;
           const c = spr.px[t] * 3; f(i, j, pal[c], pal[c + 1], pal[c + 2], 255);
         } }, spriteCover(o, spr, clipped), AL ? null : roomActorLightFn(o, o.y, spr.h * 256 / 15, spr.h), !!AL);
+        if ((o.flags & ANIM_3DS) && o.fps > 0 && !clipped) anims.push({ k, o, qx: Math.round(qx), qy: Math.round(qy), clipped });
         drawn++; continue;
       }
       placed.push({ k, o, px, py, marker: true }); markers++; continue;
@@ -424,6 +425,6 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
     drawn++;
   }
   isoScene.clear(); roomActorUniforms.uRankCount.value = 0;
-  return { list, drawn, markers: placed, flk, amask };
+  return { list, drawn, markers: placed, flk, amask, anims, rank };
 }
 

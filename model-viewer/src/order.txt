@@ -50,6 +50,7 @@ js/recolour.js
 js/move-object.js
 js/room-keep-light.js
 js/gem-glow.js
+js/room-anim.js
 js/sky.js
 js/isle-lamps.js
 js/twinsen-light.js

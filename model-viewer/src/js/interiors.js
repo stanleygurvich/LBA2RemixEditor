@@ -184,6 +184,7 @@ const profMark = k => { const t = performance.now(); roomProf[k] = Math.round((r
 let roomTouched = [];
 function drawRoom(refit) {
   const bkg = state.bkg, base = isoView.base; if (!base) return;
+  roomAnimRestore();   // (the picture as drawn: an animation's frame put back to the one drawn)
   const t0 = performance.now(); roomProf = {}; roomProfT = t0;
   // the scene's room changes (GRM zones) and doors start as the scene file sets them
   const scene0 = state.scenes && isoView.sceneNum !== undefined ? state.scenes[isoView.sceneNum] : null;
@@ -321,6 +322,7 @@ function drawRoom(refit) {
   if (refit || !isoView.box) fitRoom();
   isoView.box = r.box;
   paintIso(); profMark('paint');
+  roomAnimAfterDraw();
   showRoomInfo();
   const scenes = bkg.scenesOf.get(grid.n) || [];
   const act = isoView.actors ? ` · ${isoView.actors.drawn} actors drawn${isoView.actors.markers.length ? `, ${isoView.actors.markers.length} as markers` : ''}` : '';
