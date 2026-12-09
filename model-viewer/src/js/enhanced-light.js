@@ -15,7 +15,9 @@ const DEFAULT_LAMPS = {
   '5:26': 2, '5:27': 2,   // hanging lanterns
   '8:73': 2, '8:82': 2, '13:60': 2, '13:61': 2, '13:203': 5, '15:8': 29,   // white globes: wall lamps, table lamps, a lamp on a stand
   '9:28': 0, '9:29': 0, '11:9': 2, '11:10': 2,   // green glass: wall lamps, crystal torches
-  '15:53': 1, '16:30': 2,   // a cyan oil lamp
+  '15:53': 1, '16:30': 2, '15:54': 1,   // cyan oil lamps
+  '1:7': 6, '3:130': 1, '7:20': 1, '16:20': 1, '14:165': 3, '14:167': 2, '14:168': 2,   // cyan: globes on pillars, glass "mushroom" lamps, lamp posts, caged wall lamps
+  '4:144': 5, '17:144': 5,   // hanging white dome lamps
 };
 const OLD_DEFAULT_LAMPS = ['0:29', '0:89', '0:86'];   // (what a table saved before 2026-12-10 was built on)
 // art direction (rain haze, wetness, colour tints, lamp colour): the defaults, and what this browser kept

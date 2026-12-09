@@ -167,6 +167,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     return o;
   }
   int gLampBest = -1; float gLampBestG = 0.0;   // the lamp giving most of a pixel's lamp light
+  bool gLavaPx = false;   // a lava pixel: lava's own light (lamps marked -2) leaves it out
   // the view's directions in the world: toward the viewer, the screen's right and up
   const vec3 VIEW_N = vec3(0.6155, 0.4924, 0.6155), SCR_R = vec3(0.7071, 0.0, -0.7071), SCR_U = vec3(-0.3482, 0.8704, -0.3482);
   int gC0 = -1;   // the colour of the pixel whose relief is read
@@ -271,7 +272,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     for (int i = 0; i < 64; i++) {
       if (i >= uLampN) break;
       vec3 d = uLamp[i].xyz - P; float dist = length(d), f = 1.0 - dist / uLamp[i].w;
-      if (f <= 0.0) continue;
+      if (f <= 0.0 || (gLavaPx && uLampBlk[i] < -1.5)) continue;
       float g = f * f * clamp(dot(n, d / max(dist, 1.0)) * 0.75 + 0.25, 0.0, 1.0);
       if (g > 0.004 && uShadows == 1) g *= lampSeen(c, uLamp[i].xyz / W, uLampBlk[i]);
       float gk = g * uLampK[i]; sum += gk; if (gk > gLampBestG) { gLampBestG = gk; gLampBest = i; }
@@ -344,6 +345,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     if (cell < 0) { fragColor = uPass == 0 || uPass == 4 ? vec4(0.0) : vec4(tin.r, 0.0, 0.0, 1.0); return; }
     int y = cell % 25, xz = cell / 25, x = xz % 64, z = xz / 64;
     gBlk = texelFetch(uBlk, px, 0).r;
+    gLavaPx = gBlk * 255.0 < 231.5 && texelFetch(uLutOf, ivec2(int(gBlk * 255.0 + 0.5), 0), 0).g > 0.5;
     bool isAct = gBlk * 255.0 > 231.5;   // a sprite object's pixel (roomActorLayer)
     vec2 iso = uBox + vec2(px) + 0.5;
     float i = iso.x - (24.0 * float(x - z) + ${ISO_OX}.0), j = iso.y - (12.0 * float(x + z) - 15.0 * float(y) + ${ISO_OY}.0);
@@ -428,7 +430,7 @@ const ROOM_LIGHT_FRAG = /* glsl */`
       for (int i = 0; i < 64; i++) {
         if (i >= uLampN) break;
         vec4 Lm = uLamp[i]; vec3 dv = Lm.xyz - P; float dist = length(dv), f = 1.0 - dist / Lm.w;
-        if (f <= 0.0) continue;
+        if (f <= 0.0 || (gLavaPx && uLampBlk[i] < -1.5)) continue;
         vec3 Ld = dv / max(dist, 1.0); float d = max(dot(nL, Ld), 0.0), d0 = max(dot(nB, Ld), 0.0);
         float hl = max(0.0, pow(d, uShine) - 0.9 * pow(d0, uShine)) * f * f;
         if (hl * uLampK[i] * uLampPow * 2.2 <= lim) continue;
@@ -521,7 +523,7 @@ function roomLightAt(P) {
   const dSun = main * (1 - amb) * 0.7 * (sh - 1) - (1 - main) * 0.62 * (1 - amb);
   let lamp = 0, best = -1, bestG = 0; const cw = [0, 0, 0], cols = roomLight.lit && roomLight.lit.cols;
   (roomLight.lamps || []).forEach((q, i) => {
-    if (q[10]) return;   // (a gem's light: the bricks only)
+    if (q[10] && q[10].gem !== undefined) return;   // (a gem's light: the bricks only; lava lights the characters too)
     const R = (q[4].reach ?? lampCfg.reach) * 512, d = Math.hypot(q[0] - P[0], q[1] - P[1], q[2] - P[2]), f = 1 - d / R; if (f <= 0) return;
     let g = f * f * 0.7 * (q[4].pow ?? 1); if (g > 0.004 && lightCfg.shadows && !roomSegSeen(V, P, q)) g = 0;
     if (!(g > 0)) return; lamp += g; if (g > bestG) { bestG = g; best = i; } const c = cols && cols[i] ? cols[i] : [1, 1, 1]; cw[0] += g * c[0]; cw[1] += g * c[1]; cw[2] += g * c[2];

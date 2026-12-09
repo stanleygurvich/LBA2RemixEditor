@@ -416,6 +416,8 @@ function roomPalTex(pal, rc) {
 // a brick drawn lower or thinner than its cube: a wall's cap, a piece of an arc or a moulding, a small part, a floor set low
 // in its cell (its cube is solid to walk on, but what is drawn of it doesn't fill it: it closes in no corner)
 function brickPartial(bkg, brick) { const I = brickInfo(bkg, brick); return !!I && (I.cap || I.piece || I.small || (I.flat && I.spr.hy > 3)); }
+// lava blocks, by style (their light: LAVA_COL)
+const LAVA_BLOCKS = { 10: new Set([26, 27, 28, 87, 109]), 11: new Set([12, 81, 82, 93, 94, 95, 96, 99, 101, 102, 103]) }, LAVA_COL = [1, 0.38, 0.1];
 function relightRoom(r, grid, sc, clut, pal) {
   const lib = roomLibrary(state.bkg, grid.style), forbidden = state.bkg.H.forbidden + 1, C = grid.cells, V = roomLight.vox.image.data, lamps = [];
   // the cells as the light sees them (and the walls' field from them, below): the same while the room's shape is
@@ -440,6 +442,22 @@ function relightRoom(r, grid, sc, clut, pal) {
   profMark('relight: cells');
   for (const f of roomFree.get(String(grid.n)) || []) if (lamps.length < 64) {   // lights added to this room
     const key = `${grid.n}:f${f.id}`; lamps.push([f.p[0], f.p[1], f.p[2], key, roomLamps.get(key) || {}, [Math.floor(f.p[0] / 512), Math.floor(f.p[1] / 256), Math.floor(f.p[2] / 512)], -1, f]);
+  }
+  roomLight.lavaN = 0;
+  const LV = LAVA_BLOCKS[grid.style];
+  if (LV && lightCfg.on && lamps.length < 64) {   // lava: a red light over each stretch of it
+    const open = (X, Y, Z) => X < 0 || Z < 0 || X >= 64 || Z >= 64 || Y >= CUBE_Y || !C[((Z * 64 + X) * CUBE_Y + Y) * 2], bk = new Map();
+    for (const ci of roomLight.drawnCi || []) {
+      if (!LV.has(C[ci] - 1)) continue;
+      const cell = ci >> 1, y = cell % CUBE_Y, xz = (cell / CUBE_Y) | 0, x = xz % 64, z = (xz / 64) | 0;
+      if (!open(x, y + 1, z) && !open(x + 1, y, z) && !open(x, y, z + 1) && !open(x - 1, y, z) && !open(x, y, z - 1)) continue;   // (inside the lava)
+      const k = `${x >> 2},${y >> 2},${z >> 2}`; let e = bk.get(k); if (!e) bk.set(k, e = [0, 0, 0, 0, k]);
+      e[0] += x; e[1] += y; e[2] += z; e[3]++;
+    }
+    for (const e of [...bk.values()].sort((a, b) => b[3] - a[3]).slice(0, Math.min(24, 64 - lamps.length))) {
+      const n = e[3], key = `${grid.n}:lava${e[4]}`, rc = { kind: 'ambient', col: LAVA_COL, reach: 3, pow: 0.3 + 0.5 * Math.min(1, n / 10), flick: 0, glow: false, ...(roomLamps.get(key) || {}) };
+      lamps.push([(e[0] / n + 0.5) * 512, (e[1] / n + 1.2) * 256, (e[2] / n + 0.5) * 512, key, rc, null, -1, null, null, null, { lava: true }]); roomLight.lavaN++;
+    }
   }
   roomLight.gemN = 0;
   for (const gm of roomGems(sc)) if (lamps.length < 64) {   // gems: each a small steady light of its colour at its middle
@@ -501,6 +519,7 @@ function relightRoom(r, grid, sc, clut, pal) {
   U.uIn.value = roomLight.inTex; U.uBox.value.set(x0, y0); U.uSunRef.value.copy(sceneLight(sc)); U.uShadows.value = lightCfg.shadows ? 1 : 0; U.uAO.value = lightCfg.ao; U.uSoft.value = roomFx.soft; U.uWallGrad.value = roomFx.wallGrad; U.uWallShadows.value = roomFx.wallShadows ? 1 : 0; U.uRelight.value = roomFx.relight ? 1 : 0; U.uRelief.value = roomFx.relief; U.uEdge.value = roomFx.edge; U.uHiK.value = roomFx.hiK; U.uRim.value = roomFx.rim ?? 1; U.uShine.value = roomFx.shine; enhU.uSeeLight.value = roomView.see === 1 ? 1 : 0; enhU.uSeeGradeOn.value = 0; U.uDebug.value = roomView.see; U.uBlurR.value = roomFx.smooth ? Math.round(2 + 4 * roomFx.soft) : 0;
   roomLight.lamps = lamps; U.uLampN.value = lamps.length;
   const lampBlk = q => {   // the block a lamp sits in (its fixture), as the block texture holds it
+    if (q[10] && q[10].lava) return -2;   // (lava's light: not on the lava)
     if (!q[5]) return -1;   // (a gem's light: no fixture)
     const [cx, cy, cz] = q[5]; if (cx < 0 || cz < 0 || cx >= 64 || cz >= 64 || cy < 0 || cy >= CUBE_Y) return -1;
     const b = C[((cz * 64 + cx) * CUBE_Y + cy) * 2]; return b ? (b & 255) / 255 : -1;
@@ -508,7 +527,7 @@ function relightRoom(r, grid, sc, clut, pal) {
   U.uLampBlk.value.fill(-1);
   lamps.forEach((q, i) => { U.uLampBlk.value[i] = lampBlk(q); U.uLamp.value[i].set(q[0], q[1], q[2], (q[4].reach ?? lampCfg.reach) * 512); U.uLampK.value[i] = q[4].pow ?? 1; const lc = q[4].col || (roomLampKind(q) === 'candle' ? CANDLE_COL : [1, 0.84, 0.6]); U.uLampCol.value[i].set(lc[0], lc[1], lc[2]); });
   U.uLampPow.value = lampPow(); U.uMain.value = lampCfg.main;
-  { const nl = lamps.length - roomLight.gemN, ng = roomLight.gemN; opt('lpLampInfo').textContent = (nl ? `${nl} lamp${nl > 1 ? 's' : ''} lit here` : 'no lamps marked here') + (ng ? ` · ${ng} gem${ng > 1 ? 's' : ''} glowing` : ''); }
+  { const nl = lamps.length - roomLight.gemN - roomLight.lavaN, ng = roomLight.gemN, nv = roomLight.lavaN; opt('lpLampInfo').textContent = (nl ? `${nl} lamp${nl > 1 ? 's' : ''} lit here` : 'no lamps marked here') + (ng ? ` · ${ng} gem${ng > 1 ? 's' : ''} glowing` : '') + (nv ? ` · lava glowing (${nv} light${nv > 1 ? 's' : ''})` : ''); }
   U.uActN.value = cast.length; cast.forEach((a, i) => { U.uAct.value[i].set(a[0], a[1], a[2], a[3]); U.uActH.value[i] = a[4]; });
   for (const k of ['rt', 'rtD', 'rtL']) {
     if (!roomLight[k]) roomLight[k] = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
@@ -537,6 +556,9 @@ function relightRoom(r, grid, sc, clut, pal) {
   roomLight.lit = U.uDebug.value !== 0 || roomView.see ? null : { w, h, cap: U.uNeutral.value, k: 15 * (1 - enhU.uBaked.value), tint: roomFx.lampTint ?? 0.5,
     cols: lamps.map(q => { const c = q[4].col || (roomLampKind(q) === 'candle' ? CANDLE_COL : [1, 0.84, 0.6]), m = Math.max(c[0], c[1], c[2], 0.01); return [c[0] / m, c[1] / m, c[2] / m]; }) };
   const rc = roomRecolorFor(grid, pal); roomPalTex(pal, rc);
+  { const LD = roomLight.lutOf.image.data, LVs = LAVA_BLOCKS[grid.style]; let ch = false;   // (green: the lava blocks, which lava's own light leaves out)
+    for (let b = 0; b < 256; b++) { const v = LVs && LVs.has(b - 1) ? 255 : 0; if (LD[b * 2 + 1] !== v) { LD[b * 2 + 1] = v; ch = true; } }
+    if (ch) roomLight.lutOf.needsUpdate = true; U.uLutOf.value = roomLight.lutOf; }
   // an actor dragged: only where its shadow and the shade at its feet were and are, when nothing else changed since
   const drag = !!(sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved), lkey = drag ? roomLightKey(U) + '|' + roomLight.palKey : null;
   let part = null;

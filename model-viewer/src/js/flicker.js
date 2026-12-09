@@ -60,7 +60,9 @@ opt('lpFlick').value = Math.round(lampCfg.flick * 100); opt('lpFlickVal').textCo
 // rooms: the picture is still, only the flicker moves: drawn again some 30 times a second while a lamp flickers
 // a lamp's light spot for every copy of it (by style and block), and lights added to rooms (by room)
 // the colour of glass lamps (by style and block; what is set by hand for a block wins)
-const LAMP_COLOURS = { '9:28': [0.8, 1, 0.7], '9:29': [0.8, 1, 0.7], '11:9': [0.85, 1, 0.78], '11:10': [0.85, 1, 0.78], '15:53': [0.7, 1, 0.95], '16:30': [0.7, 1, 0.95],
+const CYAN_LAMP = [0.62, 0.98, 1];
+const LAMP_COLOURS = { '9:28': [0.8, 1, 0.7], '9:29': [0.8, 1, 0.7], '11:9': [0.85, 1, 0.78], '11:10': [0.85, 1, 0.78], '15:53': [0.7, 1, 0.95], '16:30': [0.7, 1, 0.95], '15:54': [0.7, 1, 0.95],
+  '1:7': CYAN_LAMP, '3:130': CYAN_LAMP, '7:20': CYAN_LAMP, '16:20': CYAN_LAMP, '14:165': CYAN_LAMP, '14:167': CYAN_LAMP, '14:168': CYAN_LAMP, '4:144': [1, 0.98, 0.95], '17:144': [1, 0.98, 0.95],
   '8:73': [1, 0.97, 0.9], '8:82': [1, 0.97, 0.9], '13:60': [1, 0.97, 0.9], '13:61': [1, 0.97, 0.9], '13:203': [1, 0.97, 0.9], '15:8': [1, 0.97, 0.9] };
 var lampSpots = new Map(), roomFree = new Map(), roomLampClip = null, lampDefaults = new Map(Object.entries(LAMP_COLOURS).map(([k, col]) => [k, { col }]));
 try { const j = JSON.parse(localStorage.getItem('lba2.lampDefaults') || 'null'); if (j && typeof j === 'object') for (const [k, v] of Object.entries(j)) lampDefaults.set(k, v); } catch { }
