@@ -10280,7 +10280,15 @@ window.addEventListener('beforeunload', e => { if (modelEdit.unsaved && changedM
 // lamps: a kind of block (room style : block) → the brick of it the light sits in. Kept in this browser.
 // built in: the lamps of block library 0 (Twinsen's house and the other Citadel homes): floor lamps (block 29, lit
 // from their shade, brick 5), wall lamps (89) and candles (86). Picking lamps replaces these with your own list.
-const DEFAULT_LAMPS = { '0:29': 5, '0:89': 1, '0:86': 1 };
+const DEFAULT_LAMPS = {
+  '0:29': 5, '0:89': 1, '0:86': 1, '0:90': 1,   // a standing lamp, wall lamps, a candle
+  '4:19': 13, '4:20': 12, '17:19': 13, '17:20': 12,   // caged bulkhead lamps in a wall
+  '5:26': 2, '5:27': 2,   // hanging lanterns
+  '8:73': 2, '8:82': 2, '13:60': 2, '13:61': 2, '13:203': 5, '15:8': 29,   // white globes: wall lamps, table lamps, a lamp on a stand
+  '9:28': 0, '9:29': 0, '11:9': 2, '11:10': 2,   // green glass: wall lamps, crystal torches
+  '15:53': 1, '16:30': 2,   // a cyan oil lamp
+};
+const OLD_DEFAULT_LAMPS = ['0:29', '0:89', '0:86'];   // (what a table saved before 2026-12-10 was built on)
 // art direction (rain haze, wetness, colour tints, lamp colour): the defaults, and what this browser kept
 const ART_DEFAULTS = { wetline: 0.25, wetlineH: 0.26, dusk: 0.5, duskCol: [1, 0.55, 0.42], objBright: 1, charBright: 1, moon: 0.25, moonCurve: 0.5, moonMid: 0.55, on: {}, origDark: 0.5, origLight: 0.3, rim: 0.12, rimWidth: 0.35, rimCol: [1, 0.92, 0.78], cshade: 0.3, cshadeCol: [0.45, 0.5, 0.78], gloss: 0.5, glossSize: 0.7, contact: 0.12, sky: 0.6, shape: 0.5, cgrad: 0.5, cgradH: 0.25, cgradChar: 0.5, cgradHChar: 0.25, actorWet: 0, heroSelf: 0.4, gao: 0.5, gaoR: 0.3, objAO: 1, objAOSize: 1, selfAO: 0.7, ssao: 0.8, ssaoR: 1, rockAO: 1, treeAO: 1, topShine: 0.6, topShineChar: 0.6, lmist: 0, lmistH: 0.2, lmistGlow: 0, lmistCol: [0.75, 0.8, 0.85], rainHaze: 0, lampRefl: 0.5, lampChar: 0.5, lampObj: 0.5, lampGround: 0.5, lampSelf: 0.25, lampGloss: 0.5, wetDark: 0.5, wetShine: 0.35, puddles: 0.6, bumps: 0.35, light: [1, 1, 1], shade: [1, 1, 1], zenith: [1, 1, 1], horizon: [1, 1, 1], lamp: [1, 0.74, 0.4] };
 const artCfg = JSON.parse(JSON.stringify(ART_DEFAULTS));
@@ -10303,8 +10311,22 @@ const atmo = { preset: 'original', saved: null, dome: null, graded: false, live:
 const lampCfg = { on: true, picking: false, pow: 1, reach: 4, main: 1, defs: new Map(Object.entries(DEFAULT_LAMPS)), isle: new Map(), inst: new Map(), free: new Map() };   // inst: per light; free: lights put down
 const lampPow = () => lampCfg.on ? lampCfg.pow : 0;   // the Lights switch (World menu)
 const lightEdit = { on: false, sel: null, marker: null };   // editing lights one by one (island)
-try { const saved = JSON.parse(localStorage.getItem('lba2.lamps') || 'null'); if (saved && typeof saved === 'object') lampCfg.defs = new Map(Object.entries(saved).filter(([, v]) => Number.isInteger(v))); } catch { }
-function saveLampDefs() { try { localStorage.setItem('lba2.lamps', JSON.stringify(Object.fromEntries(lampCfg.defs))); } catch { } }
+// the lamp table: the defaults, then the changes made to them (a block made a lamp, lit from another brick, or -1: no lamp)
+function lampDefsFrom(saved) {
+  const m = new Map(Object.entries(DEFAULT_LAMPS));
+  if (!saved || typeof saved !== 'object') return m;
+  if (saved._v === 2) { for (const [k, v] of Object.entries(saved)) if (k !== '_v' && Number.isInteger(v)) { if (v < 0) m.delete(k); else m.set(k, v); } return m; }
+  for (const k of OLD_DEFAULT_LAMPS) if (!(k in saved)) m.delete(k);   // (an older table: the whole set, so an old default missing from it was taken out)
+  for (const [k, v] of Object.entries(saved)) if (Number.isInteger(v) && v >= 0) m.set(k, v);
+  return m;
+}
+try { lampCfg.defs = lampDefsFrom(JSON.parse(localStorage.getItem('lba2.lamps') || 'null')); } catch { }
+function saveLampDefs() {
+  const out = { _v: 2 };
+  for (const [k, v] of Object.entries(DEFAULT_LAMPS)) if (!lampCfg.defs.has(k)) out[k] = -1;
+  for (const [k, v] of lampCfg.defs) if (DEFAULT_LAMPS[k] !== v) out[k] = v;
+  try { localStorage.setItem('lba2.lamps', JSON.stringify(out)); } catch { }
+}
 const lightCfg = { on: false, shadows: true, sun: 'island', bodySun: 'island', elev: 45, azim: 135, size: quality.shadow, ao: 0.6, shadowReach: 1, shadowFade: 0.35, shadowFadeA: 0.35 };
 try { const j = JSON.parse(localStorage.getItem('lba2.shadow') || 'null'); if (j) { if (j.reach > 0) lightCfg.shadowReach = +j.reach; if (j.fade >= 0) lightCfg.shadowFade = +j.fade; lightCfg.shadowFadeA = j.afade >= 0 ? +j.afade : lightCfg.shadowFade; } } catch { }   // bodySun: models lit from the camera ('island') or as set
 const shadowPass = { rt: null, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200000),
@@ -11766,8 +11788,11 @@ opt('lpFlick').addEventListener('input', e => { lampCfg.flick = +e.target.value 
 opt('lpFlick').value = Math.round(lampCfg.flick * 100); opt('lpFlickVal').textContent = Math.round(lampCfg.flick * 100) + '%';
 // rooms: the picture is still, only the flicker moves: drawn again some 30 times a second while a lamp flickers
 // a lamp's light spot for every copy of it (by style and block), and lights added to rooms (by room)
-var lampSpots = new Map(), roomFree = new Map(), roomLampClip = null, lampDefaults = new Map();
-try { const j = JSON.parse(localStorage.getItem('lba2.lampDefaults') || 'null'); if (j && typeof j === 'object') lampDefaults = new Map(Object.entries(j)); } catch { }
+// the colour of glass lamps (by style and block; what is set by hand for a block wins)
+const LAMP_COLOURS = { '9:28': [0.8, 1, 0.7], '9:29': [0.8, 1, 0.7], '11:9': [0.85, 1, 0.78], '11:10': [0.85, 1, 0.78], '15:53': [0.7, 1, 0.95], '16:30': [0.7, 1, 0.95],
+  '8:73': [1, 0.97, 0.9], '8:82': [1, 0.97, 0.9], '13:60': [1, 0.97, 0.9], '13:61': [1, 0.97, 0.9], '13:203': [1, 0.97, 0.9], '15:8': [1, 0.97, 0.9] };
+var lampSpots = new Map(), roomFree = new Map(), roomLampClip = null, lampDefaults = new Map(Object.entries(LAMP_COLOURS).map(([k, col]) => [k, { col }]));
+try { const j = JSON.parse(localStorage.getItem('lba2.lampDefaults') || 'null'); if (j && typeof j === 'object') for (const [k, v] of Object.entries(j)) lampDefaults.set(k, v); } catch { }
 function saveLampDefaults() { try { localStorage.setItem('lba2.lampDefaults', JSON.stringify(Object.fromEntries(lampDefaults))); } catch { } }
 try { const j = JSON.parse(localStorage.getItem('lba2.lampSpots') || 'null'); if (j && typeof j === 'object') lampSpots = new Map(Object.entries(j)); } catch { }
 try { const j = JSON.parse(localStorage.getItem('lba2.roomFree') || 'null'); if (j && typeof j === 'object') roomFree = new Map(Object.entries(j)); } catch { }
