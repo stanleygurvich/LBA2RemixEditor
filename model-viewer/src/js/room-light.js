@@ -571,7 +571,7 @@ function roomCasters(sc) {
   const out = [];
   const hero = play.on && play.room && rp.model ? { ...HERO, x: play.x, y: play.y, z: play.z, flags: 0, play: true } : { ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, flags: 0 };
   for (const o of [hero, ...sc.actors]) {
-    if ((o.flags & (SPRITE_3D | OBJ_INVISIBLE | (1 << 12))) || o.body === 255) continue;
+    if ((o.flags & (SPRITE_3D | OBJ_INVISIBLE | (1 << 12))) || o.body === 255 || piGoneActor(sc, o)) continue;
     const m = o.play ? rp.model : actorModel(o); if (!m) continue;
     const b = modelBox(m), hh = Math.max((b.max.y - b.min.y) / 2, 64);
     out.push([o.x, o.y + b.min.y + hh, o.z, Math.max(Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.42, 64), hh]);

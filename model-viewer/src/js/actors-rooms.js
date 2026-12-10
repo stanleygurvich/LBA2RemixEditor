@@ -350,6 +350,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   for (const k of order) {
     const o = list[k];
     const [px, py] = isoProject(o.x, o.y, o.z);
+    if (piGoneActor(sc, o)) continue;   // (playing: an item he took)
     if ((o.flags & OBJ_INVISIBLE) && !o.hero) { placed.push({ k, o, px, py, marker: true, hidden: true }); markers++; continue; }   // (not there at the start)
     if (o.flags & SPRITE_3D) {
       const spr = actorPicture(o);   // indoors both kinds are drawn 1:1 (DEF_SCALE_FACTOR)

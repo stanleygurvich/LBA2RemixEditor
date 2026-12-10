@@ -117,7 +117,7 @@ function roomPlayStart(at) {
   rpObstacles(sc); rpEnterScene(sc);
   opt('app').classList.add('playing'); opt('playHud').hidden = false; opt('playBtn').textContent = '■ Stop';
   for (const id of ['viewMenu', 'fileMenu', 'worldMenu']) opt(id).open = false;
-  sfxInit();
+  sfxInit(); piStats(); piHud();
   rpFrameModel(0); drawRoom(false); rpCenter(true);
   status(state.samples ? 'Playing indoors. Esc comes back to editing.' : 'Playing indoors (open the game folder for sounds and music). Esc comes back to editing.');
 }
@@ -125,6 +125,7 @@ function rpEnterScene(sc) { if (play.scene !== sc) { play.scene = sc; ambienceSt
 function roomPlayStop(quiet) {
   if (!play.on || !play.room) return;
   play.on = false; play.room = false; playKeys.clear(); play.dialog = null; dialogShow(); soundsStop();
+  if (quiet) piLeavePlace(); else piReset();   // (out of doors: his counters go with him)
   rpModelFree(); rp.obstacles = []; rp.doors = [];
   if (play.H && play.H.group) play.H.group.traverse(o => { if (o.geometry && o.geometry !== unitSphere) o.geometry.dispose(); });
   opt('app').classList.remove('playing'); opt('playHud').hidden = true; opt('playBtn').textContent = '▶ Play';
@@ -166,7 +167,7 @@ function rpChangeScene(q) {
     rp.lib = roomLibrary(state.bkg, isoView.room.style);
     Object.assign(play, { x: a.x, z: a.z, beta: a.beta, falling: false, run: keepRun }); rp.zoneLock = true;
     play.y = Math.max(rpFloor(a.x, a.y + 64, a.z), 0);
-    rpObstacles(sc2); rpEnterScene(sc2); fitRoom(); rpFrameModel(0); drawRoom(false); rpCenter(true); paintIso();
+    piLeavePlace(); rpObstacles(sc2); rpEnterScene(sc2); fitRoom(); rpFrameModel(0); drawRoom(false); rpCenter(true); paintIso();
     status(`Scene ${sc2.num}${scenePlace(sc2.num) ? ` (${scenePlace(sc2.num)})` : ''} · room ${state.roomShown}`);
     return true;
   }
@@ -184,7 +185,7 @@ function isleZoneChange() {
   if (play.zoneLock) { if (!q) play.zoneLock = false; return false; }   // (arrived in one: out of it first)
   if (!q || roomOfScene(q.num) < 0 || !state.bkg) return false;   // (out of doors to out of doors: he walks on, the island is one)
   const sc2 = state.scenes[q.num], a = zoneArrival(q, lx, play.y, lz, play.beta), beh = play.behWant;
-  playStop();
+  pi.keepOnStop = true; const stats = play.stats; playStop(); play.stats = stats;
   if (!openScenePlace(sc2) || state.mode !== 'room') return false;
   roomPlayStart({ x: a.x, y: a.y, z: a.z, beta: a.beta, beh });
   return true;
@@ -224,7 +225,7 @@ function roomPlayFrame(now) {
   const A = play.anim, busy = A && A.once && !A.done;
   if (play.falling) heroSetAnim(GEN.fall, false);
   else if (!busy) {
-    if (play.wantAct && !talking) { const g = play.beh === 1 ? GEN.jump : play.beh === 2 ? GEN.punch + Math.floor(Math.random() * 3) : play.beh === 3 ? GEN.hide : GEN.action; if (heroAnim(play.beh, g)) heroSetAnim(g, true, true); }
+    if (play.wantAct && !talking) { if (play.beh === 0) piSearch(); const g = play.beh === 1 ? GEN.jump : play.beh === 2 ? GEN.punch + Math.floor(Math.random() * 3) : play.beh === 3 ? GEN.hide : GEN.action; if (heroAnim(play.beh, g)) heroSetAnim(g, true, true); }
     else if (up) heroSetAnim(GEN.walk, false);
     else if (down) heroSetAnim(GEN.back, false);
     else if (left) heroSetAnim(GEN.left, false);
@@ -254,7 +255,7 @@ function roomPlayFrame(now) {
   const q = changeZoneAt(play.scene, x, y, z, rp.pushing);
   if (rp.zoneLock) { if (!q) rp.zoneLock = false; }   // (arrived in one: out of it first)
   else if (q && rpChangeScene(q)) return;
-  rpDoors();
+  rpDoors(); piFrame(dt);
   ambienceFrame(now); dialogFrame(now);
   // drawn again: his pose now, the room where he was and is (at most 30 times a second where a redraw is slow)
   if (now - rp.lastDraw < (rp.drawMs > 16 ? 33 : 0)) return;

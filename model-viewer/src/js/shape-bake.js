@@ -221,7 +221,7 @@ function roomActorLayer(r, sc) {
   const VN = [0.6155, 0.4924, 0.6155];
   let A = null, n = 0, sig = 17;
   for (const k of order) {
-    const o = list[k]; if (!(o.flags & SPRITE_3D) || (o.flags & OBJ_INVISIBLE)) continue;
+    const o = list[k]; if (!(o.flags & SPRITE_3D) || (o.flags & OBJ_INVISIBLE) || piGoneActor(sc, o)) continue;
     const spr = actorPicture(o); if (!spr) continue;
     const clipped = (o.flags & SPRITE_CLIP) !== 0, door = clipped ? trackDoor(o) : null, open = door && isoView.doorsOpen && isoView.doorsOpen.has(o.index);
     const ox = o.x + (open ? door.dx : 0), oz = o.z + (open ? door.dz : 0), [qx, qy] = isoProject(ox, o.y, oz);

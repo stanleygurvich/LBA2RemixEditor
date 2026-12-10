@@ -361,6 +361,7 @@ function paintIso() {
   if (typeof paintRoomHighlights === 'function') paintRoomHighlights();
   if (typeof paintLampGlow === 'function') paintLampGlow();
   if (typeof paintGemGlow === 'function') paintGemGlow();
+  if (typeof piPaintRoom === 'function') piPaintRoom();   // (playing: the bonuses)
   const [bx0, by0] = isoView.render.box, S = isoView.scale;
   const W2S = (X, Y, Z) => { const [a, b] = isoProject(X, Y, Z); return [isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S]; };
   const sc = isoView.scene;

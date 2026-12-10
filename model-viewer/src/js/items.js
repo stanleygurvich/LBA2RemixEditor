@@ -49,9 +49,16 @@ function objfixStep() {
 }
 function objfixThumbMake(m) {
   if (objfixThumbs.has(m)) return objfixThumbs.get(m);
-  const body = objfixBody(m); let url = '';
+  const cv = objfixDraw(m, 80, 28, 21), url = cv ? cv.toDataURL() : '';
+  objfixThumbs.set(m, url); return url;
+}
+// an item model drawn W x W, seen from azimuth az and elevation el (degrees), on the panel's colour: a canvas, or null
+const objfixRT = { rt: null, w: 0 };
+function objfixDraw(m, W, azDeg, elDeg) {
+  const body = objfixBody(m); let out = null;
   if (body && state.page && state.palette) {
-    const W = 80, rt = mThumbs.rt || (mThumbs.rt = new THREE.WebGLRenderTarget(W, W)), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 1, 400000);
+    if (!objfixRT.rt || objfixRT.w !== W) { if (objfixRT.rt) objfixRT.rt.dispose(); objfixRT.rt = new THREE.WebGLRenderTarget(W, W); objfixRT.w = W; }
+    const rt = objfixRT.rt, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 1, 400000);
     const U = isleObjUniforms, kp = { page: U.uPage.value, pal: U.uPal.value, clut: U.uHasClut.value };
     const keep = { enh: enhU.uEnh.value, atmo: enhU.uAtmo.value, cc: renderer.getClearColor(new THREE.Color()), ca: renderer.getClearAlpha(), rt: renderer.getRenderTarget() };
     let tp = null, tl = null; const g = new THREE.Group();
@@ -63,7 +70,7 @@ function objfixThumbMake(m) {
       for (let k = 0; k < n; k++) { const v = Array.isArray(P[0]) ? P[k] : [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]]; for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], v[a]); hi[a] = Math.max(hi[a], v[a]); } }
       if (!(hi[0] >= lo[0])) { const b = body.header.bbox; lo[0] = b[0]; hi[0] = b[1]; lo[1] = b[2]; hi[1] = b[3]; lo[2] = b[4]; hi[2] = b[5]; }
       const c = new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), r = Math.max(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2, 20), dist = r / Math.sin(THREE.MathUtils.degToRad(15));
-      const el = THREE.MathUtils.degToRad(21), az = THREE.MathUtils.degToRad(28);
+      const el = THREE.MathUtils.degToRad(elDeg), az = THREE.MathUtils.degToRad(azDeg);
       cam.position.copy(c).add(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist)); cam.near = Math.max(1, dist - r * 2); cam.far = dist + r * 2; cam.lookAt(c); cam.updateProjectionMatrix();
       tp = new THREE.DataTexture(state.page.slice(0, 65536), 256, 256, THREE.RedFormat); tp.magFilter = tp.minFilter = THREE.NearestFilter; tp.unpackAlignment = 1; tp.needsUpdate = true;
       const pd = new Uint8Array(1024); for (let i = 0; i < 256; i++) { pd[i * 4] = state.palette[i * 3]; pd[i * 4 + 1] = state.palette[i * 3 + 1]; pd[i * 4 + 2] = state.palette[i * 3 + 2]; pd[i * 4 + 3] = 255; }
@@ -74,15 +81,15 @@ function objfixThumbMake(m) {
       const cv = document.createElement('canvas'); cv.width = cv.height = W; const cx = cv.getContext('2d'), img = cx.createImageData(W, W);
       for (let y = 0; y < W; y++) img.data.set(buf.subarray((W - 1 - y) * W * 4, (W - y) * W * 4), y * W * 4);
       for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
-      cx.putImageData(img, 0, 0); url = cv.toDataURL();
-    } catch { url = ''; }
+      cx.putImageData(img, 0, 0); out = cv;
+    } catch { out = null; }
     finally {
       renderer.setRenderTarget(keep.rt); renderer.setClearColor(keep.cc, keep.ca); enhU.uEnh.value = keep.enh; enhU.uAtmo.value = keep.atmo;
       U.uPage.value = kp.page; U.uPal.value = kp.pal; U.uHasClut.value = kp.clut; if (tp) tp.dispose(); if (tl) tl.dispose();
       g.traverse(o => { if (o.geometry && o.geometry !== unitSphere && !(o.geometry.userData && o.geometry.userData.extra)) o.geometry.dispose(); });
     }
   }
-  objfixThumbs.set(m, url); return url;
+  return out;
 }
 // the side bar's Items: the inventory's models, then the rest; a click shows one in the model view
 function itemEntries(q, ql, head, none) {

@@ -90,6 +90,7 @@ function playFrame(now) {
   if (state.mode !== 'isle' || !state.isleShown || !play.group || !play.group.parent) { playStop(); return; }
   const dt = Math.min(Math.max(now - (play.last || now), 0), 50); play.last = now;
   playStep(dt); if (!play.on || play.room) return;   // (gone indoors: the room's Play from the next frame)
+  piFrame(dt); piIsleMeshes();   // (the bonuses, the found moment)
   if (rc.on) rcFrame(dt / 1000); magicFrame(dt, now);
   playActorsFrame(dt); ragFrame(dt, now); starsFrame(now, dt); dialogFrame(now); playSounds(now);
 }
@@ -104,6 +105,7 @@ function playStep(dt) {
   if (play.falling) heroSetAnim(GEN.fall, false);
   else if (!busy) {
     if (play.wantAct && !talking) {   // Space: the behaviour's action (FICHE: normal searches, sporty jumps, aggressive fights, discreet hides)
+      if (play.beh === 0) piSearch();   // (searching: an item, a bonus zone)
       const g = play.beh === 1 ? GEN.jump : play.beh === 2 ? GEN.punch + Math.floor(Math.random() * 3) : play.beh === 3 ? GEN.hide : GEN.action;
       if (heroAnim(play.beh, g)) heroSetAnim(g, true, true);
     }
@@ -215,13 +217,14 @@ function playCamera(dt, moving) {
 window.addEventListener('keydown', e => {
   if (!play.on) return;
   const k = e.key.toLowerCase();
-  if (k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); if (rc.on) rcStop(); else if (play.dialog) { play.dialog = null; dialogShow(); } else playStop(); return; }
+  if (k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); if (rc.on) rcStop(); else if (pi.moment) { while (piMomentKey() && pi.moment) { } } else if (play.dialog) { play.dialog = null; dialogShow(); } else playStop(); return; }
   if (e.target.closest && e.target.closest('input, textarea, select')) return;
   if (e.ctrlKey || e.metaKey) return;
   if (play.room && ['r', 'q', 'c', 'enter', 'backspace', 'g', 't', 'alt', '[', ']'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // (island-only keys)
   if (k === 'r' && !play.dialog) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (rc.on) rcStop(); else rcStart(); } return; }
   if (rc.on) { e.preventDefault(); e.stopImmediatePropagation(); rc.keys.add(k); return; }   // the remote: the keys fly the plane
   e.preventDefault(); e.stopImmediatePropagation();
+  if (pi.moment && (k === ' ' || k === 'e' || k === 'enter' || k === 'f')) { if (!e.repeat) piMomentKey(); return; }   // (the found moment)
   if (play.dialog && (k === ' ' || k === 'e' || k === 'enter' || k === 'f')) { if (!e.repeat) dialogNext(); return; }
   if (k === ' ') { if (!e.repeat) play.wantAct = true; return; }
   if (k === 'e' || k === 'f') { if (!e.repeat) { if (play.room) roomPlayTalk(); else playTalk(); } return; }

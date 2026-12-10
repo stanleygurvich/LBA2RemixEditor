@@ -76,7 +76,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   actorTestHit(A, raycaster.ray.direction.clone().setY(0), e.shiftKey);   // knocked away from you
 });
 function actorDie(A, dir) {
-  A.dead = true; A.life = 0;
+  A.dead = true; A.life = 0; piActorDied(A);   // (its bonuses)
   if (state.samples) sfxPlay(14, { rate: sfxRate(0x1000, 2000) });   // SAMPLE_DEAD
   if (deathCfg.classic || !ragInit(A, dir || new THREE.Vector3(0, 0, 1))) actorGone(A);
 }
@@ -384,7 +384,7 @@ function dialogShow() {
   opt('playDialogText').textContent = ''; opt('playDialog').classList.remove('done');
 }
 function dialogFrame(now) {
-  const D = play.dialog; if (!D) return;
+  const D = play.dialog; if (!D || D.found) return;   // (the found moment draws its own box)
   const txt = D.lines[D.i], n = Math.min(txt.length, Math.floor((now - D.t0) / 1000 * 45));   // typed out, about as the game does
   if (n !== D.shown) { D.shown = n; opt('playDialogText').textContent = txt.slice(0, n); opt('playDialog').classList.toggle('done', n >= txt.length); }
 }
@@ -482,6 +482,7 @@ function playStart(fromScene, at) {   // at: { x, z, beta, beh } to start there 
   if (play.camFollow) { const back = playFwd().negate(), dist = 6500, pitch = 0.42; controls.target.set(x, y0 + 900, z); camera.position.copy(controls.target).addScaledVector(back, dist * Math.cos(pitch)).add(new THREE.Vector3(0, dist * Math.sin(pitch), 0)); controls.update(); }
   else gameCamCut(true);
   sfxInit();   // the click on Play lets the page make sound
+  piStats(); piHud();
   status(state.samples ? 'Playing. Esc comes back to editing.' : 'Playing (open the game folder for sounds and music). Esc comes back to editing.');
 }
 function playStop() {
@@ -492,6 +493,7 @@ function playStop() {
   if (rc.on) rcStop(true);
   play.on = false; playKeys.clear(); heroLight.charging = false; play.throw = null; play.mball = null; magicTrail.visible = false; magicWisps.wisps.length = 0; magicWisps.flies.length = 0; magicWisps.flyI = 0; magicWisps.pts.visible = false; play.dialog = null; dialogShow();
   soundsStop(); playActorsStop(); starsClear();
+  if (pi.keepOnStop) { pi.keepOnStop = false; piLeavePlace(); } else { piReset(); }   // (to a room: his counters go with him)
   if (play.group) { islandRoot.remove(play.group); play.group.traverse(o => { if (o.geometry && o.geometry !== unitSphere) o.geometry.dispose(); }); play.group = null; }
   opt('app').classList.remove('playing'); opt('playHud').hidden = true; opt('playBtn').textContent = '▶ Play';
   const k = play.keep; camera.position.copy(k.pos); controls.target.copy(k.target); controls.update();
