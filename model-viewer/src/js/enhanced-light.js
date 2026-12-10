@@ -22,7 +22,13 @@ const DEFAULT_LAMPS = {
 const OLD_DEFAULT_LAMPS = ['0:29', '0:89', '0:86'];
 // windows: a kind of block (room style : block) whose glass lets daylight in (the room light's "Daylight through windows")
 const DEFAULT_WINDOWS = new Set([
-  '9:56',   // the palace's tall windows
+  '0:87', '0:88',   // Citadel homes: windows with curtains (left wall, right wall)
+  '2:71', '2:101', '2:102',   // a window with its blind half down; four-pane windows with a sill
+  '7:156', '7:157',   // light blue glass in riveted frames (7:211, 212, 214 are an escalator's glass sides: not windows)
+  '8:45',   // a wooden two-pane window
+  '9:56', '9:57',   // the palace's tall windows
+  '13:16',   // a wooden four-pane window
+  '16:156', '16:157',   // light blue glass in riveted frames
 ]);
 function roomWindowBlocks(style) { const s = new Set(); for (const k of DEFAULT_WINDOWS) { const [st, b] = k.split(':').map(Number); if (st === style) s.add(b); } return s; }   // (what a table saved before 2026-12-10 was built on)
 // art direction (rain haze, wetness, colour tints, lamp colour): the defaults, and what this browser kept
