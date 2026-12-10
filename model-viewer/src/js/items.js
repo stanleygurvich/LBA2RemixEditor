@@ -54,7 +54,7 @@ function objfixThumbMake(m) {
 }
 // an item model drawn W x W, seen from azimuth az and elevation el (degrees), on the panel's colour: a canvas, or null
 const objfixRT = { rt: null, w: 0 };
-function objfixDraw(m, W, azDeg, elDeg) {
+function objfixDraw(m, W, azDeg, elDeg, o = {}) {   // (o.spin: turned that many degrees about its x axis; o.clear: no background)
   const body = objfixBody(m); let out = null;
   if (body && state.page && state.palette) {
     if (!objfixRT.rt || objfixRT.w !== W) { if (objfixRT.rt) objfixRT.rt.dispose(); objfixRT.rt = new THREE.WebGLRenderTarget(W, W); objfixRT.w = W; }
@@ -76,12 +76,13 @@ function objfixDraw(m, W, azDeg, elDeg) {
       const pd = new Uint8Array(1024); for (let i = 0; i < 256; i++) { pd[i * 4] = state.palette[i * 3]; pd[i * 4 + 1] = state.palette[i * 3 + 1]; pd[i * 4 + 2] = state.palette[i * 3 + 2]; pd[i * 4 + 3] = 255; }
       tl = new THREE.DataTexture(pd, 256, 1, THREE.RGBAFormat); tl.magFilter = tl.minFilter = THREE.NearestFilter; tl.needsUpdate = true;
       U.uPage.value = tp; U.uPal.value = tl; U.uHasClut.value = 0;
-      enhU.uEnh.value = 0; enhU.uAtmo.value = 0; renderer.setClearColor(new THREE.Color().setRGB(35 / 255, 39 / 255, 47 / 255, THREE.LinearSRGBColorSpace), 1);
-      const buf = new Uint8Array(W * W * 4); sc.add(g); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, W, buf);
+      enhU.uEnh.value = 0; enhU.uAtmo.value = 0; renderer.setClearColor(new THREE.Color().setRGB(35 / 255, 39 / 255, 47 / 255, THREE.LinearSRGBColorSpace), o.clear ? 0 : 1);
+      const piv = new THREE.Group(); piv.position.copy(c); piv.rotation.x = THREE.MathUtils.degToRad(o.spin || 0); g.position.set(-c.x, -c.y, -c.z); piv.add(g);
+      const buf = new Uint8Array(W * W * 4); sc.add(piv); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, W, buf);
       const cv = document.createElement('canvas'); cv.width = cv.height = W; const cx = cv.getContext('2d'), img = cx.createImageData(W, W);
       for (let y = 0; y < W; y++) img.data.set(buf.subarray((W - 1 - y) * W * 4, (W - y) * W * 4), y * W * 4);
-      for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
-      cx.putImageData(img, 0, 0); out = cv;
+      if (!o.clear) for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+      cx.putImageData(img, 0, 0); out = cv; cv.r = r; cv.c = c;
     } catch { out = null; }
     finally {
       renderer.setRenderTarget(keep.rt); renderer.setClearColor(keep.cc, keep.ca); enhU.uEnh.value = keep.enh; enhU.uAtmo.value = keep.atmo;

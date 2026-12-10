@@ -362,6 +362,7 @@ function paintIso() {
   if (typeof paintLampGlow === 'function') paintLampGlow();
   if (typeof paintGemGlow === 'function') paintGemGlow();
   if (typeof piPaintRoom === 'function') piPaintRoom();   // (playing: the bonuses)
+  if (typeof fxPaintRoom === 'function') fxPaintRoom();   // (the game's effects)
   const [bx0, by0] = isoView.render.box, S = isoView.scale;
   const W2S = (X, Y, Z) => { const [a, b] = isoProject(X, Y, Z); return [isoView.tx + (a - bx0) * S, isoView.ty + (b - by0) * S]; };
   const sc = isoView.scene;
@@ -376,7 +377,7 @@ function paintIso() {
     isoCtx.fillStyle = '#ffe080'; isoCtx.font = '11px system-ui';
     sc.tracks.forEach((t, i) => { const [a, b] = W2S(...t); isoCtx.fillRect(a - 2.5, b - 2.5, 5, 5); isoCtx.fillText(String(i), a + 4, b - 3); });
   }
-  if (isoView.actors) for (const m of isoView.actors.markers) {   // actors with no model to draw (and, dashed, ones the game doesn't draw at the start)
+  if (isoView.actors && !(play.on && play.room)) for (const m of isoView.actors.markers) {   // actors with no model to draw (and, dashed, ones the game doesn't draw at the start; not while playing)
     if (m.hidden) { const [a, b] = W2S(m.o.x, m.o.y, m.o.z); isoCtx.save(); isoCtx.setLineDash([3, 2]); isoCtx.strokeStyle = '#9ecbff'; isoCtx.lineWidth = 1.5; isoCtx.beginPath(); isoCtx.arc(a, b - 6 * Math.max(S, 0.5), 5, 0, Math.PI * 2); isoCtx.stroke(); isoCtx.restore(); continue; }
     const [a, b] = W2S(m.o.x, m.o.y, m.o.z);
     isoCtx.fillStyle = m.o.flags & SPRITE_3D ? '#7dff8a' : '#ff7d7d'; isoCtx.strokeStyle = '#000';
@@ -388,7 +389,7 @@ function paintIso() {
   paintZoneSel();
   paintLamps(); paintRoomLampSel(); if (typeof paintRoomMove === 'function') paintRoomMove();
   // outline the picked cell's diamond footprint and height
-  const p = isoView.pick; if (!p || p.actor) return;
+  const p = isoView.pick; if (!p || p.actor || (play.on && play.room)) return;
   const [x0, y0] = isoView.render.box, s = isoView.scale;
   const P = (gx, gy, gz) => [isoView.tx + (24 * (gx - gz) + ISO_OX - x0 + 24) * s, isoView.ty + (12 * (gz + gx) - 15 * gy + ISO_OY - y0) * s];
   isoCtx.strokeStyle = '#ffd060'; isoCtx.lineWidth = 2; isoCtx.beginPath();

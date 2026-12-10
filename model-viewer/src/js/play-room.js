@@ -121,11 +121,12 @@ function roomPlayStart(at) {
   rpFrameModel(0); drawRoom(false); rpCenter(true);
   status(state.samples ? 'Playing indoors. Esc comes back to editing.' : 'Playing indoors (open the game folder for sounds and music). Esc comes back to editing.');
 }
-function rpEnterScene(sc) { if (play.scene !== sc) { play.scene = sc; ambienceStart(sc); musicFor(sc); } }
+function rpEnterScene(sc) { if (play.scene !== sc) { play.scene = sc; ambienceStart(sc); musicFor(sc); fxPlayStart(); } }
 function roomPlayStop(quiet) {
   if (!play.on || !play.room) return;
   play.on = false; play.room = false; playKeys.clear(); play.dialog = null; dialogShow(); soundsStop();
   if (quiet) piLeavePlace(); else piReset();   // (out of doors: his counters go with him)
+  fxClear();
   rpModelFree(); rp.obstacles = []; rp.doors = [];
   if (play.H && play.H.group) play.H.group.traverse(o => { if (o.geometry && o.geometry !== unitSphere) o.geometry.dispose(); });
   opt('app').classList.remove('playing'); opt('playHud').hidden = true; opt('playBtn').textContent = '▶ Play';

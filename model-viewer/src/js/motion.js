@@ -245,8 +245,8 @@ function imaWav(d) {
 const sfxRate = (freq, decal) => { let f = freq || 0x1000; if (decal) f = f - decal / 2 + Math.random() * decal; return Math.max(0.25, Math.min(4, f / 0x1000)); };
 // play sample n (vol 0–127, as the game's); resolves to a handle, or null
 async function sfxPlay(n, o = {}) {
-  if (!play.on || sfx.muted || n < 0 || !state.samples || !sfxInit()) return null;
-  const b = await sfxBuf(n); if (!b || !play.on) return null;
+  if ((!play.on && !o.any) || sfx.muted || n < 0 || !state.samples || !sfxInit()) return null;
+  const b = await sfxBuf(n); if (!b || (!play.on && !o.any)) return null;
   const src = sfx.ctx.createBufferSource(); src.buffer = b; src.loop = !!o.loop; src.playbackRate.value = o.rate || 1;
   const g = sfx.ctx.createGain(); g.gain.value = Math.max(0, Math.min(1, (o.vol ?? 127) / 127)); src.connect(g);
   let node = g; if (o.pan && sfx.ctx.createStereoPanner) { const pn = sfx.ctx.createStereoPanner(); pn.pan.value = o.pan; g.connect(pn); node = pn; }
@@ -279,6 +279,8 @@ function file3dActions() {
             else if (t === 6) acts.push({ t, fr, s: dv.getInt16(v, true) });
             else if (t === 7) acts.push({ t, fr, s: dv.getInt16(v, true), decal: dv.getInt16(v + 2, true) });
             else if (t === 39) acts.push({ t, fr, s: dv.getInt16(v, true), decal: dv.getInt16(v + 2, true), vol: data[v + 4], freq: dv.getInt16(v + 5, true) });
+            else if (t === 26) acts.push({ t, fr, x: dv.getInt16(v, true), y: dv.getInt16(v + 2, true), z: dv.getInt16(v + 4, true), flow: data[v + 6] });   // F_FLOW_3D: a flow from a point
+            else if (t === 40) acts.push({ t, fr, x: dv.getInt16(v, true), y: dv.getInt16(v + 2, true), z: dv.getInt16(v + 4, true), imp: dv.getInt16(v + 6, true) });   // F_IMPACT_3D: an impact there
             q += 1 + len;
           }
           if (!slots.has(slot)) slots.set(slot, acts);
@@ -304,6 +306,7 @@ function heroActions(reached) {
     if (c.fr !== k) continue;
     if (c.t === 9) { if (!play.room) magicThrow(c); continue; }
     if (c.t === 5 || c.t === 17) { play.melee = { force: c.t === 5 ? Math.max(0, c.force) : HAND_FORCE[heroLight.magic] ?? 5, anim: play.anim }; continue; }   // the blow is live from this frame (OK_HIT)   // the Magic Ball leaves his hand
+    if (c.t === 26 || c.t === 40) { fxAnimAct(c, play.x, play.y, play.z, play.beta); continue; }   // (effects.js)
     if (!state.samples) continue;
     if (c.t === 29) { sfxPlay(heroLight.magic === 3 ? 1 : 0, {}); continue; }   // its sound (fire at the fourth level)
     if (c.t === 15 || c.t === 16) { const s = play.room ? roomFootSound() : footSound(); if (s) sfxPlay(s + (c.t === 15 ? (play.room ? 60 : 30) : (play.room ? 75 : 45)), { rate: sfxRate(0x1000, 1000), vol: 100 }); }

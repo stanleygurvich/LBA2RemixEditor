@@ -226,7 +226,8 @@ function scriptLines(sc, ai, kind) {
         case 'T': out.push(labelRef(A[obj], g.v, obj)); break;
         case 'L': out.push(behRef(A[obj], g.v, obj)); break;
         case 'l': out.push(behRef(a, g.v, ai)); break;
-        case 'u': out.push(i.name.startsWith('ANIM') && ANIM_SLOTS[g.v] ? `${num(g.v)} <span class="cmt">(${ANIM_SLOTS[g.v]})</span>` : num(g.v)); break;
+        case 'u': out.push(i.name.startsWith('ANIM') && ANIM_SLOTS[g.v] ? `${num(g.v)} <span class="cmt">(${ANIM_SLOTS[g.v]})</span>`
+          : i.name === 'IMPACT_OBJ' || i.name === 'IMPACT_POINT' ? `<a class="ref" data-impact="${i.at}" title="${esc(fxImpactText(g.v) || `impact ${g.v}`)}. Click: play it where it happens">impact ${g.v} ▶</a>` : num(g.v)); break;
         case 'd': case 'r': case 'R': break;   // live state the game keeps in the script
         default: out.push(num(g.v));
       }
@@ -357,6 +358,7 @@ opt('spBody').addEventListener('click', e => {
   else if (d.actor !== undefined) { scriptView.actor = +d.actor; focusActor(scriptView.scene, +d.actor); renderScripts(); opt('spBody').scrollTop = 0; }
   else if (d.scene !== undefined) { const n = +d.scene; if (goToScene(n)) showScripts(state.scenes[n], 0); }
   else if (d.pcx !== undefined) showPicture(+d.pcx, !!d.slate);
+  else if (d.impact !== undefined) { const sc = scriptView.scene, a = sc && sceneScripts(sc)[scriptView.actor], ins = a && a.readLife && a.readLife.ins.find(x => x.at === +d.impact); if (ins) fxPreview(sc, scriptView.actor, ins); }
   else if (d.text !== undefined) openDialogue(3 + scriptView.scene.island, +d.text);
   else if (d.point !== undefined && state.mode === 'room') { opt('optTracks').checked = true; paintIso(); }
   else if (d.zone && state.mode === 'room') { opt('optZones').checked = true; paintIso(); }

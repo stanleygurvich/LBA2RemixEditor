@@ -10,7 +10,7 @@ function magicReleaseFrame() {
   return c ? c.fr : 6;
 }
 function magicAltDown() {
-  if (play.mball) { if (play.mball.state === 'fly') magicBack(); return; }   // out: it comes back
+  if (play.mball) { if (play.mball.state === 'fly') { fxBallBurst(play.mball.p, play.mball.v, true); magicBack(); } return; }   // out: it comes back (MAGIC_BALL_RAPPELEE: BACK_EXPLO, BACK_SOUND)
   if (play.throw || play.falling || play.dialog || !heroAnim(play.beh, GEN.throw)) return;
   heroSetAnim(GEN.throw, true, true);
   play.throw = { hold: true, fr: magicReleaseFrame() }; heroLight.charging = true; heroLight.t0 = performance.now();
@@ -44,18 +44,18 @@ function magicFrame(dt, now) {
     let hit = null;
     for (const A of (play.on ? play.actors : null) || []) { if (!A.grp.visible || A.dead) continue; const q = A.grp.position;   // someone: the ball goes back (the editing preview hits no one)
       if (Math.hypot(p.x - q.x, p.z - q.z) < A.r + 40 && p.y > q.y - 40 && p.y < q.y + A.h + 40) { hit = A; break; } }
-    if (hit) { if (state.samples) sfxPlay(8, { rate: sfxRate(0x1000, 300) }); m.hit = hit; m.imp = { t: now, k: 1 }; magicWispBurst(m.p.clone(), 1, false); actorHit(hit, BALL_FORCE[heroLight.magic] ?? 10, new THREE.Vector3(m.v[0], 0, m.v[2])); magicBack(); }
+    if (hit) { if (state.samples) sfxPlay(8, { rate: sfxRate(0x1000, 300) }); m.hit = hit; m.imp = { t: now, k: 1 }; magicWispBurst(m.p.clone(), 1, false); fxBallBurst(m.p, m.v, false); actorHit(hit, BALL_FORCE[heroLight.magic] ?? 10, new THREE.Vector3(m.v[0], 0, m.v[2])); magicBack(); }
     else if (bounce) {
       if (!(g === null && p.y < Y_SEA)) { m.imp = { t: now, k: 0.75 }; const at = m.p.clone(); if (floorHit && g !== null) { at.y = g + 15; magicShock(at.x, at.z, 3 + 2 * m.charge); } magicWispBurst(at, 0.75, floorHit); }
       if (g === null && p.y < Y_SEA) magicBack();   // into the sea: back
-      else if (m.count-- <= 0) magicBack();   // the fifth contact
+      else if (m.count-- <= 0) { fxBallBurst(m.p, m.v, true); magicBack(); }   // the fifth contact (BACK_SOUND, BACK_EXPLO)
       else {
         if (state.samples) sfxPlay(7, { rate: sfxRate(0x1000, 300) });
         m.org.copy(m.last); m.t0 = now; m.v[1] = ceil ? -Math.abs(m.vy0) : Math.abs(m.vy0); m.p.copy(m.last);   // the launch arc again from where it was free
       }
     } else {
       m.last.copy(m.p); m.p.copy(p);
-      if (now - m.t0 > 6000 || p.distanceTo(hero) > 40000) magicBack();
+      if (now - m.t0 > 6000 || p.distanceTo(hero) > 40000) { fxBallBurst(m.p, m.v, true); magicBack(); }
     }
   }
   if (m.state === 'back') {   // home to him, through everything

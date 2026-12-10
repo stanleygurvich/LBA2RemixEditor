@@ -69,6 +69,7 @@ applySide();
 let ui3At = 0, ui3Mode = null;
 function ui3Frame(now) {
   if (typeof playFrame === 'function') playFrame(now);
+  if (typeof fxTick === 'function') fxTick(now);   // (the game's effects)
   if (typeof heroSpotSync === 'function') heroSpotSync(now);
   if (typeof orbitSelFrame === 'function') orbitSelFrame(now);
   if (typeof shadeWatchFrame === 'function') shadeWatchFrame(now);
