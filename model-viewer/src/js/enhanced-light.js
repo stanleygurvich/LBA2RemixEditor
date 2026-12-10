@@ -19,7 +19,12 @@ const DEFAULT_LAMPS = {
   '1:7': 6, '3:130': 1, '7:20': 1, '16:20': 1, '14:165': 3, '14:167': 2, '14:168': 2,   // cyan: globes on pillars, glass "mushroom" lamps, lamp posts, caged wall lamps
   '4:144': 5, '17:144': 5,   // hanging white dome lamps
 };
-const OLD_DEFAULT_LAMPS = ['0:29', '0:89', '0:86'];   // (what a table saved before 2026-12-10 was built on)
+const OLD_DEFAULT_LAMPS = ['0:29', '0:89', '0:86'];
+// windows: a kind of block (room style : block) whose glass lets daylight in (the room light's "Daylight through windows")
+const DEFAULT_WINDOWS = new Set([
+  '9:56',   // the palace's tall windows
+]);
+function roomWindowBlocks(style) { const s = new Set(); for (const k of DEFAULT_WINDOWS) { const [st, b] = k.split(':').map(Number); if (st === style) s.add(b); } return s; }   // (what a table saved before 2026-12-10 was built on)
 // art direction (rain haze, wetness, colour tints, lamp colour): the defaults, and what this browser kept
 const ART_DEFAULTS = { wetline: 0.25, wetlineH: 0.26, dusk: 0.5, duskCol: [1, 0.55, 0.42], objBright: 1, charBright: 1, moon: 0.25, moonCurve: 0.5, moonMid: 0.55, on: {}, origDark: 0.5, origLight: 0.3, rim: 0.12, rimWidth: 0.35, rimCol: [1, 0.92, 0.78], cshade: 0.3, cshadeCol: [0.45, 0.5, 0.78], gloss: 0.5, glossSize: 0.7, contact: 0.12, sky: 0.6, shape: 0.5, cgrad: 0.5, cgradH: 0.25, cgradChar: 0.5, cgradHChar: 0.25, actorWet: 0, heroSelf: 0.4, gao: 0.5, gaoR: 0.3, objAO: 1, objAOSize: 1, selfAO: 0.7, ssao: 0.8, ssaoR: 1, rockAO: 1, treeAO: 1, topShine: 0.6, topShineChar: 0.6, lmist: 0, lmistH: 0.2, lmistGlow: 0, lmistCol: [0.75, 0.8, 0.85], rainHaze: 0, lampRefl: 0.5, lampChar: 0.5, lampObj: 0.5, lampGround: 0.5, lampSelf: 0.25, lampGloss: 0.5, wetDark: 0.5, wetShine: 0.35, puddles: 0.6, bumps: 0.35, light: [1, 1, 1], shade: [1, 1, 1], zenith: [1, 1, 1], horizon: [1, 1, 1], lamp: [1, 0.74, 0.4] };
 const artCfg = JSON.parse(JSON.stringify(ART_DEFAULTS));

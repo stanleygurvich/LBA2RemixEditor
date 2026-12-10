@@ -267,6 +267,29 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     return dm <= 5.0 && dot(o, o) > 0.01 ? vec3(normalize(o), dm) : vec3(0.0);
   }
   // lamps: a pool of light around each, fading to nothing at its reach, brighter on what faces it
+  uniform sampler2D uWinOf; uniform float uDay; uniform vec3 uDayDir;   // daylight: the window blocks (by block + 1), its strength (0: none), the way toward the sky
+  // toward the sky: through a window or not at all (the first thing it passes behind must be a window's, inside the picture)
+  float dayRay(vec3 c, vec3 L) {
+    float st = 1.0 / max(length(vec2(24.0 * (L.x - L.z), 12.0 * (L.x + L.z) - 15.0 * L.y)), 1e-3), t = st;
+    for (int k = 0; k < 160; k++) {
+      vec3 q = c + L * t; vec2 r = isoOf(q) - uBox;
+      if (q.y > 25.0 || t > 64.0 || r.x < 0.0 || r.y < 0.0 || r.x >= uSize.x || r.y >= uSize.y) return 0.0;
+      vec4 d4 = texelFetch(uDepth, ivec2(r), 0); float d = (d4.r + d4.g / 255.0) * 128.0, dd = d - (q.x + q.z);
+      if (d > 0.0 && dd > 0.12 && dd < 1.4) {
+        if (gBlk >= 0.0 && abs(d4.b - gBlk) < 0.5 / 255.0 && t < 1.5) { t += st; st *= 1.03; continue; }   // (its own block, close by)
+        return texelFetch(uWinOf, ivec2(int(d4.b * 255.0 + 0.5), 0), 0).r > 0.5 ? 1.0 : 0.0;
+      }
+      t += st; st *= 1.03;
+    }
+    return 0.0;
+  }
+  float daylight(vec3 P, vec3 n, vec3 nl) {
+    vec3 D = normalize(uDayDir); float f = dot(nl, D); if (f <= 0.02) return 0.0;
+    vec3 L = normalize(uDayDir / vec3(512.0, 256.0, 512.0)), c = P / vec3(512.0, 256.0, 512.0) + n * vec3(0.03, 0.06, 0.03);
+    vec3 t1 = normalize(cross(L, vec3(0.0, 1.0, 0.0))), t2 = cross(L, t1); float sum = 0.0, rot = bayer4() * 6.2832;
+    for (int k = 0; k < 4; k++) { float a = rot + float(k) * 1.5708; sum += dayRay(c, normalize(L + (t1 * cos(a) + t2 * sin(a)) * 0.07)); }
+    return uDay * 1.6 * clamp(f * 1.2, 0.0, 1.0) * sum / 4.0;
+  }
   float lampLight(vec3 P, vec3 n) {
     float sum = 0.0; vec3 W = vec3(512.0, 256.0, 512.0), c = P / W + n * vec3(0.03, 0.06, 0.03);
     for (int i = 0; i < 64; i++) {
@@ -469,8 +492,9 @@ const ROOM_LIGHT_FRAG = /* glsl */`
     float drawn = uAmbient + (1.0 - uAmbient) * nlD;
     // the main light turned down dims every face alike (the art keeps the facing it was drawn with), and its shadows fade with it
     float lampL = ao * lampLight(P, nL), lampS = clamp(lampL * 0.25, 0.0, 1.0), lampI = float(gLampBest + 1) / 255.0;   // the lamps' share and the lamp giving most of it
+    float dayL = uDay > 0.0 && !isAct ? ao * daylight(P, n, nL) : 0.0;   // (through the windows)
     float delta = uMain * (ao * (uAmbient + (1.0 - uAmbient) * nlU * sh) - drawn)
-                + (1.0 - uMain) * (ao * uAmbient - uAmbient - 0.62 * (1.0 - uAmbient)) + lampL;
+                + (1.0 - uMain) * (ao * uAmbient - uAmbient - 0.62 * (1.0 - uAmbient)) + lampL + dayL;
     if (outline) { delta = min(delta, 0.0); lampS = 0.0; }   // the art's dark rim: shadows may darken it, light never lifts it
     // overlay-like: mid tones take the whole change, the art's darkest and brightest colours less of it
     float tone = texelFetch(uTone, ivec2(c, 0), 0).r, wt = 0.35 + 2.6 * tone * (1.0 - tone);
@@ -496,7 +520,8 @@ const roomLight = (() => {
     uAct: { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, uActH: { value: new Array(48).fill(1) },
     uLampN: { value: 0 }, uLamp: { value: Array.from({ length: 64 }, () => new THREE.Vector4()) }, uLampK: { value: new Array(64).fill(1) }, uLampCol: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 0.84, 0.6)) }, uLampPow: { value: 1 }, uMain: { value: 1 },
     uPass: { value: 1 }, uDepth: { value: null }, uBlk: { value: null }, uSoft: { value: 0.5 }, uWallGrad: { value: 0.5 }, uWallShadows: { value: 0 }, uLightTex: { value: null }, uRelief: { value: 0.6 }, uEdge: { value: 0.8 }, uHiK: { value: 0.6 }, uRim: { value: 1 }, uShine: { value: 3 }, uHiLamp: { value: -1 }, uHiCol: { value: new THREE.Vector3(1, 0.94, 0.82) }, uFlk: { value: 0 }, uDeltaOut: { value: 0 }, uFlkE: { value: 0 }, uFlkS: { value: new THREE.Vector4(1, 1, 1, 1) }, uFlkTex: { value: null }, uRelight: { value: 0 }, uBlurR: { value: 3 }, uDebug: { value: 0 }, uTone: { value: tone }, uSize: { value: new THREE.Vector2() }, uContactK: { value: 0.6 }, uBake: { value: null }, uUseBake: { value: 1 }, uField: { value: null }, uCurve: { value: 1 }, uLampBlk: { value: new Float32Array(64).fill(-1) },
-    uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) } };
+    uHiTex: { value: null }, uPalTex: { value: null }, uLutOf: { value: null }, uHasHi: { value: 0 }, uSee: { value: 0 }, uCapL: { value: 12 }, uKL: { value: 0 }, uTintK: { value: 0.5 }, uSwing: { value: new Float32Array(64) }, uShadowTex: { value: null }, uShTex: { value: 0 }, uLampColN: { value: Array.from({ length: 64 }, () => new THREE.Vector3(1, 1, 1)) },
+    uWinOf: { value: null }, uDay: { value: 0 }, uDayDir: { value: new THREE.Vector3(-1, 1.15, -0.6) } };
   const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: ROOM_LIGHT_FRAG });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;

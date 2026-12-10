@@ -374,7 +374,7 @@ function wallTops(r, x0, y0, w, h, BK, D0, AL) {
   }
   return done;
 }
-const ROOM_LIGHT_SKIP = new Set(['uAct', 'uActH', 'uActN', 'uPass', 'uLightTex', 'uHiTex', 'uDepth', 'uShadowTex', 'uShTex', 'uFlk', 'uFlkS', 'uFlkE', 'uFlkTex', 'uDeltaOut', 'uSwing', 'uLampColN', 'uPalTex', 'uLutOf']);
+const ROOM_LIGHT_SKIP = new Set(['uAct', 'uActH', 'uActN', 'uPass', 'uLightTex', 'uHiTex', 'uDepth', 'uShadowTex', 'uShTex', 'uFlk', 'uFlkS', 'uFlkE', 'uFlkTex', 'uDeltaOut', 'uSwing', 'uLampColN', 'uPalTex', 'uLutOf', 'uWinOf']);
 function roomLightKey(U) {
   let s = JSON.stringify(roomFx) + '|' + (roomView.see || 0) + '|' + (lampCfg.flick ?? '');
   const val = v => typeof v === 'number' || typeof v === 'boolean' ? String(v) : !v ? '-' : v.isVector2 ? v.x + ' ' + v.y : v.isVector3 ? v.x + ' ' + v.y + ' ' + v.z : v.isVector4 ? v.x + ' ' + v.y + ' ' + v.z + ' ' + v.w : v.isColor ? v.r + ' ' + v.g + ' ' + v.b : v.isTexture ? 't' + picId(v) + '.' + v.version : '?';
@@ -390,12 +390,14 @@ function roomLightKey(U) {
 function castRegion(A, B, x0, y0, w, h, R) {
   if (A.length !== B.length) return null;
   const S = enhU.uSunW.value, L = Math.hypot(S.x, S.y, S.z) || 1, sx = S.x / L, sy = S.y / L, sz = S.z / L, soft = roomFx.soft || 0;
+  const DD = roomFx.day > 0 && roomLight.U && roomLight.U.uDayDir ? roomLight.U.uDayDir.value : null, DL = DD ? Math.hypot(DD.x, DD.y, DD.z) || 1 : 1, dx = DD ? DD.x / DL : 0, dy = DD ? DD.y / DL : 1, dz = DD ? DD.z / DL : 0;   // (the daylight's way, when it's on)
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity, any = false;
   const corner = (X, Y, Z) => { const [a, b] = isoProject(X, Y, Z); if (a < bx0) bx0 = a; if (a > bx1) bx1 = a; if (b < by0) by0 = b; if (b > by1) by1 = b; };
   const add = c => {
     const [x, y, z, r, hh] = c, t = sy > 0.05 ? Math.min((y + hh) / sy, 24576) : 24576, g = r * 1.3 + t * 0.32 * soft;
     for (let k = 0; k < 8; k++) corner(x + (k & 1 ? 1.8 : -1.8) * r, y - hh + (k & 2 ? hh * 2 : -1.3 * r), z + (k & 4 ? 1.8 : -1.8) * r);   // (the shade at its feet, and itself)
     for (let k = 0; k < 8; k++) corner(x - sx * t + (k & 1 ? g : -g), y - sy * t + (k & 2 ? hh + g : -hh - g), z - sz * t + (k & 4 ? g : -g));   // (where its shadow ends)
+    if (DD) { const td = dy > 0.05 ? Math.min((y + hh) / dy, 24576) : 24576, g2 = r * 1.3 + td * 0.12; for (let k = 0; k < 8; k++) corner(x - dx * td + (k & 1 ? g2 : -g2), y - dy * td + (k & 2 ? hh + g2 : -hh - g2), z - dz * td + (k & 4 ? g2 : -g2)); }   // (its shade in the daylight)
   };
   for (let i = 0; i < A.length; i++) { const a = A[i], b = B[i]; if (a.some((v, k) => v !== b[k])) { add(a); add(b); any = true; } }
   if (!any) return 'same';
@@ -559,6 +561,10 @@ function relightRoom(r, grid, sc, clut, pal) {
   { const LD = roomLight.lutOf.image.data, LVs = LAVA_BLOCKS[grid.style]; let ch = false;   // (green: the lava blocks, which lava's own light leaves out)
     for (let b = 0; b < 256; b++) { const v = LVs && LVs.has(b - 1) ? 255 : 0; if (LD[b * 2 + 1] !== v) { LD[b * 2 + 1] = v; ch = true; } }
     if (ch) roomLight.lutOf.needsUpdate = true; U.uLutOf.value = roomLight.lutOf; }
+  { if (!roomLight.winOf) { const T = roomLight.winOf = new THREE.DataTexture(new Uint8Array(256), 256, 1, THREE.RedFormat); T.magFilter = T.minFilter = THREE.NearestFilter; T.unpackAlignment = 1; T.needsUpdate = true; }
+    const WD = roomLight.winOf.image.data, WS = roomWindowBlocks(grid.style); let ch = false;   // (the windows: daylight comes in through them)
+    for (let b = 0; b < 256; b++) { const v = WS.has(b - 1) ? 255 : 0; if (WD[b] !== v) { WD[b] = v; ch = true; } }
+    if (ch) roomLight.winOf.needsUpdate = true; U.uWinOf.value = roomLight.winOf; U.uDay.value = WS.size ? Math.max(0, roomFx.day || 0) : 0; }
   // an actor dragged: only where its shadow and the shade at its feet were and are, when nothing else changed since
   const drag = !!(sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved) || !!(play.on && play.room), lkey = drag ? roomLightKey(U) + '|' + roomLight.palKey : null;
   let part = null;
