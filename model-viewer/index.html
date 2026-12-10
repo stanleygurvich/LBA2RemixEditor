@@ -1239,7 +1239,7 @@
         <div class="row wp-foot"><button id="wpSave" title="Keep the look as it is now as a preset of yours">Save as my preset…</button><button id="wpUpd" hidden title="Write your changes into this preset of yours">Update</button><button id="wpRoomLook" hidden title="This room always gets this look when you go into it; rooms without a look of their own keep your general room look"></button><button id="wpAdjust" title="The sun, shadows, sky, lamps and art direction, one by one">Adjust…</button></div>
         <div class="row wp-save" id="wpSaveForm" hidden><input id="wpName" placeholder="Name your preset" autocomplete="off"><button id="wpSaveOk">Save</button></div>
       </div></details>
-      <button class="tog only-isle" id="playBtn" hidden title="Play: walk Twinsen around this island from where you look (Esc comes back)">▶ Play</button>
+      <button class="tog only-place" id="playBtn" hidden title="Play: walk Twinsen around this island from where you look, or through this room from where its scene starts him (Esc comes back)">▶ Play</button>
       <button class="tog" id="keysBtn" title="Every key (?)">?</button>
       <button class="tog" id="dockBtn" title="Show or hide the editing panel on the right (N)">&#9707;</button>
     </div>
@@ -4461,7 +4461,7 @@ function clearIsland() {
 }
 function setMode(m) {
   if (typeof roomLightSwap === 'function' && roomLightCfg) roomLightSwap(state.mode, m);   // rooms and islands each keep their own light
-  if (typeof play === 'object' && play && play.on && m !== 'isle') playStop();
+  if (typeof play === 'object' && play && play.on && m !== 'isle' && !(play.room && m === 'room')) playStop();   // (indoors: room to room it goes on)
   state.mode = m;
   document.querySelectorAll('.only-body').forEach(el => { el.hidden = m !== 'body'; });
   document.querySelectorAll('.only-isle').forEach(el => { el.hidden = m !== 'isle'; });
@@ -6212,8 +6212,9 @@ function drawRoom(refit) {
   isoView.img = cv; isoView.render = r; isoView.palSrc = src;
   if (refit || !isoView.box) fitRoom();
   isoView.box = r.box;
+  roomAnimAfterDraw();   // (the animations' frames now, before it is shown)
   paintIso(); profMark('paint');
-  roomAnimAfterDraw();
+  if (play.on && play.room) return;   // (playing: no status each frame)
   showRoomInfo();
   const scenes = bkg.scenesOf.get(grid.n) || [];
   const act = isoView.actors ? ` · ${isoView.actors.drawn} actors drawn${isoView.actors.markers.length ? `, ${isoView.actors.markers.length} as markers` : ''}` : '';
@@ -6341,7 +6342,7 @@ function showRoomInfo() {
 }
 // pan / zoom / pick
 let isoDrag = null;
-isoCanvas.addEventListener('pointerdown', e => { if (roomEdit.tool === 'actors' && sceneRoomDown(e)) return; if (roomEdit.tool === 'zones' && zoneRoomDown(e)) return; isoDrag = { x: e.clientX, y: e.clientY, tx: isoView.tx, ty: isoView.ty, moved: false }; try { isoCanvas.setPointerCapture(e.pointerId); } catch { } });
+isoCanvas.addEventListener('pointerdown', e => { if (!(play.on && play.room) && roomEdit.tool === 'actors' && sceneRoomDown(e)) return; if (!(play.on && play.room) && roomEdit.tool === 'zones' && zoneRoomDown(e)) return; isoDrag = { x: e.clientX, y: e.clientY, tx: isoView.tx, ty: isoView.ty, moved: false }; try { isoCanvas.setPointerCapture(e.pointerId); } catch { } });
 isoCanvas.addEventListener('pointermove', e => {
   if (sceneEdit.drag && sceneEdit.drag.room) { sceneRoomMove(e); return; }
   if (zoneEdit.drag && zoneEdit.drag.room) { zoneRoomMove(e); return; }
@@ -6356,7 +6357,7 @@ isoCanvas.addEventListener('pointermove', e => {
 isoCanvas.addEventListener('pointerup', e => {
   if (sceneEdit.drag && sceneEdit.drag.room) { sceneDragEnd(); return; }
   if (zoneEdit.drag && zoneEdit.drag.room) { zoneDragEnd(); return; }
-  const d = isoDrag; isoDrag = null; if (!d || d.moved || !isoView.render) return;
+  const d = isoDrag; isoDrag = null; if (!d || d.moved || !isoView.render || (play.on && play.room)) return;
   if (lampCfg.picking) { pickLamp(e); return; }
   if (roomEdit.tool === 'actors' || roomEdit.tool === 'zones') return;
   if (roomEdit.tool !== 'inspect' && isoView.base) {
@@ -7277,6 +7278,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   roomActorUniforms.uEnh.value = lightCfg.on && roomLight.active ? 1 : 0; roomActorUniforms.uSunScale.value = 1;
   let list = [{ hero: true, ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, beta: 0, flags: 0, index: 0 }, ...sc.actors];
   try { list = tlRoomList(sc, list); } catch { }   // a story timeline step: who's there, and where
+  if (play.on && play.room && rp.model && list[0] && list[0].hero) list[0] = { ...list[0], x: Math.round(play.x), y: Math.round(play.y), z: Math.round(play.z), beta: Math.round(play.beta) & 4095, play: true };   // (playing: where he is)
   // back to front, as the engine sorts its objects
   const order = list.map((o, k) => k).sort((a, b) => (list[a].x + list[a].z) - (list[b].x + list[b].z) || list[a].y - list[b].y);
   const placed = [], anims = [];   // (anims: the ANIM_3DS actors drawn, for room-anim.js)
@@ -7359,7 +7361,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
       }
       placed.push({ k, o, px, py, marker: true }); markers++; continue;
     }
-    const m = actorModel(o);
+    const m = o.play ? rp.model : actorModel(o);   // (playing: his pose this frame)
     if (!m || (o.body === 255 && !o.hero)) { placed.push({ k, o, px, py, marker: true, hidden: !!m }); markers++; continue; }   // (no body: drawn as nothing)
     // screen box of the posed model, turned and placed
     const bb = modelBox(m);
@@ -11061,9 +11063,10 @@ function roomSunSeen(V, p, L) {   // does a point see the light past the room's 
 function roomCasters(sc) {
   if (!sc || !opt('optActors').checked) return [];
   const out = [];
-  for (const o of [{ ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, flags: 0 }, ...sc.actors]) {
+  const hero = play.on && play.room && rp.model ? { ...HERO, x: play.x, y: play.y, z: play.z, flags: 0, play: true } : { ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, flags: 0 };
+  for (const o of [hero, ...sc.actors]) {
     if ((o.flags & (SPRITE_3D | OBJ_INVISIBLE | (1 << 12))) || o.body === 255) continue;
-    const m = actorModel(o); if (!m) continue;
+    const m = o.play ? rp.model : actorModel(o); if (!m) continue;
     const b = modelBox(m), hh = Math.max((b.max.y - b.min.y) / 2, 64);
     out.push([o.x, o.y + b.min.y + hh, o.z, Math.max(Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.42, 64), hh]);
   }
@@ -11656,7 +11659,7 @@ function relightRoom(r, grid, sc, clut, pal) {
     for (let b = 0; b < 256; b++) { const v = LVs && LVs.has(b - 1) ? 255 : 0; if (LD[b * 2 + 1] !== v) { LD[b * 2 + 1] = v; ch = true; } }
     if (ch) roomLight.lutOf.needsUpdate = true; U.uLutOf.value = roomLight.lutOf; }
   // an actor dragged: only where its shadow and the shade at its feet were and are, when nothing else changed since
-  const drag = !!(sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved), lkey = drag ? roomLightKey(U) + '|' + roomLight.palKey : null;
+  const drag = !!(sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved) || !!(play.on && play.room), lkey = drag ? roomLightKey(U) + '|' + roomLight.palKey : null;
   let part = null;
   if (drag && roomLight.lkey === lkey && roomLight.pixW === w && roomLight.pix && roomLight.pix.length === N * 4 && roomLight.castLast) part = castRegion(roomLight.castLast, cast, x0, y0, w, h, U.uBlurR.value);
   roomLight.lkey = lkey; roomLight.castLast = cast.map(a => a.slice()); roomLight.dirty = null;
@@ -12656,7 +12659,7 @@ opt('optGemGlow').addEventListener('change', e => {
      front of it is, each lit as the start frame was lit there (the drawn colour over the palette colour, read where the
      start frame is bright enough to say; by row, then the whole actor, elsewhere).
    Any redraw of the room puts N back first and starts it again. */
-const roomAnim = { list: [], last: 0, on: true, timer: 0 };
+const roomAnim = { list: [], last: 0, on: true, timer: 0, t0: new Map() };   // t0: when each one started (room:actor), kept across redraws
 try { roomAnim.on = localStorage.getItem('lba2.anim3dsPlay') !== '0'; } catch { }
 // an animation's frames, from the start frame to the animation's last (OBJECT.CPP)
 function anim3dsFrames(o) {
@@ -12744,8 +12747,10 @@ function roomAnimBuild() {
       const row = n ? [sr / n, sg / n, sb / n] : all;
       for (let x = 0; x < bw; x++) { const p = y * bw + x; if (!has[p]) { R[p * 3] = row[0]; R[p * 3 + 1] = row[1]; R[p * 3 + 2] = row[2]; } }
     }
-    A.R = R; A.pal = pal; A.out = new ImageData(bw, bh); A.cur = 0; A.t0 = performance.now(); A.ranks = isoView.actors.rank; A.img = keep.img;
+    const tk = `${isoView.room.n}:${A.o.index}`; if (!roomAnim.t0.has(tk)) roomAnim.t0.set(tk, performance.now());
+    A.R = R; A.pal = pal; A.out = new ImageData(bw, bh); A.cur = 0; A.t0 = roomAnim.t0.get(tk); A.ranks = isoView.actors.rank; A.img = keep.img;
     roomAnim.list.push(A);
+    const n = Math.floor((performance.now() - A.t0) * A.an.fps / 1000) % A.an.frames.length; if (n) roomAnimPut(A, n);   // (its frame now)
   }
   if (roomAnim.list.length) requestAnimationFrame(roomAnimTick);
 }
@@ -12791,6 +12796,269 @@ opt('optAnim3ds').addEventListener('change', e => {
   roomAnim.on = e.target.checked; try { localStorage.setItem('lba2.anim3dsPlay', roomAnim.on ? '1' : '0'); } catch { }
   if (state.mode === 'room' && isoView.base) drawRoom(false);
 });
+/* --- Play indoors: Twinsen walks through a room, as the game plays it ---
+   He is the island Play's Twinsen (FILE3D record = behaviour, his animations and the root steps they carry, the same
+   keys), drawn into the room's picture as the editor draws a character there (the room's palette and shading, its light,
+   lamps and shadows), the room drawn again only where he was and is, each frame (as when an actor is dragged).
+   - The room holds him, from its cells (the game's brick collision as near as the cells say): a cell's shape (full, a
+     ramp, a ramp split along a diagonal: ReajustPos) is solid up to its height there; he walks up ramps, steps up to 160,
+     a higher one stops him; with nothing under him he falls (2560/s). Invisible bricks hold him too (they are in the grid).
+   - The people there stop him (a cylinder each, from their model's box), and the sprites by their own box (RESS ZV).
+   - Doors (sprite actors clipped to their frame, SPRITE_CLIP, opened by their track's OPEN): open when he comes near, shut
+     when he is away (the game opens them from its scripts: Play runs none).
+   - Scene-change zones that are on when the scene starts (Info7) take him on (GereZoneChangeCube, OBJECT.CPP:6941):
+     new X = Info0 + LongRotate(x - X0, z - Z0, -Info3 quarter turns) (X' = X cos + Z sin, Z' = Z cos - X sin), Z from
+     Info2 likewise, Y = y - Y0 + Info1, his facing turned as much. A zone with Info5's test-brick bit waits until he walks
+     into what is in front. Into another room: it opens and he walks on; out of doors: the island opens and Play goes on
+     there (and the island's door zones bring him in again).
+   - His steps: the brick under his feet, its code's low four bits, + 60 (left foot) or + 75 (right) (FICHE.CPP).
+   - E talks to whoever is in front of him (the texts their life script names) or reads the sign zone he stands at.
+   - The view follows him, still while he stays near its middle.
+   Esc comes back to editing, as you left it. */
+const RP_STEP = 160;
+const rp = { model: null, lib: null, obstacles: [], doors: [], keep: null, pushing: false, lastDraw: 0, drawMs: 0, at: null, zoneLock: false };   // zoneLock: arrived in a change zone: none counts till he is out of them
+const rpShape = (X, Y, Z) => cellShape(isoView.room, rp.lib, X, Y, Z);
+const rpTop = (s, Y, u, w) => (Y + (s >= 2 && s <= 13 ? roomShapeH(s, u, w) : 1)) * 256;
+// what holds him up at x, z with his feet at y: the highest top at or below a step over his feet (the room's floor: 0)
+function rpFloor(x, y, z) {
+  const X = Math.floor(x / 512), Z = Math.floor(z / 512); if (X < 0 || Z < 0 || X >= 64 || Z >= 64) return -1e9;
+  const u = x / 512 - X, w = z / 512 - Z;
+  for (let Y = Math.min(CUBE_Y - 1, Math.floor((y + RP_STEP) / 256)); Y >= 0; Y--) {
+    const s = rpShape(X, Y, Z); if (!s) continue;
+    const t = rpTop(s, Y, u, w); if (t <= y + RP_STEP + 0.5) return t;
+  }
+  return 0;
+}
+// something solid at a point from a step over his feet up to his head (out of the room counts)
+function rpSolidAt(x, y, z, h) {
+  const X = Math.floor(x / 512), Z = Math.floor(z / 512); if (X < 0 || Z < 0 || X >= 64 || Z >= 64) return true;
+  const u = x / 512 - X, w = z / 512 - Z;
+  for (let Y = Math.max(0, Math.floor((y + RP_STEP) / 256)); Y <= Math.min(CUBE_Y - 1, Math.floor((y + h) / 256)); Y++) {
+    const s = rpShape(X, Y, Z); if (s && rpTop(s, Y, u, w) > y + RP_STEP + 0.5) return true;
+  }
+  return false;
+}
+const rpR = () => Math.min(play.H.r, 220);
+function rpBlocked(nx, y, nz) {
+  const r = rpR(), h = play.H.h;
+  if (rpSolidAt(nx, y, nz, h)) return true;
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (rpSolidAt(nx + Math.cos(a) * r, y, nz + Math.sin(a) * r, h)) return true; }
+  return false;
+}
+// a move by (dx, dz): people and sprites (walking away from one is always fine), then the room
+function rpTryMove(x, y, z, dx, dz) {
+  const nx = x + dx, nz = z + dz, r = rpR(), h = play.H.h;
+  for (const A of rp.obstacles) {
+    if (A.door && isoView.doorsOpen.has(A.door)) continue;   // (an open door)
+    if (y + h <= A.y0 || y >= A.y1) continue;
+    if (A.r) { const rr = (r + A.r) ** 2, d1 = (nx - A.x) ** 2 + (nz - A.z) ** 2; if (d1 < rr && d1 < (x - A.x) ** 2 + (z - A.z) ** 2) return null; continue; }
+    const B = A.b, inNew = nx + r > B[0] && nx - r < B[1] && nz + r > B[2] && nz - r < B[3], inOld = x + r > B[0] && x - r < B[1] && z + r > B[2] && z - r < B[3];
+    if (inNew && !inOld) return null;
+  }
+  return rpBlocked(nx, y, nz) ? null : { x: nx, z: nz };
+}
+// the room's people and sprites as he bumps into them, and its doors
+function rpObstacles(sc) {
+  rp.obstacles = []; rp.doors = [];
+  for (const o of sc ? sc.actors : []) {
+    if ((o.flags & OBJ_INVISIBLE) || o.body === 255 && !(o.flags & SPRITE_3D)) continue;
+    if (o.flags & SPRITE_3D) {
+      const spr = actorPicture(o), b = spr && spr.box; if (!b) continue;
+      const door = (o.flags & SPRITE_CLIP) && trackDoor(o) ? o.index : 0;
+      rp.obstacles.push({ b: [o.x + b[0], o.x + b[1], o.z + b[4], o.z + b[5]], y0: o.y + b[2], y1: o.y + Math.max(b[3], 1), door });
+      if (door) rp.doors.push({ o, cx: o.x + (b[0] + b[1]) / 2, cz: o.z + (b[4] + b[5]) / 2 });
+      continue;
+    }
+    const m = actorModel(o); if (!m) continue;
+    const bb = modelBox(m);
+    rp.obstacles.push({ x: o.x, z: o.z, r: Math.max(80, Math.min(450, ((bb.max.x - bb.min.x) + (bb.max.z - bb.min.z)) / 4)), y0: o.y + bb.min.y, y1: o.y + Math.max(bb.max.y, 300) });
+  }
+}
+// doors: open while he is near (1200), shut again once he is well away (1800)
+function rpDoors() {
+  let ch = false;
+  for (const D of rp.doors) {
+    const d = Math.hypot(play.x - D.cx, play.z - D.cz), open = isoView.doorsOpen.has(D.o.index);
+    if (!open && d < 1200 && Math.abs(play.y - D.o.y) < 1500) { isoView.doorsOpen.add(D.o.index); ch = true; }
+    else if (open && d > 1800) { isoView.doorsOpen.delete(D.o.index); ch = true; }
+  }
+  return ch;
+}
+// where a scene-change zone puts him in its scene (OBJECT.CPP GereZoneChangeCube)
+function zoneArrival(z, x, y, zz, beta) {
+  const k = ((-z.info[3]) % 4 + 4) % 4, dx = x - z.box[0], dz = zz - z.box[2];
+  const [rx, rz] = k === 0 ? [dx, dz] : k === 1 ? [dz, -dx] : k === 2 ? [-dx, -dz] : [-dz, dx];
+  return { x: z.info[0] + rx, y: y - z.box[1] + z.info[1], z: z.info[2] + rz, beta: ((Math.round(beta) + k * 1024) % 4096 + 4096) % 4096 };
+}
+const inZone = (z, x, y, zz) => x >= Math.min(z.box[0], z.box[3]) && x <= Math.max(z.box[0], z.box[3]) && y >= Math.min(z.box[1], z.box[4]) && y <= Math.max(z.box[1], z.box[4]) && zz >= Math.min(z.box[2], z.box[5]) && zz <= Math.max(z.box[2], z.box[5]);
+// the scene-change zone he is in (on when the scene starts; one that tests the brick only while he walks into what is in front)
+function changeZoneAt(sc, x, y, z, pushing) {
+  for (const q of sc ? sc.zones : []) if (q.type === 0 && (q.info[7] & 1) && inZone(q, x, y + 1, z) && (!(q.info[5] & 1) || pushing) && state.scenes && state.scenes[q.num]) return q;
+  return null;
+}
+// the room's scene he plays in
+const rpScene = () => state.scenes && isoView.sceneNum !== undefined ? state.scenes[isoView.sceneNum] : null;
+function roomPlayStart(at) {
+  if (state.mode !== 'room' || !isoView.room || !isoView.base) return;
+  const sc = rpScene(); if (!sc) { status('Open SCENE.HQR (the game folder) to play: Twinsen starts where the scene starts him.', true); return; }
+  if (!state.file3d) { status('Open RESS.HQR, BODY.HQR and ANIM.HQR too (File ▾ → Open game folder): Twinsen comes from them.', true); return; }
+  const bn = heroBodyNum(0), H = bn !== null ? heroMeshes(bn) : null;
+  if (!H || !heroAnim(0, GEN.idle)) { status('Twinsen\'s model or animations are missing: open the game folder (BODY.HQR, ANIM.HQR, RESS.HQR).', true); return; }
+  rp.lib = roomLibrary(state.bkg, isoView.room.style);
+  const x = at ? at.x : sc.hero.x, z = at ? at.z : sc.hero.z, y0 = at ? at.y : sc.hero.y, beta = at ? at.beta : sc.hero.beta || 0;
+  const keep = rp.keep || { tx: isoView.tx, ty: isoView.ty, scale: isoView.scale, room: state.roomShown, scene: isoView.sceneNum, doors: new Set(isoView.doorsOpen || []) };
+  rp.keep = keep; rp.pushing = false; rp.at = null; rp.zoneLock = true;
+  Object.assign(play, { on: true, room: true, keep: null, H, x, y: y0, z, beta, beh: 0, behWant: at && at.beh ? at.beh : 0, run: false, wasGrav: false, onBox: false, anim: null, throw: null, mball: null, falling: false, fallFrom: 0,
+    last: 0, dialog: null, sup: null, scene: null, actors: [], hidden: [], aimMode: false, animCache: null });
+  play.y = Math.max(rpFloor(x, y0 + 64, z), 0);
+  motionReset(H.body); heroSetAnim(GEN.idle, false, true);
+  rpObstacles(sc); rpEnterScene(sc);
+  opt('app').classList.add('playing'); opt('playHud').hidden = false; opt('playBtn').textContent = '■ Stop';
+  for (const id of ['viewMenu', 'fileMenu', 'worldMenu']) opt(id).open = false;
+  sfxInit();
+  rpFrameModel(0); drawRoom(false); rpCenter(true);
+  status(state.samples ? 'Playing indoors. Esc comes back to editing.' : 'Playing indoors (open the game folder for sounds and music). Esc comes back to editing.');
+}
+function rpEnterScene(sc) { if (play.scene !== sc) { play.scene = sc; ambienceStart(sc); musicFor(sc); } }
+function roomPlayStop(quiet) {
+  if (!play.on || !play.room) return;
+  play.on = false; play.room = false; playKeys.clear(); play.dialog = null; dialogShow(); soundsStop();
+  rpModelFree(); rp.obstacles = []; rp.doors = [];
+  if (play.H && play.H.group) play.H.group.traverse(o => { if (o.geometry && o.geometry !== unitSphere) o.geometry.dispose(); });
+  opt('app').classList.remove('playing'); opt('playHud').hidden = true; opt('playBtn').textContent = '▶ Play';
+  const k = rp.keep; rp.keep = null;
+  if (quiet || !k) return;
+  if (state.mode === 'room' && k.room === state.roomShown) {   // back where you were: the doors as they were, the view as you had it
+    isoView.doorsOpen = new Set(k.doors); drawRoom(false); Object.assign(isoView, { tx: k.tx, ty: k.ty, scale: k.scale }); paintIso();
+  } else if (state.mode === 'room') drawRoom(false);
+  status('Back to editing.');
+}
+function rpModelFree() {
+  const m = rp.model; rp.model = null; if (!m) return;
+  for (const g of m.g) if (g) g.dispose();
+  for (const x of m.roomExtras || []) if (x.geometry) x.geometry.dispose();
+}
+// his model in this frame's pose, as the room draws a character (drawRoomActors, roomCasters)
+function rpFrameModel(dt) {
+  const pose = poseBody(play.H.body, heroMotionGroups(dt / 1000)), posed = { ...play.H.body, world: pose.P, normalsRaw: pose.NR, faceNormalsRaw: pose.NF };
+  rpModelFree();
+  rp.model = { body: play.H.body, posed, bodyNum: heroBodyNum(play.beh), g: [buildGeometry(posed, false), buildGeometry(posed, true)], extras: buildExtras(posed) };
+}
+// the view: still while he is near its middle, eased toward him as he nears an edge (a jump: there at once)
+function rpCenter(now) {
+  if (!isoView.render) return;
+  const [a, b] = isoProject(play.x, play.y + 450, play.z), [bx0, by0] = isoView.render.box, S = isoView.scale, W = isoCanvas.clientWidth, H = isoCanvas.clientHeight;
+  const px = isoView.tx + (a - bx0) * S, py = isoView.ty + (b - by0) * S, mx = W * 0.3, my = H * 0.28;
+  let dx = 0, dy = 0;
+  if (now) { dx = W / 2 - px; dy = H / 2 - py; }
+  else { if (px < mx) dx = mx - px; else if (px > W - mx) dx = W - mx - px; if (py < my) dy = my - py; else if (py > H - my) dy = H - my - py; }
+  if (!dx && !dy) return false;
+  const k = now ? 1 : 0.18; isoView.tx += dx * k; isoView.ty += dy * k; return true;
+}
+// a scene change from a room: into another room (he walks on there), or out of doors (the island's Play takes over)
+function rpChangeScene(q) {
+  const sc2 = state.scenes[q.num], a = zoneArrival(q, play.x, play.y, play.z, play.beta), beh = play.behWant;
+  if (roomOfScene(sc2.num) >= 0) {
+    const keepRun = play.run;
+    if (!openScenePlace(sc2)) return false;
+    rp.lib = roomLibrary(state.bkg, isoView.room.style);
+    Object.assign(play, { x: a.x, z: a.z, beta: a.beta, falling: false, run: keepRun }); rp.zoneLock = true;
+    play.y = Math.max(rpFloor(a.x, a.y + 64, a.z), 0);
+    rpObstacles(sc2); rpEnterScene(sc2); fitRoom(); rpFrameModel(0); drawRoom(false); rpCenter(true); paintIso();
+    status(`Scene ${sc2.num}${scenePlace(sc2.num) ? ` (${scenePlace(sc2.num)})` : ''} · room ${state.roomShown}`);
+    return true;
+  }
+  const isle = [...state.isles.values()].find(x => x.ile && ISLE_INDEX[x.name.toLowerCase()] === sc2.island);
+  if (!isle) { status(`Scene ${sc2.num} is on ${islandName(sc2.island)}: open its .ILE and .OBL to go on out there.`, true); return false; }
+  roomPlayStop(true);
+  if (!openScenePlace(sc2) || state.mode !== 'isle') return false;
+  playStart(false, { x: sc2.cubeX * SECTION + a.x, z: sc2.cubeY * SECTION + a.z, beta: a.beta, beh }); play.zoneLock = true;
+  return true;
+}
+// from the island: a door zone into a house takes him indoors (called by the island's Play each step)
+function isleZoneChange() {
+  const sc = playSceneOf(play.x, play.z); if (!sc) return false;
+  const lx = play.x - sc.cubeX * SECTION, lz = play.z - sc.cubeY * SECTION, q = changeZoneAt(sc, lx, play.y, lz, play.pushing);
+  if (play.zoneLock) { if (!q) play.zoneLock = false; return false; }   // (arrived in one: out of it first)
+  if (!q || roomOfScene(q.num) < 0 || !state.bkg) return false;   // (out of doors to out of doors: he walks on, the island is one)
+  const sc2 = state.scenes[q.num], a = zoneArrival(q, lx, play.y, lz, play.beta), beh = play.behWant;
+  playStop();
+  if (!openScenePlace(sc2) || state.mode !== 'room') return false;
+  roomPlayStart({ x: a.x, y: a.y, z: a.z, beta: a.beta, beh });
+  return true;
+}
+// the floor's footstep sound: the brick under his feet (its code's low four bits)
+function roomFootSound() {
+  const g = isoView.room, X = Math.floor(play.x / 512), Y = Math.floor((play.y - 1) / 256), Z = Math.floor(play.z / 512);
+  if (!g || X < 0 || Z < 0 || X >= 64 || Z >= 64 || Y < 0 || Y >= CUBE_Y) return 0;
+  const ci = ((Z * 64 + X) * CUBE_Y + Y) * 2, b = g.cells[ci]; if (!b) return 0;
+  const e = rp.lib.blocks[b - 1] && rp.lib.blocks[b - 1].bricks[g.cells[ci + 1]]; return e ? e.code & 15 : 0;
+}
+// E: who is in front of him says what their script says, or the sign zone he stands at
+function roomPlayTalk() {
+  const sc = rpScene(); if (!sc) return;
+  const f = new THREE.Vector3(0, 0, 1).applyMatrix4(betaMatrix(Math.round(play.beta)));
+  let best = null, bd = 1e9;
+  for (const o of sc.actors) {
+    if (o.flags & OBJ_INVISIBLE) continue; const dx = o.x - play.x, dz = o.z - play.z, d = Math.hypot(dx, dz);
+    if (d > 1500 || d < 1 || Math.abs(o.y - play.y) > 1500 || (dx * f.x + dz * f.z) / d < 0.3) continue;
+    if (d < bd) { bd = d; best = o; }
+  }
+  let lines = best ? actorLines({ o: best, sc }) : [];
+  if (!lines.length) for (const z of sc.zones) {
+    if (z.type !== 5) continue; const b = z.box, lo = (i, j) => Math.min(b[i], b[j]) - 300, hi = (i, j) => Math.max(b[i], b[j]) + 300;
+    if (play.x >= lo(0, 3) && play.x <= hi(0, 3) && play.z >= lo(2, 5) && play.z <= hi(2, 5) && play.y >= lo(1, 4) && play.y <= hi(1, 4)) { const t = gameText(3 + sc.island, z.num); if (t) lines.push({ str: t, file: 3 + sc.island, num: z.num }); }
+  }
+  if (!lines.length) { if (heroAnim(play.beh, GEN.action)) heroSetAnim(GEN.action, true, true); return; }   // nobody: he searches
+  play.dialog = { lines: lines.map(l => l.str), voices: lines, i: 0, shown: 0, t0: performance.now() }; dialogShow();
+}
+function roomPlayFrame(now) {
+  if (!play.on || !play.room) return;
+  if (state.mode !== 'room' || !isoView.room) { roomPlayStop(true); return; }
+  const dt = Math.min(Math.max(now - (play.last || now), 0), 50); play.last = now;
+  const talking = !!play.dialog, I = playInput(talking), up = I.up, down = I.down, left = I.left, right = I.right;
+  const beh = play.run ? 1 : play.behWant;
+  if (beh !== play.beh) { play.beh = beh; play.animCache = null; const g = play.anim && play.anim.gen; if (g !== undefined) heroSetAnim(g, play.anim.once, true); playHud(); }
+  const A = play.anim, busy = A && A.once && !A.done;
+  if (play.falling) heroSetAnim(GEN.fall, false);
+  else if (!busy) {
+    if (play.wantAct && !talking) { const g = play.beh === 1 ? GEN.jump : play.beh === 2 ? GEN.punch + Math.floor(Math.random() * 3) : play.beh === 3 ? GEN.hide : GEN.action; if (heroAnim(play.beh, g)) heroSetAnim(g, true, true); }
+    else if (up) heroSetAnim(GEN.walk, false);
+    else if (down) heroSetAnim(GEN.back, false);
+    else if (left) heroSetAnim(GEN.left, false);
+    else if (right) heroSetAnim(GEN.right, false);
+    else heroSetAnim(GEN.idle, false);
+  }
+  play.wantAct = false;
+  const st = heroAdvance(dt); heroActions(st.reached);
+  const g = play.anim.gen;
+  if (st.master) play.beta += st.turn;
+  else if ((left || right) && !play.falling && (g === GEN.walk || g === GEN.back || g === GEN.left || g === GEN.right)) play.beta += turnBeta((left ? 1 : -1) * 1024 * dt / 1000);
+  play.beta = ((play.beta % 4096) + 4096) % 4096;
+  const v = new THREE.Vector3(...st.d).applyMatrix4(betaMatrix(Math.round(play.beta)));
+  let { x, y, z } = play; const x0 = x, z0 = z;
+  if (!play.falling && (v.x || v.z)) { const m = rpTryMove(x, y, z, v.x, v.z) || rpTryMove(x, y, z, v.x, 0) || rpTryMove(x, y, z, 0, v.z); if (m) { x = m.x; z = m.z; } }
+  rp.pushing = up && !talking && (v.x || v.z) && Math.hypot(x - x0, z - z0) < Math.hypot(v.x, v.z) * 0.5;   // walking into what is in front
+  const jumping = (g === GEN.jump || g === 25 || g === 26) && !play.anim.done, grav = st.grav || jumping;
+  if (grav) y += v.y;
+  const s = rpFloor(x, y, z);
+  if (play.falling) { y -= 2560 * dt / 1000; if (y <= s) { const drop = play.fallFrom - s; y = s; play.falling = false; heroSetAnim(drop >= 2048 ? GEN.land2 : GEN.land, true, true); motionLand(drop); } }
+  else if (!grav) { if (s >= y - 1) y = s; else if (y - s > 128) { play.falling = true; play.fallFrom = y; } else y = s; }
+  else if (y < s) y = s;
+  if (play.wasGrav && !grav && !play.falling) motionLand(400);
+  play.wasGrav = grav;
+  play.x = x; play.y = y; play.z = z;
+  // a scene change: where he stands now
+  const q = changeZoneAt(play.scene, x, y, z, rp.pushing);
+  if (rp.zoneLock) { if (!q) rp.zoneLock = false; }   // (arrived in one: out of it first)
+  else if (q && rpChangeScene(q)) return;
+  rpDoors();
+  ambienceFrame(now); dialogFrame(now);
+  // drawn again: his pose now, the room where he was and is (at most 30 times a second where a redraw is slow)
+  if (now - rp.lastDraw < (rp.drawMs > 16 ? 33 : 0)) return;
+  rpFrameModel(dt); rpCenter(false);
+  const t0 = performance.now(); drawRoom(false); rp.drawMs = performance.now() - t0; rp.lastDraw = now;
+}
 /* --- Sky & time of day ---
    Time of day by palette swap, as the games of the time did it: each of the island's 256 colours is graded
    (greens turned toward autumn gold, the light warmed, the shade cooled) and the shading tables go on picking
@@ -18573,11 +18841,11 @@ function heroActions(reached) {
   const acts = F[A.rec] && F[A.rec].get(A.slot); if (!acts) return;
   for (const k of reached) for (const c of acts) {
     if (c.fr !== k) continue;
-    if (c.t === 9) { magicThrow(c); continue; }
+    if (c.t === 9) { if (!play.room) magicThrow(c); continue; }
     if (c.t === 5 || c.t === 17) { play.melee = { force: c.t === 5 ? Math.max(0, c.force) : HAND_FORCE[heroLight.magic] ?? 5, anim: play.anim }; continue; }   // the blow is live from this frame (OK_HIT)   // the Magic Ball leaves his hand
     if (!state.samples) continue;
     if (c.t === 29) { sfxPlay(heroLight.magic === 3 ? 1 : 0, {}); continue; }   // its sound (fire at the fourth level)
-    if (c.t === 15 || c.t === 16) { const s = footSound(); if (s) sfxPlay(s + (c.t === 15 ? 30 : 45), { rate: sfxRate(0x1000, 1000), vol: 100 }); }
+    if (c.t === 15 || c.t === 16) { const s = play.room ? roomFootSound() : footSound(); if (s) sfxPlay(s + (c.t === 15 ? (play.room ? 60 : 30) : (play.room ? 75 : 45)), { rate: sfxRate(0x1000, 1000), vol: 100 }); }
     else if (c.t === 6) sfxPlay(c.s, {});
     else if (c.t === 7) sfxPlay(c.s, { rate: sfxRate(0x1000, c.decal) });
     else if (c.t === 39) sfxPlay(c.s, { rate: sfxRate(c.freq, c.decal), vol: c.vol || 127 });
@@ -19215,6 +19483,7 @@ function playStart(fromScene, at) {   // at: { x, z, beta, beh } to start there 
 function playStop() {
   voiceStop();
   if (!play.on) return;
+  if (play.room) { roomPlayStop(); return; }   // (indoors)
   if (renderer.domElement.style.cursor === 'crosshair') renderer.domElement.style.cursor = '';   // (the aim's crosshair: off with Play)
   if (rc.on) rcStop(true);
   play.on = false; playKeys.clear(); heroLight.charging = false; play.throw = null; play.mball = null; magicTrail.visible = false; magicWisps.wisps.length = 0; magicWisps.flies.length = 0; magicWisps.flyI = 0; magicWisps.pts.visible = false; play.dialog = null; dialogShow();
@@ -21177,9 +21446,11 @@ function rcFrame(dt) {
 }
 function playFrame(now) {
   if (!play.on) return;
+  if (play.room) { roomPlayFrame(now); return; }   // (indoors: play-room.js)
   if (state.mode !== 'isle' || !state.isleShown || !play.group || !play.group.parent) { playStop(); return; }
   const dt = Math.min(Math.max(now - (play.last || now), 0), 50); play.last = now;
-  playStep(dt); if (rc.on) rcFrame(dt / 1000); magicFrame(dt, now);
+  playStep(dt); if (!play.on || play.room) return;   // (gone indoors: the room's Play from the next frame)
+  if (rc.on) rcFrame(dt / 1000); magicFrame(dt, now);
   playActorsFrame(dt); ragFrame(dt, now); starsFrame(now, dt); dialogFrame(now); playSounds(now);
 }
 const playAimBasis = [];   // (his facing at 0 and a quarter turn: to turn a direction into a facing)
@@ -21240,7 +21511,9 @@ function playStep(dt) {
   if (play.wasGrav && !grav && !play.falling) motionLand(400);   // a jump's own arc touching down: a softer dip
   play.wasGrav = grav;
   play.onBox = !!sup.on && Math.abs(y - sup.s) < 2;
+  play.pushing = !!(up && (v.x || v.z) && Math.hypot(x - play.x, z - play.z) < Math.hypot(v.x, v.z) * 0.5);   // (walking into what is in front)
   play.x = x; play.y = y; play.z = z;
+  if (state.bkg && isleZoneChange()) return;   // (a door into a house: indoors)
   heroPlace(); { const pose = poseBody(play.H.body, heroMotionGroups(dt / 1000)); heroPose(play.H, pose); play.poseP = pose.P; }
   playCamera(dt, up || down);
 }
@@ -21305,12 +21578,13 @@ window.addEventListener('keydown', e => {
   if (k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); if (rc.on) rcStop(); else if (play.dialog) { play.dialog = null; dialogShow(); } else playStop(); return; }
   if (e.target.closest && e.target.closest('input, textarea, select')) return;
   if (e.ctrlKey || e.metaKey) return;
+  if (play.room && ['r', 'q', 'c', 'enter', 'backspace', 'g', 't', 'alt', '[', ']'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // (island-only keys)
   if (k === 'r' && !play.dialog) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (rc.on) rcStop(); else rcStart(); } return; }
   if (rc.on) { e.preventDefault(); e.stopImmediatePropagation(); rc.keys.add(k); return; }   // the remote: the keys fly the plane
   e.preventDefault(); e.stopImmediatePropagation();
   if (play.dialog && (k === ' ' || k === 'e' || k === 'enter' || k === 'f')) { if (!e.repeat) dialogNext(); return; }
   if (k === ' ') { if (!e.repeat) play.wantAct = true; return; }
-  if (k === 'e' || k === 'f') { if (!e.repeat) playTalk(); return; }
+  if (k === 'e' || k === 'f') { if (!e.repeat) { if (play.room) roomPlayTalk(); else playTalk(); } return; }
   if (k === 'shift') { play.run = true; playHud(); return; }
   const b = { 1: 0, 2: 1, 3: 2, 4: 3, f5: 0, f6: 1, f7: 2, f8: 3 }[k];
   if (b !== undefined) { play.behWant = b; play.run = false; playHud(); return; }
@@ -21334,7 +21608,7 @@ window.addEventListener('keyup', e => {
   playKeys.delete(k);
 }, true);
 window.addEventListener('blur', () => { playKeys.clear(); if (typeof rc === 'object' && rc.keys) rc.keys.clear(); heroLight.charging = false; if (play.on) { play.run = false; } });
-opt('playBtn').addEventListener('click', e => { if (play.on) playStop(); else playStart(e.shiftKey); });
+opt('playBtn').addEventListener('click', e => { if (play.on) playStop(); else if (state.mode === 'room') roomPlayStart(); else playStart(e.shiftKey); });
 opt('playBtn').addEventListener('contextmenu', e => {   // where to start: his spot (or where you look), or the scene's own start
   if (play.on || state.mode !== 'isle') return; e.preventDefault(); e.stopPropagation();
   ctxm.hit = { play: true };
@@ -24890,7 +25164,7 @@ function lagoonUi() {
     opt(id).addEventListener('input', e => { opt(id + 'V').textContent = k === 'rim' || k === 'surf' || k === 'tint' || k === 'flow' || k === 'glow' || k === 'diff' ? (+e.target.value).toFixed(2) : k === 'coral' || k === 'fish' ? (+e.target.value).toFixed(1) : e.target.value; if (k === 'brush') { const isle = state.isleShown; if (isle) lagoonCfgOf(isle).brush = +e.target.value; } if (k === 'tint') seaU.uLagoonTint.value = +e.target.value; if (k === 'diff') lagDiffU.value = +e.target.value; if (k === 'glow') seaU.uLagoonGlow.value = +e.target.value; if (k === 'flow') { const isle = state.isleShown; if (isle) lagoonCfgOf(isle).flow = +e.target.value; } if (k === 'surf') seaU.uLagoonSurf.value = +e.target.value; if (k === 'vis') seaU.uLagoonVis.value = +e.target.value; });
   }
 }
-window.lba2 = { animEdit, encodeAnim, animSet, work, markDirty, undoOrder, undoNext, flushPendingEdits, dropEmptySections, secRemove, secRestore, keepOnGround, settingsAll, exportGameFiles, shoreDiagonalsAround, groundCopy, groundPasteAt, GCLIP, stampsLoad, grassEdgesAround, grassEdgeSquare, sqClass, paintKindSquare, groundKinds, newSectionAt, landBrushOn, isleAddSection, squareLook, snapSection, rebox, isleBody, renumber, cloneDecor, isleHist, sectionAt, buildIsleObjects, refreshCharacters, setUndo, settingsSnap, isleUndo, lightning, bodyFix, kitKeepModel, kitSave, trayAdd, skyU, artCfg, applyArt, lagMaskOf, lagBrush, lagDab, lagUpload, sendell, sendellCfg, sendellToggle, sendellFrame, sendellAim, playCycleWorld, lagoon, lagoonCfg, lagoonBuild, lagoonQ, lagoonBed, lagoonUi, headEd, headOpen, headBuild, entryOriginal, headSwap, encodeBody, headBone, headSwapFrom, commitModel, eyeMouse, eyeMouseAim, eyeDataFor, eyeTick, eyeRole, measureFrames, prof, sandFrame, sandCfg, sandU, trail, trailStamp, trailFollow, trailClear, sandSoundsOf, sandSyncUi, buildEyes, findEyeFaces, eyeEd, eyeOpen, eyeApply, eyeRigs, saveEyeRigs, u8b64, b64u8, eyeHash, EYE_STYLES, setModelEdit, modelEdit, heroThrowDemo, saveLooks, rayOf, rayBeams, motion, motionCfg, heroMotionGroups, saveLights, spinFrame, grassAO, grassBakeAO, commitModelEdit, ssao, ssaoPass, shadeWatch: () => shadeWatch, bakeGroundShade, bakeSelfAO, selfAOFrame, emitters: () => emitters, EMITTER_KINDS, emitterAdd, emitterSelect, fineAO: () => fineAO, bakeFineAO, heroSpot: () => heroSpot, pageHD, sway, swayPrep, isleObjUniforms, trample, grassCfg, grass, grassU, buildGrass, photo, setPhoto, photoOverlays, projectHolds, actorTwin, hideActorTwins, ctxShow, ctxActorOpen, actorMenuAct, diskBoot, diskProj, diskSave, seaU, project, projectGather, projectWrite, projectOpenText, journal, journalTick, journalOffer, journalSnap, journalRestore, journalOp, beaconSetFor, toggleBeacons, beaconMeshes, RAG, roomActorLayer, isoProject, isoGL, roomFlickPaint, roomAnim, roomAnimPut, roomAnimTick, brickBake, brickInfo, blockBakeCtx, roomField, bakeSmooth, roomBrick, boxFace, magicShock, actorHit, actorTestHit, playActorAtRay, actorDie, deathCfg, ragFrame, starsLive: () => stars, magicWispBurst, magicWisps, parseHqr, hqrEntryData, parseBody, lzDecode, lzEncode, buildHqr, selfTest, state, addArchive, select, texAnim, parseAnim, poseBody, animGroupsAt, player, setAnim, tickAnim,
+window.lba2 = { animEdit, encodeAnim, animSet, work, markDirty, undoOrder, undoNext, flushPendingEdits, dropEmptySections, secRemove, secRestore, keepOnGround, settingsAll, exportGameFiles, shoreDiagonalsAround, groundCopy, groundPasteAt, GCLIP, stampsLoad, grassEdgesAround, grassEdgeSquare, sqClass, paintKindSquare, groundKinds, newSectionAt, landBrushOn, isleAddSection, squareLook, snapSection, rebox, isleBody, renumber, cloneDecor, isleHist, sectionAt, buildIsleObjects, refreshCharacters, setUndo, settingsSnap, isleUndo, lightning, bodyFix, kitKeepModel, kitSave, trayAdd, skyU, artCfg, applyArt, lagMaskOf, lagBrush, lagDab, lagUpload, sendell, sendellCfg, sendellToggle, sendellFrame, sendellAim, playCycleWorld, lagoon, lagoonCfg, lagoonBuild, lagoonQ, lagoonBed, lagoonUi, headEd, headOpen, headBuild, entryOriginal, headSwap, encodeBody, headBone, headSwapFrom, commitModel, eyeMouse, eyeMouseAim, eyeDataFor, eyeTick, eyeRole, measureFrames, prof, sandFrame, sandCfg, sandU, trail, trailStamp, trailFollow, trailClear, sandSoundsOf, sandSyncUi, buildEyes, findEyeFaces, eyeEd, eyeOpen, eyeApply, eyeRigs, saveEyeRigs, u8b64, b64u8, eyeHash, EYE_STYLES, setModelEdit, modelEdit, heroThrowDemo, saveLooks, rayOf, rayBeams, motion, motionCfg, heroMotionGroups, saveLights, spinFrame, grassAO, grassBakeAO, commitModelEdit, ssao, ssaoPass, shadeWatch: () => shadeWatch, bakeGroundShade, bakeSelfAO, selfAOFrame, emitters: () => emitters, EMITTER_KINDS, emitterAdd, emitterSelect, fineAO: () => fineAO, bakeFineAO, heroSpot: () => heroSpot, pageHD, sway, swayPrep, isleObjUniforms, trample, grassCfg, grass, grassU, buildGrass, photo, setPhoto, photoOverlays, projectHolds, actorTwin, hideActorTwins, ctxShow, ctxActorOpen, actorMenuAct, diskBoot, diskProj, diskSave, seaU, project, projectGather, projectWrite, projectOpenText, journal, journalTick, journalOffer, journalSnap, journalRestore, journalOp, beaconSetFor, toggleBeacons, beaconMeshes, RAG, roomActorLayer, isoProject, isoGL, roomFlickPaint, roomAnim, roomAnimPut, roomAnimTick, play, playKeys, rp, roomPlayStart, roomPlayFrame, roomPlayStop, rpFloor, playFrame, isleZoneChange, brickBake, brickInfo, blockBakeCtx, roomField, bakeSmooth, roomBrick, boxFace, magicShock, actorHit, actorTestHit, playActorAtRay, actorDie, deathCfg, ragFrame, starsLive: () => stars, magicWispBurst, magicWisps, parseHqr, hqrEntryData, parseBody, lzDecode, lzEncode, buildHqr, selfTest, state, addArchive, select, texAnim, parseAnim, poseBody, animGroupsAt, player, setAnim, tickAnim,
   parseIsland, buildTerrainGeometry, selectIsland, isleLayers, betaMatrix, camera, controls,
   parseBkg, parseRoomGrid, roomLibrary, roomBrick, renderRoom, showRoom, isoView, parseScene, loadScenes, actorModel, drawRoom, decodeRawSprite, actorSprite,
   roomEdit, applyEdit, undoRedo, setTool, roomTarget, editClick, blockCells, blockInstance, encodeRoomGrid, encodeColumn, rebuildHqr, buildEditedBkg,

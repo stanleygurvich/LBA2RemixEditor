@@ -560,7 +560,7 @@ function relightRoom(r, grid, sc, clut, pal) {
     for (let b = 0; b < 256; b++) { const v = LVs && LVs.has(b - 1) ? 255 : 0; if (LD[b * 2 + 1] !== v) { LD[b * 2 + 1] = v; ch = true; } }
     if (ch) roomLight.lutOf.needsUpdate = true; U.uLutOf.value = roomLight.lutOf; }
   // an actor dragged: only where its shadow and the shade at its feet were and are, when nothing else changed since
-  const drag = !!(sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved), lkey = drag ? roomLightKey(U) + '|' + roomLight.palKey : null;
+  const drag = !!(sceneEdit.drag && sceneEdit.drag.room && sceneEdit.drag.moved) || !!(play.on && play.room), lkey = drag ? roomLightKey(U) + '|' + roomLight.palKey : null;
   let part = null;
   if (drag && roomLight.lkey === lkey && roomLight.pixW === w && roomLight.pix && roomLight.pix.length === N * 4 && roomLight.castLast) part = castRegion(roomLight.castLast, cast, x0, y0, w, h, U.uBlurR.value);
   roomLight.lkey = lkey; roomLight.castLast = cast.map(a => a.slice()); roomLight.dirty = null;

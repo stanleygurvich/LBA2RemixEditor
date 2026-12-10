@@ -10,7 +10,7 @@
      front of it is, each lit as the start frame was lit there (the drawn colour over the palette colour, read where the
      start frame is bright enough to say; by row, then the whole actor, elsewhere).
    Any redraw of the room puts N back first and starts it again. */
-const roomAnim = { list: [], last: 0, on: true, timer: 0 };
+const roomAnim = { list: [], last: 0, on: true, timer: 0, t0: new Map() };   // t0: when each one started (room:actor), kept across redraws
 try { roomAnim.on = localStorage.getItem('lba2.anim3dsPlay') !== '0'; } catch { }
 // an animation's frames, from the start frame to the animation's last (OBJECT.CPP)
 function anim3dsFrames(o) {
@@ -98,8 +98,10 @@ function roomAnimBuild() {
       const row = n ? [sr / n, sg / n, sb / n] : all;
       for (let x = 0; x < bw; x++) { const p = y * bw + x; if (!has[p]) { R[p * 3] = row[0]; R[p * 3 + 1] = row[1]; R[p * 3 + 2] = row[2]; } }
     }
-    A.R = R; A.pal = pal; A.out = new ImageData(bw, bh); A.cur = 0; A.t0 = performance.now(); A.ranks = isoView.actors.rank; A.img = keep.img;
+    const tk = `${isoView.room.n}:${A.o.index}`; if (!roomAnim.t0.has(tk)) roomAnim.t0.set(tk, performance.now());
+    A.R = R; A.pal = pal; A.out = new ImageData(bw, bh); A.cur = 0; A.t0 = roomAnim.t0.get(tk); A.ranks = isoView.actors.rank; A.img = keep.img;
     roomAnim.list.push(A);
+    const n = Math.floor((performance.now() - A.t0) * A.an.fps / 1000) % A.an.frames.length; if (n) roomAnimPut(A, n);   // (its frame now)
   }
   if (roomAnim.list.length) requestAnimationFrame(roomAnimTick);
 }

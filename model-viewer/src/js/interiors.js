@@ -321,8 +321,9 @@ function drawRoom(refit) {
   isoView.img = cv; isoView.render = r; isoView.palSrc = src;
   if (refit || !isoView.box) fitRoom();
   isoView.box = r.box;
+  roomAnimAfterDraw();   // (the animations' frames now, before it is shown)
   paintIso(); profMark('paint');
-  roomAnimAfterDraw();
+  if (play.on && play.room) return;   // (playing: no status each frame)
   showRoomInfo();
   const scenes = bkg.scenesOf.get(grid.n) || [];
   const act = isoView.actors ? ` · ${isoView.actors.drawn} actors drawn${isoView.actors.markers.length ? `, ${isoView.actors.markers.length} as markers` : ''}` : '';
@@ -450,7 +451,7 @@ function showRoomInfo() {
 }
 // pan / zoom / pick
 let isoDrag = null;
-isoCanvas.addEventListener('pointerdown', e => { if (roomEdit.tool === 'actors' && sceneRoomDown(e)) return; if (roomEdit.tool === 'zones' && zoneRoomDown(e)) return; isoDrag = { x: e.clientX, y: e.clientY, tx: isoView.tx, ty: isoView.ty, moved: false }; try { isoCanvas.setPointerCapture(e.pointerId); } catch { } });
+isoCanvas.addEventListener('pointerdown', e => { if (!(play.on && play.room) && roomEdit.tool === 'actors' && sceneRoomDown(e)) return; if (!(play.on && play.room) && roomEdit.tool === 'zones' && zoneRoomDown(e)) return; isoDrag = { x: e.clientX, y: e.clientY, tx: isoView.tx, ty: isoView.ty, moved: false }; try { isoCanvas.setPointerCapture(e.pointerId); } catch { } });
 isoCanvas.addEventListener('pointermove', e => {
   if (sceneEdit.drag && sceneEdit.drag.room) { sceneRoomMove(e); return; }
   if (zoneEdit.drag && zoneEdit.drag.room) { zoneRoomMove(e); return; }
@@ -465,7 +466,7 @@ isoCanvas.addEventListener('pointermove', e => {
 isoCanvas.addEventListener('pointerup', e => {
   if (sceneEdit.drag && sceneEdit.drag.room) { sceneDragEnd(); return; }
   if (zoneEdit.drag && zoneEdit.drag.room) { zoneDragEnd(); return; }
-  const d = isoDrag; isoDrag = null; if (!d || d.moved || !isoView.render) return;
+  const d = isoDrag; isoDrag = null; if (!d || d.moved || !isoView.render || (play.on && play.room)) return;
   if (lampCfg.picking) { pickLamp(e); return; }
   if (roomEdit.tool === 'actors' || roomEdit.tool === 'zones') return;
   if (roomEdit.tool !== 'inspect' && isoView.base) {

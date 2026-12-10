@@ -289,6 +289,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
   roomActorUniforms.uEnh.value = lightCfg.on && roomLight.active ? 1 : 0; roomActorUniforms.uSunScale.value = 1;
   let list = [{ hero: true, ...HERO, x: sc.hero.x, y: sc.hero.y, z: sc.hero.z, beta: 0, flags: 0, index: 0 }, ...sc.actors];
   try { list = tlRoomList(sc, list); } catch { }   // a story timeline step: who's there, and where
+  if (play.on && play.room && rp.model && list[0] && list[0].hero) list[0] = { ...list[0], x: Math.round(play.x), y: Math.round(play.y), z: Math.round(play.z), beta: Math.round(play.beta) & 4095, play: true };   // (playing: where he is)
   // back to front, as the engine sorts its objects
   const order = list.map((o, k) => k).sort((a, b) => (list[a].x + list[a].z) - (list[b].x + list[b].z) || list[a].y - list[b].y);
   const placed = [], anims = [];   // (anims: the ANIM_3DS actors drawn, for room-anim.js)
@@ -371,7 +372,7 @@ function drawRoomActors(sc, r, rgba, w, h, pal, clut) {
       }
       placed.push({ k, o, px, py, marker: true }); markers++; continue;
     }
-    const m = actorModel(o);
+    const m = o.play ? rp.model : actorModel(o);   // (playing: his pose this frame)
     if (!m || (o.body === 255 && !o.hero)) { placed.push({ k, o, px, py, marker: true, hidden: !!m }); markers++; continue; }   // (no body: drawn as nothing)
     // screen box of the posed model, turned and placed
     const bb = modelBox(m);

@@ -86,9 +86,11 @@ function rcFrame(dt) {
 }
 function playFrame(now) {
   if (!play.on) return;
+  if (play.room) { roomPlayFrame(now); return; }   // (indoors: play-room.js)
   if (state.mode !== 'isle' || !state.isleShown || !play.group || !play.group.parent) { playStop(); return; }
   const dt = Math.min(Math.max(now - (play.last || now), 0), 50); play.last = now;
-  playStep(dt); if (rc.on) rcFrame(dt / 1000); magicFrame(dt, now);
+  playStep(dt); if (!play.on || play.room) return;   // (gone indoors: the room's Play from the next frame)
+  if (rc.on) rcFrame(dt / 1000); magicFrame(dt, now);
   playActorsFrame(dt); ragFrame(dt, now); starsFrame(now, dt); dialogFrame(now); playSounds(now);
 }
 const playAimBasis = [];   // (his facing at 0 and a quarter turn: to turn a direction into a facing)
@@ -149,7 +151,9 @@ function playStep(dt) {
   if (play.wasGrav && !grav && !play.falling) motionLand(400);   // a jump's own arc touching down: a softer dip
   play.wasGrav = grav;
   play.onBox = !!sup.on && Math.abs(y - sup.s) < 2;
+  play.pushing = !!(up && (v.x || v.z) && Math.hypot(x - play.x, z - play.z) < Math.hypot(v.x, v.z) * 0.5);   // (walking into what is in front)
   play.x = x; play.y = y; play.z = z;
+  if (state.bkg && isleZoneChange()) return;   // (a door into a house: indoors)
   heroPlace(); { const pose = poseBody(play.H.body, heroMotionGroups(dt / 1000)); heroPose(play.H, pose); play.poseP = pose.P; }
   playCamera(dt, up || down);
 }
@@ -214,12 +218,13 @@ window.addEventListener('keydown', e => {
   if (k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); if (rc.on) rcStop(); else if (play.dialog) { play.dialog = null; dialogShow(); } else playStop(); return; }
   if (e.target.closest && e.target.closest('input, textarea, select')) return;
   if (e.ctrlKey || e.metaKey) return;
+  if (play.room && ['r', 'q', 'c', 'enter', 'backspace', 'g', 't', 'alt', '[', ']'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // (island-only keys)
   if (k === 'r' && !play.dialog) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (rc.on) rcStop(); else rcStart(); } return; }
   if (rc.on) { e.preventDefault(); e.stopImmediatePropagation(); rc.keys.add(k); return; }   // the remote: the keys fly the plane
   e.preventDefault(); e.stopImmediatePropagation();
   if (play.dialog && (k === ' ' || k === 'e' || k === 'enter' || k === 'f')) { if (!e.repeat) dialogNext(); return; }
   if (k === ' ') { if (!e.repeat) play.wantAct = true; return; }
-  if (k === 'e' || k === 'f') { if (!e.repeat) playTalk(); return; }
+  if (k === 'e' || k === 'f') { if (!e.repeat) { if (play.room) roomPlayTalk(); else playTalk(); } return; }
   if (k === 'shift') { play.run = true; playHud(); return; }
   const b = { 1: 0, 2: 1, 3: 2, 4: 3, f5: 0, f6: 1, f7: 2, f8: 3 }[k];
   if (b !== undefined) { play.behWant = b; play.run = false; playHud(); return; }
@@ -243,7 +248,7 @@ window.addEventListener('keyup', e => {
   playKeys.delete(k);
 }, true);
 window.addEventListener('blur', () => { playKeys.clear(); if (typeof rc === 'object' && rc.keys) rc.keys.clear(); heroLight.charging = false; if (play.on) { play.run = false; } });
-opt('playBtn').addEventListener('click', e => { if (play.on) playStop(); else playStart(e.shiftKey); });
+opt('playBtn').addEventListener('click', e => { if (play.on) playStop(); else if (state.mode === 'room') roomPlayStart(); else playStart(e.shiftKey); });
 opt('playBtn').addEventListener('contextmenu', e => {   // where to start: his spot (or where you look), or the scene's own start
   if (play.on || state.mode !== 'isle') return; e.preventDefault(); e.stopPropagation();
   ctxm.hit = { play: true };

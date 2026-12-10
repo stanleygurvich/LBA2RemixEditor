@@ -302,11 +302,11 @@ function heroActions(reached) {
   const acts = F[A.rec] && F[A.rec].get(A.slot); if (!acts) return;
   for (const k of reached) for (const c of acts) {
     if (c.fr !== k) continue;
-    if (c.t === 9) { magicThrow(c); continue; }
+    if (c.t === 9) { if (!play.room) magicThrow(c); continue; }
     if (c.t === 5 || c.t === 17) { play.melee = { force: c.t === 5 ? Math.max(0, c.force) : HAND_FORCE[heroLight.magic] ?? 5, anim: play.anim }; continue; }   // the blow is live from this frame (OK_HIT)   // the Magic Ball leaves his hand
     if (!state.samples) continue;
     if (c.t === 29) { sfxPlay(heroLight.magic === 3 ? 1 : 0, {}); continue; }   // its sound (fire at the fourth level)
-    if (c.t === 15 || c.t === 16) { const s = footSound(); if (s) sfxPlay(s + (c.t === 15 ? 30 : 45), { rate: sfxRate(0x1000, 1000), vol: 100 }); }
+    if (c.t === 15 || c.t === 16) { const s = play.room ? roomFootSound() : footSound(); if (s) sfxPlay(s + (c.t === 15 ? (play.room ? 60 : 30) : (play.room ? 75 : 45)), { rate: sfxRate(0x1000, 1000), vol: 100 }); }
     else if (c.t === 6) sfxPlay(c.s, {});
     else if (c.t === 7) sfxPlay(c.s, { rate: sfxRate(0x1000, c.decal) });
     else if (c.t === 39) sfxPlay(c.s, { rate: sfxRate(c.freq, c.decal), vol: c.vol || 127 });

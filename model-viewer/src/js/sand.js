@@ -798,7 +798,7 @@ function clearIsland() {
 }
 function setMode(m) {
   if (typeof roomLightSwap === 'function' && roomLightCfg) roomLightSwap(state.mode, m);   // rooms and islands each keep their own light
-  if (typeof play === 'object' && play && play.on && m !== 'isle') playStop();
+  if (typeof play === 'object' && play && play.on && m !== 'isle' && !(play.room && m === 'room')) playStop();   // (indoors: room to room it goes on)
   state.mode = m;
   document.querySelectorAll('.only-body').forEach(el => { el.hidden = m !== 'body'; });
   document.querySelectorAll('.only-isle').forEach(el => { el.hidden = m !== 'isle'; });

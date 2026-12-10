@@ -487,6 +487,7 @@ function playStart(fromScene, at) {   // at: { x, z, beta, beh } to start there 
 function playStop() {
   voiceStop();
   if (!play.on) return;
+  if (play.room) { roomPlayStop(); return; }   // (indoors)
   if (renderer.domElement.style.cursor === 'crosshair') renderer.domElement.style.cursor = '';   // (the aim's crosshair: off with Play)
   if (rc.on) rcStop(true);
   play.on = false; playKeys.clear(); heroLight.charging = false; play.throw = null; play.mball = null; magicTrail.visible = false; magicWisps.wisps.length = 0; magicWisps.flies.length = 0; magicWisps.flyI = 0; magicWisps.pts.visible = false; play.dialog = null; dialogShow();
