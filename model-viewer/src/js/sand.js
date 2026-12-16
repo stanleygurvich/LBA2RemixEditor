@@ -909,6 +909,7 @@ function showIsland(isle) {
   const objNote = !isle.obl ? ` · open ${isle.name}.OBL (models) to see its objects` : missing ? ` · ${missing} objects without a model` : '';
   const A = isle.actorStats, actNote = A ? ` · ${A.scenes} scenes, ${A.models} actor models${A.spriteCount ? `, ${A.spriteCount} sprites` : ''}${A.sprites ? `, ${A.sprites} markers` : ''}` : '';
   status(`${isle.name} · ${P.sections.length} sections · ${tris.toLocaleString()} ground triangles · ${placed} objects${actNote}${objNote}`);
+  if (worldUi.fresh && typeof worldDefault === 'function') worldDefault();   // (a first visit: the editor's own look)
 }
 
 // on islands zooming never stalls: once the camera nears the point it turns around, that point moves on ahead of it,

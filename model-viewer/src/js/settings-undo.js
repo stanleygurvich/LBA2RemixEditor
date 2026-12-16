@@ -43,6 +43,12 @@ function setUndoStep(redo) {
 }
 function worldDone() {
   if (state.mode === 'room' && typeof roomLightCfg === 'object' && roomLightCfg) { roomLightCfg = { ...lightVals(), cur: worldUi.cur }; saveRoomLight(); } updateLightPanel(); worldUi.dirty = false; saveWorld(); renderWorldMenu(); if (typeof updateInspector === 'function') updateInspector(); }
+// a browser with no look of its own: RC4, all of it (its clock too), on the first island shown
+function worldDefault() {
+  worldUi.fresh = false; const k = worldUi.keepTime; worldUi.keepTime = false;
+  if (localStorage.getItem('lba2.ambLock') === null) { ambLock.on = true; ambLock.v = 0.23; saveAmbLock(); syncWorldHead(); }   // (RC4 keeps its ambient at 23% through the day)
+  try { worldApplyId('rc4'); } finally { worldUi.keepTime = k; saveWorld(); }
+}
 function worldApplyId(id) {
   if (state.mode === 'room' && typeof roomLook === 'object' && !roomLook.active && !(roomLook.beforePick && roomLook.beforePick.room === state.roomShown)) roomLook.beforePick = { room: state.roomShown, snap: roomLookSnap() };
   const kind = state.mode === 'room' ? 'room' : 'isle', p = WORLD_PRESETS.find(x => x.id === id) || worldUi.mine.find(x => 'mine:' + x.name === id && presetKind(x) === kind) || worldUi.mine.find(x => 'mine:' + x.name === id);
