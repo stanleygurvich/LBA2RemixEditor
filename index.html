@@ -4588,6 +4588,7 @@ function showIsland(isle) {
   const objNote = !isle.obl ? ` · open ${isle.name}.OBL (models) to see its objects` : missing ? ` · ${missing} objects without a model` : '';
   const A = isle.actorStats, actNote = A ? ` · ${A.scenes} scenes, ${A.models} actor models${A.spriteCount ? `, ${A.spriteCount} sprites` : ''}${A.sprites ? `, ${A.sprites} markers` : ''}` : '';
   status(`${isle.name} · ${P.sections.length} sections · ${tris.toLocaleString()} ground triangles · ${placed} objects${actNote}${objNote}`);
+  if (worldUi.fresh && typeof worldDefault === 'function') worldDefault();   // (a first visit: the editor's own look)
 }
 
 // on islands zooming never stalls: once the camera nears the point it turns around, that point moves on ahead of it,
@@ -18454,6 +18455,7 @@ opt('ipPic').addEventListener('click', () => opt('ipSwap').click());
 /* --- The world's look: presets for the whole island in one click (time of day, weather, lamps), your own looks
    saved alongside, and the fine controls (the lighting panel) opened from the same menu. --- */
 const WORLD_PRESETS = [
+  { id: 'rc4', name: 'RC4', sw: ['#4f7fc4', '#9fb8c8', '#e8d8a8'], note: 'The editor\'s own look: enhanced, a little rain, the day-and-night sky at 10:18', snap: {"room":{"ao":0.6,"main":1,"dither":false,"soft":0.21,"wallGrad":0.76,"wallShadows":true,"smooth":false,"relight":true,"relief":0.59,"edge":0.59,"hiK":0.18,"shine":11.5,"lampTint":0.61,"hiCol":[1,0.94,0.82]},"enh":true,"lights":true,"sky":"dayCycle","time":10.3,"playing":false,"sun":"custom","elev":56,"azim":149,"amb":0.23,"baked":0.31556967930029145,"mist":0.16394915451895065,"shadows":true,"shReach":1.6,"shFade":0.5,"shFadeA":0.5,"rain":0.26,"wet":0.26,"lampPow":1,"lampReach":4,"art":{"wetline":0.29,"wetlineH":0.33,"dusk":0.32,"duskCol":[1,0.55,0.42],"objBright":1.01,"charBright":1.09,"moon":0.26,"moonCurve":0.77,"moonMid":0.15,"on":{"gloss":true,"orig":true,"rainHaze":false,"tints":false,"lampChar":true,"rim":true,"topShineChar":true,"gao":true,"sky":true,"cgradChar":true,"cgrad":true,"wetDark":true,"wetShine":true,"topShine":true,"cshade":true,"contact":true,"shape":false,"lampGloss":true,"lampGround":true,"lamp":true,"ssao":true,"selfAO":false,"duskAuto":true,"actorWet":true,"moonNight":true,"dusk":true,"wetline":true,"moon":true,"charBright":true,"objBright":true},"origDark":0.15,"origLight":0,"rim":0.1,"rimWidth":0.41,"rimCol":[1,0.92,0.78],"cshade":0.36,"cshadeCol":[0.33725490196078434,0.4745098039215686,0.5411764705882353],"gloss":0.3,"glossSize":0.54,"contact":0.43,"sky":0.74,"shape":0.57,"cgrad":0.4,"cgradH":0.11,"cgradChar":0.23,"cgradHChar":0.09,"actorWet":0.35,"heroSelf":0.4,"gao":0.85,"gaoR":0,"objAO":0.81,"objAOSize":0.74,"selfAO":0.13,"ssao":0.94,"ssaoR":0.66,"rockAO":0.83,"treeAO":0.38,"topShine":0.47,"topShineChar":0.54,"lmist":0,"lmistH":0,"lmistGlow":0.13,"lmistCol":[0.75,0.8,0.85],"rainHaze":0.6,"lampRefl":0.54,"lampChar":0.47,"lampObj":0.23,"lampGround":0.59,"lampSelf":0.28,"lampGloss":0.5,"wetDark":0.18,"wetShine":0.35,"puddles":0.6,"bumps":0.35,"light":[1,1,1],"shade":[1,1,1],"zenith":[1,1,1],"horizon":[1,1,1],"lamp":[1,0.74,0.4]},"sea":{"refl":0.23,"sun":0.7,"sunStyle":10,"glintSize":1,"sunDither":0,"scale":0.5,"vary":0.74,"foamPx":20,"fx":31,"seaCol":[0.2,0.45,0.5],"seaTint":0.62,"bright":0.79,"dither":0,"soft":0.89,"surfDither":true,"foamCol":[0.96,0.94,0.86],"foamTint":0,"surfCol":[0.96,0.94,0.86],"surfTint":0,"shCol":[0.36,0.78,0.74],"shTint":0.15,"shLight":0.9,"shReach":2450,"shSmooth":false},"grassCol":{"hue":0,"sat":1.4000000000000001,"hueVar":0.15}} },
   { id: 'game', name: 'As the game', enh: false, sw: ['#5a6a8a', '#8aa0b8', '#d8d0b0'], note: 'The game\'s own flat shading' },
   { id: 'own', name: "Island's own light", sky: 'original', sw: ['#4f7fc4', '#a9c4de', '#fff2c8'], note: 'Enhanced, with the island\'s own sun' },
   { id: 'spring', name: 'Spring morning', sky: 'springMorning' },
@@ -18470,6 +18472,7 @@ const WORLD_PRESETS = [
   { id: 'cycle', name: 'Day and night', sky: 'dayCycle', play: true, sw: ['#0b1430', '#e48a50', '#7fb0e8'], note: 'The clock runs: the sun and moon move' },
 ];
 var worldUi = { panel: false, cur: null, mine: [], keepTime: true };
+worldUi.fresh = (() => { try { return localStorage.getItem('lba2.world') === null; } catch { return false; } })();   // (no look saved yet: the first island takes RC4)
 try { const j = JSON.parse(localStorage.getItem('lba2.world') || 'null'); if (j) { worldUi.panel = false; worldUi.cur = j.cur || null; if (Array.isArray(j.mine)) worldUi.mine = j.mine.filter(m => m && m.name && m.snap); worldUi.keepTime = j.keepTime !== false; } } catch { }
 const saveWorld = () => { try { localStorage.setItem('lba2.world', JSON.stringify({ panel: worldUi.panel, cur: state.mode === 'room' && placeLightSaved ? placeLightSaved.cur : worldUi.cur, mine: worldUi.mine, keepTime: worldUi.keepTime })); } catch { } };   // the islands' look (a room's is kept with the room's light)
 const presetKind = m => m.kind || (/room/i.test(m.name) ? 'room' : 'isle');   // presets saved before rooms had their own: by name
@@ -18571,6 +18574,12 @@ function setUndoStep(redo) {
 }
 function worldDone() {
   if (state.mode === 'room' && typeof roomLightCfg === 'object' && roomLightCfg) { roomLightCfg = { ...lightVals(), cur: worldUi.cur }; saveRoomLight(); } updateLightPanel(); worldUi.dirty = false; saveWorld(); renderWorldMenu(); if (typeof updateInspector === 'function') updateInspector(); }
+// a browser with no look of its own: RC4, all of it (its clock too), on the first island shown
+function worldDefault() {
+  worldUi.fresh = false; const k = worldUi.keepTime; worldUi.keepTime = false;
+  if (localStorage.getItem('lba2.ambLock') === null) { ambLock.on = true; ambLock.v = 0.23; saveAmbLock(); syncWorldHead(); }   // (RC4 keeps its ambient at 23% through the day)
+  try { worldApplyId('rc4'); } finally { worldUi.keepTime = k; saveWorld(); }
+}
 function worldApplyId(id) {
   if (state.mode === 'room' && typeof roomLook === 'object' && !roomLook.active && !(roomLook.beforePick && roomLook.beforePick.room === state.roomShown)) roomLook.beforePick = { room: state.roomShown, snap: roomLookSnap() };
   const kind = state.mode === 'room' ? 'room' : 'isle', p = WORLD_PRESETS.find(x => x.id === id) || worldUi.mine.find(x => 'mine:' + x.name === id && presetKind(x) === kind) || worldUi.mine.find(x => 'mine:' + x.name === id);
