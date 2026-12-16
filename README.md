@@ -27,6 +27,28 @@ written back into the island's own files.
 |---|---|
 | ![Selecting an area of an island's ground](docs/terrain-select.webp) | ![The selected area lifted into a plateau](docs/terrain-raised.webp) |
 
+## New objects
+
+Build new things into an island: a kit of props (wheelbarrows, bottle racks, crate stacks, brooms, plants and flower
+pots, and more) placed, turned and scaled on a grid, grouped and kitbashed into new objects, with lights of their own.
+They sit in the island's own lighting and shadows next to the game's models.
+
+![New props outside Chez Zoé, in the rain](docs/new-objects.webp)
+
+## Lagoons
+
+Clear shallow water you can see into: a seabed of stones and weed, fish, ripples and the sun's glints, with new
+structures such as this jetty standing in it.
+
+![A lagoon by a wooden jetty](docs/lagoon.webp)
+
+## Time of day
+
+A time slider runs the island from morning to night, with weather and saved looks ("World" presets). At night the
+street lamps come on, the lighthouse sweeps its beam and the moon lies on the sea.
+
+![Citadel at night: the lighthouse beam, lit lamps and the moon on the water](docs/night.webp)
+
 ## Using it
 
 [Open the editor](https://stanleygurvich.github.io/LBA2RemixEditor/), then *File ▸ Open game folder…* and pick your own
