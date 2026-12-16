@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Publish this repository to GitHub, and the editor to its GitHub page.
+
+    python publish.py        (from anywhere, with everything committed)
+
+The repository here keeps every commit as it is, pictures included. Pictures (.png and the other image files: design
+studies and renders of the game's art) are never published, so this:
+
+1. copies the repository into a fresh folder and takes every picture out of every commit (git filter-branch; a commit
+   left with nothing is dropped). The same commits always come out the same, so each publish adds to the last one;
+2. checks that no picture is left anywhere in what will be sent, then pushes master to GitHub's main;
+3. puts the built editor (model-viewer/index.html, and parts/game-timeline.json which it reads) on the gh-pages branch,
+   which GitHub serves at https://stanleygurvich.github.io/LBA2RemixEditor/
+
+Signing in to GitHub is git's own (Git Credential Manager may open its sign-in window the first time).
+"""
+import os
+import pathlib
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+REMOTE = 'https://github.com/stanleygurvich/LBA2RemixEditor.git'
+PICTURES = ('png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tga', 'pcx', 'tif', 'tiff')
+PAGE = {'index.html': 'model-viewer/index.html', 'parts/game-timeline.json': 'model-viewer/parts/game-timeline.json'}
+ATTRIBUTION = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+
+
+def git(*args, cwd, capture=False, env=None, check=True):
+    r = subprocess.run(['git', *args], cwd=cwd, text=True, capture_output=capture, env=env, check=check)
+    return r.stdout.strip() if capture else r
+
+
+def is_picture(path):
+    return path.rsplit('.', 1)[-1].lower() in PICTURES if '.' in path else False
+
+
+def rmtree(p):
+    def writable(f, q, _):
+        os.chmod(q, stat.S_IWRITE)
+        f(q)
+    shutil.rmtree(p, onerror=writable)
+
+
+def main():
+    if git('status', '--porcelain', cwd=HERE, capture=True):
+        sys.exit('Commit your changes first: only what is committed is published.')
+    work = pathlib.Path(tempfile.mkdtemp(prefix='lba2-publish-'))
+    try:
+        # 1. a copy, every picture out of every commit
+        repo = work / 'repo'
+        git('clone', '--quiet', '--no-local', '--branch', 'master', str(HERE), str(repo), cwd=work)
+        specs = ' '.join(f"':(icase)*.{e}'" for e in PICTURES)
+        env = dict(os.environ, FILTER_BRANCH_SQUELCH_WARNING='1')
+        git('filter-branch', '-f', '--index-filter', f'git rm -r --cached --ignore-unmatch --quiet -- {specs}',
+            '--prune-empty', '--', 'master', cwd=repo, env=env, capture=True)
+        # forget the commits as they were (and their pictures) before anything is sent
+        for ref in git('for-each-ref', '--format=%(refname)', 'refs/original/', cwd=repo, capture=True).splitlines():
+            git('update-ref', '-d', ref, cwd=repo)
+        git('remote', 'remove', 'origin', cwd=repo)
+        git('reflog', 'expire', '--expire=now', '--all', cwd=repo)
+        git('gc', '--prune=now', '--quiet', cwd=repo)
+        # 2. nothing that is a picture, in any commit
+        objs = git('rev-list', '--objects', 'master', cwd=repo, capture=True).splitlines()
+        bad = sorted({line.split(' ', 1)[1] for line in objs if ' ' in line and is_picture(line.split(' ', 1)[1])})
+        if bad:
+            sys.exit('Stopped: pictures are still in the history: ' + ', '.join(bad))
+        count = git('rev-list', '--count', 'master', cwd=repo, capture=True)
+        print(f'{count} commits, no pictures: pushing master to main')
+        git('push', REMOTE, 'master:main', cwd=repo)
+        # 3. the page: the built editor on gh-pages (on top of what is there, if anything)
+        head = git('rev-parse', '--short', 'HEAD', cwd=HERE, capture=True)
+        pages = work / 'pages'
+        pages.mkdir()
+        git('init', '--quiet', cwd=pages)
+        git('fetch', '--quiet', '--depth', '1', REMOTE, 'gh-pages', cwd=pages, check=False, capture=True)
+        if git('rev-parse', '--verify', '--quiet', 'FETCH_HEAD', cwd=pages, check=False, capture=True):
+            git('checkout', '--quiet', '-b', 'gh-pages', 'FETCH_HEAD', cwd=pages)
+            git('rm', '-r', '--quiet', '.', cwd=pages)
+        else:   # (the first time: a branch with no past)
+            git('symbolic-ref', 'HEAD', 'refs/heads/gh-pages', cwd=pages)
+        for dst, src in PAGE.items():
+            to = pages / dst
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(repo / src, to)
+        (pages / '.nojekyll').write_text('')   # (served as they are)
+        git('add', '-A', cwd=pages)
+        if git('status', '--porcelain', cwd=pages, capture=True):
+            git('commit', '--quiet', '-m', f'The editor, built from {head}', '-m', ATTRIBUTION, cwd=pages)
+            git('push', REMOTE, 'gh-pages', cwd=pages)
+            print('The page: https://stanleygurvich.github.io/LBA2RemixEditor/ (GitHub takes a minute to update it)')
+        else:
+            print('The page is already up to date')
+    finally:
+        rmtree(work)
+
+
+if __name__ == '__main__':
+    main()
