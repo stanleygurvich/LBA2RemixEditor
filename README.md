@@ -49,6 +49,19 @@ street lamps come on, the lighthouse sweeps its beam and the moon lies on the se
 
 ![Citadel at night: the lighthouse beam, lit lamps and the moon on the water](docs/night.webp)
 
+## Gallery
+
+| | |
+|---|---|
+| ![The lighthouse at night, from the grass, in the rain](docs/gallery-lighthouse-grass.webp) | ![Playing at sunset: Twinsen on a rock over a lagoon](docs/gallery-play-sunset.webp) |
+| The lighthouse at night, in the rain | Play at sunset, above a lagoon |
+| ![Twinsen by the jetty before dawn, in the rain](docs/gallery-jetty-dawn.webp) | ![The lighthouse from the sea at night, the ferry by the quay](docs/gallery-lighthouse-sea.webp) |
+| Before dawn by the jetty | The lighthouse from the sea |
+| ![Playing at night by the street lamps, the wet ground shining](docs/gallery-play-night-lamps.webp) | ![Citadel's square at dusk, its lamps lit](docs/gallery-square-lamps.webp) |
+| Play at night: street lamps on wet ground | Citadel's square at dusk |
+| ![A moonlit night in the rain outside Chez Zoé](docs/gallery-moonlit-rain.webp) | ![A rainy sunset over the square](docs/gallery-sunset-rain.webp) |
+| A moonlit night in the rain | A rainy sunset |
+
 ## Using it
 
 [Open the editor](https://stanleygurvich.github.io/LBA2RemixEditor/), then *File ▸ Open game folder…* and pick your own
