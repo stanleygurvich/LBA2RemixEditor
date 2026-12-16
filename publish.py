@@ -2,6 +2,7 @@
 """Publish this repository to GitHub, and the editor to its GitHub page.
 
     python publish.py        (from anywhere, with everything committed)
+    python publish.py --dry-run   (only says what would be published)
 
 The repository here keeps every commit as it is, pictures included. Pictures (.png and the other image files: design
 studies and renders of the game's art) are never published, so this:
@@ -69,6 +70,11 @@ def main():
         if bad:
             sys.exit('Stopped: pictures are still in the history: ' + ', '.join(bad))
         count = git('rev-list', '--count', 'master', cwd=repo, capture=True)
+        if '--dry-run' in sys.argv:   # (what would go: nothing is sent)
+            files = git('ls-files', cwd=repo, capture=True).splitlines()
+            size = sum((repo / f).stat().st_size for f in files)
+            print(f'{count} commits, {len(files)} files ({size / 1e6:.1f} MB), no pictures; tip {git("rev-parse", "--short", "master", cwd=repo, capture=True)}')
+            return
         print(f'{count} commits, no pictures: pushing master to main')
         git('push', REMOTE, 'master:main', cwd=repo)
         # 3. the page: the built editor on gh-pages (on top of what is there, if anything)
