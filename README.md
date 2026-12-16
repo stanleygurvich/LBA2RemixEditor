@@ -71,6 +71,23 @@ included here, and the page sends none anywhere: it reads your files in your bro
 Your edits are kept in your browser, and *File* can copy all of your work into one project file and take it back in.
 *Write every game file you changed* downloads the changed game files; keep a copy of the originals.
 
+### Your game files never leave your computer
+
+Nothing is uploaded: the whole editor runs inside your browser tab.
+
+1. **Opening the page** downloads the editor itself from GitHub Pages (one HTML file, a small texture and a story
+   timeline), and the 3D library (three.js) from the jsDelivr code CDN. GitHub Pages only serves files; it can't
+   receive any.
+2. **Open game folder…** asks your browser to let the page read that folder. The page reads the files from your disk,
+   decodes them (islands, rooms, models, text, sounds) and draws them, all inside the tab.
+3. **Your edits** are saved in the browser's own storage for this site, on your computer. They stay between visits
+   unless you clear the site's data, so keep a copy with *File ▸ A copy of all your work in one file*.
+4. **Write every game file you changed** builds the new game files in the tab and downloads them to your computer, like
+   any download. You copy them into your game folder yourself.
+
+The page makes one other request: it asks whether a local `serve.py` is running (see below), which on GitHub always
+fails, as it should. The browser doesn't remember folder access, so you pick the game folder again on each visit.
+
 ## Running it on your own computer
 
 ```
