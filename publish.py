@@ -30,7 +30,7 @@ REMOTE = 'https://github.com/stanleygurvich/LBA2RemixEditor.git'
 PICTURES = ('png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tga', 'pcx', 'tif', 'tiff')
 # our own pictures the editor loads (sea-glint.png: made by parts/sea_glint.py, no game art in it), published from the
 # first commit after WITHOUT_OWN (the last one published before they were let through: earlier commits stay as published)
-OWN = ('model-viewer/parts/sea-glint.png',)
+OWN = ('model-viewer/parts/sea-glint.png', 'docs')   # (docs: the README's pictures, which you chose to show)
 WITHOUT_OWN = '43de62e90b909112e7ef0892fa89dd76a8c40eba'
 PAGE = {'index.html': 'model-viewer/index.html', 'parts/game-timeline.json': 'model-viewer/parts/game-timeline.json',
         'parts/sea-glint.png': 'model-viewer/parts/sea-glint.png'}
@@ -44,6 +44,10 @@ def git(*args, cwd, capture=False, env=None, check=True):
 
 def is_picture(path):
     return path.rsplit('.', 1)[-1].lower() in PICTURES if '.' in path else False
+
+
+def is_own(path):
+    return any(path == o or path.startswith(o + '/') for o in OWN)
 
 
 def rmtree(p):
@@ -75,7 +79,7 @@ def main():
         git('gc', '--prune=now', '--quiet', cwd=repo)
         # 2. nothing that is a picture, in any commit
         objs = git('rev-list', '--objects', 'master', cwd=repo, capture=True).splitlines()
-        bad = sorted({line.split(' ', 1)[1] for line in objs if ' ' in line and is_picture(line.split(' ', 1)[1]) and line.split(' ', 1)[1] not in OWN})
+        bad = sorted({line.split(' ', 1)[1] for line in objs if ' ' in line and is_picture(line.split(' ', 1)[1]) and not is_own(line.split(' ', 1)[1])})
         if bad:
             sys.exit('Stopped: pictures are still in the history: ' + ', '.join(bad))
         count = git('rev-list', '--count', 'master', cwd=repo, capture=True)

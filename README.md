@@ -1,14 +1,25 @@
 # LBA2 Remix Editor
 
+### [▶ Open the editor](https://stanleygurvich.github.io/LBA2RemixEditor/)
+
 An editor for *Little Big Adventure 2* (Twinsen's Odyssey) in one web page: islands and their ground, rooms brick by
 brick, scenes, actors, zones, life and track scripts, dialogue, models and animations, the game's own lighting, and a
 Play mode where Twinsen walks the islands and rooms, picks up bonuses, finds items and throws the Magic Ball.
 
-**Open the editor:** https://stanleygurvich.github.io/LBA2RemixEditor/
+## Before and after
 
-Then *File ▸ Open game folder…* and pick your own copy of the game: the folder with its `.HQR`, `.ILE` and `.OBL`
-files (in the GOG release, `Common`). No game file is included here, and the page sends none anywhere: it reads your
-files in your browser. Use Chrome or Edge.
+Twinsen's house as the game draws it, and with the editor's per-pixel light: lamps and candles that light the walls
+around them, shadows from the room's own bricks, every pixel still one of the game's palette colours.
+
+| Before (as the game) | After (per-pixel light) |
+|---|---|
+| ![Twinsen's house as the game draws it](docs/room0-before.webp) | ![Twinsen's house with the editor's light](docs/room0-after.webp) |
+
+## Using it
+
+[Open the editor](https://stanleygurvich.github.io/LBA2RemixEditor/), then *File ▸ Open game folder…* and pick your own
+copy of the game: the folder with its `.HQR`, `.ILE` and `.OBL` files (in the GOG release, `Common`). No game file is
+included here, and the page sends none anywhere: it reads your files in your browser. Use Chrome or Edge.
 
 Your edits are kept in your browser, and *File* can copy all of your work into one project file and take it back in.
 *Write every game file you changed* downloads the changed game files; keep a copy of the originals.
@@ -31,8 +42,9 @@ backups in `projects/backups/`), and changed game files go to `exports/`.
 - `model-viewer/parts/`: tools and studies made along the way (terrain generator, props, story timeline).
 - `game-hop/`: a helper that starts the real game (the Classic edition, on Windows) on a sandboxed copy with your edited
   files, so you can try them in the game itself.
-- `publish.py`: publishes this repository here, without the pictures (they are design studies and renders of the
-  game's art, kept only locally), and the editor to the page above.
+- `docs/`: the pictures shown in this README.
+- `publish.py`: publishes this repository here, without the other pictures (design studies and renders kept only
+  locally), and the editor to the page above.
 
 The file formats and the game's rules (lighting, extras, impacts, zones, scripts) follow the engine's own source code.
 *Little Big Adventure* belongs to its owners; this is a fan project.
