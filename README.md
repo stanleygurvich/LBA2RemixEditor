@@ -15,6 +15,18 @@ around them, shadows from the room's own bricks, every pixel still one of the ga
 |---|---|
 | ![Twinsen's house as the game draws it](docs/room0-before.webp) | ![Twinsen's house with the editor's light](docs/room0-after.webp) |
 
+## Terrain editor
+
+Shape an island's ground in place. Select an area of the ground's triangles (the yellow outline), then drag its handle
+to lift it into a plateau or sink it; the orange ring sets how the slope runs out around it. Raise, Lower, Level,
+Smooth and Ramp brushes, Land and Water, a terrain Generator, and painting with the island's own textures (Grass, Dirt,
+Sand, Rock, or Auto by slope). Copy and paste an area, or store it as a stamp to reuse. Everything is undoable and is
+written back into the island's own files.
+
+| An area selected on the beach | Lifted into a plateau |
+|---|---|
+| ![Selecting an area of an island's ground](docs/terrain-select.webp) | ![The selected area lifted into a plateau](docs/terrain-raised.webp) |
+
 ## Using it
 
 [Open the editor](https://stanleygurvich.github.io/LBA2RemixEditor/), then *File ▸ Open game folder…* and pick your own
